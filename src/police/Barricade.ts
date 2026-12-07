@@ -37,6 +37,17 @@ export class Barricade {
     return this.hp <= 0;
   }
 
+  get damaged(): boolean {
+    return this.hp < POLICE_MODE.BARRICADE_HP;
+  }
+
+  /** Gives back hit points (the player's Repair), up to BARRICADE_HP; the cracks and bar update at once. */
+  repair(amount: number): void {
+    if (this.broken) return;
+    this.hp = Math.min(POLICE_MODE.BARRICADE_HP, this.hp + amount);
+    this.draw();
+  }
+
   /** Applies this frame's pushing; returns true when it broke. */
   update(dt: number): boolean {
     if (this.pushers > 0) {

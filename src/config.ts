@@ -193,7 +193,7 @@ export const POLICE_MODE = {
   /** Protestors' walking speed (crowd pace, as in the story's marching groups). */
   protestorSpeed: PLAYER_SPEED * CROWD_SPEED_FACTOR,
   /** Police coins the player starts every run with. Temporary, until arrests pay out. */
-  START_COINS: 100,
+  START_COINS: 160,
   /** Coins one barricade costs. */
   BARRICADE_COST: 30,
   /** A placed barricade's hit points. */
@@ -220,13 +220,21 @@ export const POLICE_MODE = {
   /** A fixed officer's footprint (square side). */
   officerSize: 40,
   /** A fixed officer arrests the nearest protestor whose centre is within this distance of his. */
-  OFFICER_ARREST_RANGE: 70,
+  OFFICER_ARREST_RANGE: 90,
   /** Time between one officer's arrests, in ms. */
   OFFICER_ARREST_COOLDOWN: 1500,
   /** Coins per arrest. */
   ARREST_REWARD: 5,
   /** Coins for a wave that ends with at least one arrest or no breach. */
   WAVE_REWARD: 25,
+  /** The player's own officer: the action button shows Arrest while a protestor's centre is within this distance of his. */
+  PLAYER_ARREST_RANGE: 55,
+  /** After the player's arrest the button is greyed for this long, in ms. */
+  PLAYER_ARREST_COOLDOWN: 1000,
+  /** With no protestor in range, the button shows Repair while a damaged barricade's nearest edge is within this distance of the player's centre. */
+  PLAYER_REPAIR_RANGE: 60,
+  /** Hit points a held Repair gives back per second (free, up to BARRICADE_HP). */
+  PLAYER_REPAIR_PER_SEC: 15,
 };
 
 // Trumpet and bystanders (the per-difficulty values live in DIFFICULTIES).

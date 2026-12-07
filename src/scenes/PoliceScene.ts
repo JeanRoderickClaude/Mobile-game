@@ -29,6 +29,10 @@ const TRAY2_Y = CANCEL_Y - 124;
 const ROUND_R = 50;
 
 type BuildKind = 'barricade' | 'officer';
+/** What the action button above Build does right now: arrest the nearest protestor, repair the nearest damaged barricade, or nothing (hidden). */
+type Action = 'none' | 'arrest' | 'repair';
+// The action button: above Build, where the tray and the outline put their second button, so it hides while those are open.
+const ACTION_Y = CANCEL_Y;
 /** idle: the Build button; tray: choose Barricade or Officer; place: the outline with Confirm and Cancel. */
 type BuildMode = 'idle' | 'tray' | 'place';
 
@@ -55,7 +59,7 @@ type Phase = 'ready' | 'running' | 'over';
 export class PoliceScene extends Phaser.Scene {
   private player!: Character;
   private joystick!: VirtualJoystick;
-  private keys!: Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd' | 'shift', Phaser.Input.Keyboard.Key>;
+  private keys!: Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd' | 'shift' | 'e' | 'f', Phaser.Input.Keyboard.Key>;
   private nav!: NavGrid;
   private protestors: Crowd[] = [];
   private phase: Phase = 'ready';
@@ -70,6 +74,19 @@ export class PoliceScene extends Phaser.Scene {
   private startNote!: Phaser.GameObjects.Text;
   private coins = 0;
   private coinLabel!: CoinLabel;
+  private action: Action = 'none';
+  /** Ms left before the player's officer can arrest again. */
+  private playerCooldown = 0;
+  /** The touch holding the action button, if any (a held Repair). */
+  private actionPointer: number | null = null;
+  private actionButton!: Phaser.GameObjects.Container;
+  private actionRing!: Phaser.GameObjects.Graphics;
+  private actionCuffs!: Phaser.GameObjects.Graphics;
+  private actionHammer!: Phaser.GameObjects.Graphics;
+  private actionLabel!: Phaser.GameObjects.Text;
+  private actionKey = '';
+  /** The hammer shown over the barricade being repaired. */
+  private hammer!: Phaser.GameObjects.Graphics;
   private barricades: Barricade[] = [];
   private officers: FixedOfficer[] = [];
   /** The placed officer whose arrest ring shows (tap him to select, tap elsewhere to let go). */
@@ -113,6 +130,10 @@ export class PoliceScene extends Phaser.Scene {
     this.holds = new Map();
     this.waveArrests = 0;
     this.waveBreaches = 0;
+    this.action = 'none';
+    this.playerCooldown = 0;
+    this.actionPointer = null;
+    this.actionKey = '';
     this.facing = { x: 0, y: -1 };
     this.mode = 'idle';
     this.kind = 'barricade';
@@ -138,7 +159,7 @@ export class PoliceScene extends Phaser.Scene {
 
     const kb = this.input.keyboard!;
     const K = Phaser.Input.Keyboard.KeyCodes;
-    this.keys = kb.addKeys({ up: K.UP, down: K.DOWN, left: K.LEFT, right: K.RIGHT, w: K.W, a: K.A, s: K.S, d: K.D, shift: K.SHIFT }) as typeof this.keys;
+    this.keys = kb.addKeys({ up: K.UP, down: K.DOWN, left: K.LEFT, right: K.RIGHT, w: K.W, a: K.A, s: K.S, d: K.D, shift: K.SHIFT, e: K.E, f: K.F }) as typeof this.keys;
     // A touch on a round button, the Start wave button or a placed officer never starts the joystick; buttons and officers act on the touch.
     this.joystick = new VirtualJoystick(
       this,
@@ -147,7 +168,8 @@ export class PoliceScene extends Phaser.Scene {
 
     this.buildHud();
     this.buildBuildUi();
-    const keyEvents = ['keydown-ENTER', 'keydown-SPACE', 'keydown-ESC', 'keydown-R', 'keydown-B', 'keydown-ONE', 'keydown-TWO'];
+    this.buildActionUi();
+    const keyEvents = ['keydown-ENTER', 'keydown-SPACE', 'keydown-ESC', 'keydown-R', 'keydown-B', 'keydown-ONE', 'keydown-TWO', 'keydown-E', 'keydown-F'];
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => keyEvents.forEach((e) => kb.removeAllListeners(e)));
     // B opens the tray (and closes whatever is open); 1 or 2 picks Barricade or Officer in the tray;
     // while the outline shows Enter or Space confirms; Escape closes the tray or the outline.
@@ -160,6 +182,9 @@ export class PoliceScene extends Phaser.Scene {
     kb.on('keydown-B', () => this.phase !== 'over' && this.setMode(this.mode === 'idle' ? 'tray' : 'idle'));
     kb.on('keydown-ONE', () => this.mode === 'tray' && this.choose('barricade'));
     kb.on('keydown-TWO', () => this.mode === 'tray' && this.choose('officer'));
+    // E or F does the action: a press arrests, holding repairs.
+    kb.on('keydown-E', (ev: KeyboardEvent) => !ev.repeat && this.pressAction());
+    kb.on('keydown-F', (ev: KeyboardEvent) => !ev.repeat && this.pressAction());
     kb.on('keydown-ESC', () => (this.mode !== 'idle' ? this.setMode('idle') : this.scene.start('menu')));
     this.showReady();
   }
@@ -175,6 +200,7 @@ export class PoliceScene extends Phaser.Scene {
     for (const c of this.protestors) c.update(dt);
     this.damageBarricades(dt);
     this.updateArrests(dt);
+    this.updateAction(dt);
 
     // A protestor at the end of the route has reached the exit: a breach.
     const arrived = this.protestors.filter((c) => c.done);
@@ -400,13 +426,123 @@ export class PoliceScene extends Phaser.Scene {
       if (!best) continue;
       o.cooldown = POLICE_MODE.OFFICER_ARREST_COOLDOWN;
       o.face(best.x, best.y);
-      this.handcuffFlash(best.x, best.y);
-      this.protestors = this.protestors.filter((c) => c !== best);
-      this.holds.delete(best);
-      best.destroy();
-      this.waveArrests++;
-      this.earn(POLICE_MODE.ARREST_REWARD, best.x, best.y);
+      this.arrest(best);
     }
+  }
+
+  /** The nearest active protestor whose centre is within range of (x, y), or null. */
+  private nearestProtestor(x: number, y: number, range: number): Crowd | null {
+    let best: Crowd | null = null;
+    let bestD = range;
+    for (const c of this.protestors) {
+      if (!c.active || c.done) continue;
+      const d = Math.hypot(c.x - x, c.y - y);
+      if (d <= bestD) {
+        bestD = d;
+        best = c;
+      }
+    }
+    return best;
+  }
+
+  /** An arrest by a placed officer or the player: handcuff flash, protestor removed (no breach), ARREST_REWARD paid. */
+  private arrest(c: Crowd): void {
+    this.handcuffFlash(c.x, c.y);
+    this.protestors = this.protestors.filter((p) => p !== c);
+    this.holds.delete(c);
+    c.destroy();
+    this.waveArrests++;
+    this.earn(POLICE_MODE.ARREST_REWARD, c.x, c.y);
+  }
+
+  /** The damaged barricade whose nearest edge is closest to the player, within PLAYER_REPAIR_RANGE, or null. */
+  private repairTarget(): Barricade | null {
+    let best: Barricade | null = null;
+    let bestD = POLICE_MODE.PLAYER_REPAIR_RANGE;
+    const { x, y } = this.player;
+    for (const b of this.barricades) {
+      if (!b.damaged || b.broken) continue;
+      const r = b.rect;
+      const d = Math.hypot(x - Phaser.Math.Clamp(x, r.x, r.x + r.width), y - Phaser.Math.Clamp(y, r.y, r.y + r.height));
+      if (d <= bestD) {
+        bestD = d;
+        best = b;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Picks what the action button does this frame (Arrest when a protestor is
+   * within PLAYER_ARREST_RANGE, else Repair when a damaged barricade is within
+   * PLAYER_REPAIR_RANGE, else hidden), repairs while it is held, and redraws
+   * the button only when its look changes.
+   */
+  private updateAction(dt: number): void {
+    this.playerCooldown = Math.max(0, this.playerCooldown - dt);
+    const { x, y } = this.player;
+    const inReach = !!this.nearestProtestor(x, y, POLICE_MODE.PLAYER_ARREST_RANGE);
+    const target = inReach ? null : this.repairTarget();
+    this.action = inReach ? 'arrest' : target ? 'repair' : 'none';
+    const held = this.actionPointer !== null || this.keys.e.isDown || this.keys.f.isDown;
+    const repairing = this.action === 'repair' && held && !!target;
+    if (repairing && target) {
+      target.repair((POLICE_MODE.PLAYER_REPAIR_PER_SEC * dt) / 1000);
+      const r = target.rect;
+      this.hammer.setPosition(r.x + r.width / 2, r.y - 30).setRotation(Math.sin(this.time.now / 70) * 0.6 - 0.3).setVisible(true);
+    } else this.hammer.setVisible(false);
+
+    const show = this.action !== 'none' && this.mode === 'idle' && this.phase !== 'over';
+    const grey = this.action === 'arrest' && this.playerCooldown > 0;
+    const key = `${show},${this.action},${grey},${repairing}`;
+    if (key === this.actionKey) return;
+    this.actionKey = key;
+    this.actionButton.setVisible(show);
+    if (!show) return;
+    const rim = grey ? 0x8a8d96 : this.action === 'arrest' ? 0x6fa8ff : 0xffd23f;
+    this.actionRing.clear().fillStyle(grey ? 0x3a3c44 : 0x1d1f2b, grey ? 0.7 : repairing ? 0.8 : 0.55).fillCircle(0, 0, ROUND_R).lineStyle(3, rim, 0.9).strokeCircle(0, 0, ROUND_R);
+    this.actionCuffs.setVisible(this.action === 'arrest').setAlpha(grey ? 0.4 : 1);
+    this.actionHammer.setVisible(this.action === 'repair');
+    this.actionLabel.setText(this.action === 'arrest' ? 'ARREST' : 'REPAIR').setColor(grey ? '#9a9da6' : '#ffffff');
+  }
+
+  /** A press of the action button (touch, E or F): Arrest arrests the nearest protestor in range, unless the cooldown runs; Repair works while held. */
+  private pressAction(): void {
+    if (this.phase === 'over' || this.mode !== 'idle' || this.action !== 'arrest' || this.playerCooldown > 0) return;
+    const c = this.nearestProtestor(this.player.x, this.player.y, POLICE_MODE.PLAYER_ARREST_RANGE);
+    if (!c) return;
+    this.arrest(c);
+    this.playerCooldown = POLICE_MODE.PLAYER_ARREST_COOLDOWN;
+    this.actionKey = '';
+  }
+
+  /** The action button (above Build) and the hammer that shows over a barricade under repair. */
+  private buildActionUi(): void {
+    this.actionRing = this.add.graphics();
+    // Two linked handcuffs.
+    this.actionCuffs = this.add.graphics();
+    this.actionCuffs.lineStyle(5, 0xd8dde8, 1).strokeCircle(-11, -8, 10).strokeCircle(11, -8, 10);
+    this.actionCuffs.lineStyle(4, 0xd8dde8, 1).lineBetween(-2, -8, 2, -8);
+    this.actionHammer = this.add.graphics();
+    drawHammer(this.actionHammer);
+    this.actionLabel = this.add.text(0, 26, '', { fontFamily: FONT_BOLD, fontSize: '13px', color: '#ffffff', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
+    this.actionButton = this.add
+      .container(ROUND_X, ACTION_Y, [this.actionRing, this.actionCuffs, this.actionHammer, this.actionLabel])
+      .setScrollFactor(0)
+      .setDepth(95)
+      .setVisible(false);
+    this.hammer = this.add.graphics().setDepth(42).setVisible(false);
+    drawHammer(this.hammer);
+    // Lifting the finger that holds the button ends a repair.
+    const release = (p: Phaser.Input.Pointer) => {
+      if (p.id === this.actionPointer) this.actionPointer = null;
+    };
+    this.input.on('pointerup', release);
+    this.input.on('pointerupoutside', release);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.input.off('pointerup', release);
+      this.input.off('pointerupoutside', release);
+    });
   }
 
   /** A short flash of handcuffs (two linked cuffs) where a protestor was arrested. */
@@ -477,6 +613,12 @@ export class PoliceScene extends Phaser.Scene {
   /** Called for every new touch: a touch on a visible round button presses it and is not given to the joystick. */
   private onRoundButton(p: Phaser.Input.Pointer): boolean {
     if (this.phase === 'over') return false;
+    if (this.actionButton.visible && Math.hypot(p.x - this.actionButton.x, p.y - this.actionButton.y) <= ROUND_R + 8) {
+      this.actionPointer = p.id;
+      this.tweens.add({ targets: this.actionButton, scale: 0.9, duration: 70, yoyo: true });
+      this.pressAction();
+      return true;
+    }
     const actions: [Phaser.GameObjects.Container, () => void][] = [
       [this.confirmButton, () => this.confirmBuild()],
       [this.cancelButton, () => this.setMode('idle')],
@@ -684,4 +826,12 @@ export class PoliceScene extends Phaser.Scene {
     kb.once('keydown-ENTER', () => this.scene.restart());
     kb.once('keydown-R', () => this.scene.restart());
   }
+}
+
+/** A small hammer (handle and head), drawn about (0, 0): on the action button and over a barricade under repair. */
+function drawHammer(g: Phaser.GameObjects.Graphics): void {
+  g.fillStyle(0x3a2412, 1).fillRect(-16, -6, 32, 8);
+  g.fillStyle(0xb5774a, 1).fillRect(-14, -4, 28, 4);
+  g.fillStyle(0x1d1f2b, 1).fillRect(8, -22, 14, 32);
+  g.fillStyle(0xc9ced8, 1).fillRect(10, -20, 10, 28);
 }
