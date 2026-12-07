@@ -33,7 +33,7 @@ export class Crowd {
   y: number;
   /** False while a marching group is between runs. */
   active = true;
-  /** True while the group stands pushing a heavy barricade open (set by Barricades): it does not advance and counts as standing still. */
+  /** True while the group stands still: pushing a heavy barricade open (set by Barricades) or, in Police mode, pushing or queuing at a built barricade (set by PoliceScene). It does not advance and counts as standing still. */
   halted = false;
   /** A `once` group that has reached the end of its path. */
   done = false;

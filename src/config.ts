@@ -195,6 +195,25 @@ export const POLICE_MODE = {
   /** Protestors enter up to this far either side of the entrance's middle and aim up to exitSpread either side of the exit's middle, so they do not walk in one file. */
   entranceSpread: 70,
   exitSpread: 60,
+  /** Police coins the player starts every run with. Temporary, until arrests pay out. */
+  START_COINS: 100,
+  /** Coins one barricade costs. */
+  BARRICADE_COST: 30,
+  /** A placed barricade's hit points. */
+  BARRICADE_HP: 60,
+  /** Hit points a barricade loses per second for every protestor pushing it (in contact or queued behind one who is). */
+  PUSH_DAMAGE_PER_SEC: 10,
+  /** Barricade size: across the street and deep. */
+  barricadeWidth: 110,
+  barricadeDepth: 24,
+  /** Gap between the officer's body and the near edge of the build outline, in the direction he last walked. */
+  buildGap: 40,
+  /** The outline snaps flush to a wall or barricade edge within this distance, so barricades can be lined up by hand. */
+  buildSnap: 12,
+  /** A protestor's body for the barricade test: a square of this half-size. */
+  protestorHalf: 12,
+  /** Waiting protestors stop this far (centre to centre) from one who is standing still ahead of them. */
+  queueSpacing: 30,
 };
 
 // Trumpet and bystanders (the per-difficulty values live in DIFFICULTIES).
