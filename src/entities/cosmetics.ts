@@ -446,6 +446,19 @@ const CAST_OUTFITS: Record<string, OutfitStyle> = {
       g.fillStyle(0xd4a017, 1).fillTriangle(-1.5, -42, 1.5, -42, 0, -33); // tie
     },
   },
+  // Police mode's player: the navy of the street officers, with a gold badge and a belt.
+  'police-uniform': {
+    draw: (g) => {
+      shirt(0x24407a, 0x152649).draw(g);
+      g.fillStyle(0xf2c94c, 1).fillRect(-11, -1, 4, 3); // badge
+      g.fillStyle(0x1d1f2b, 1).fillRect(5, 3, 4, 3); // radio
+    },
+    front: (g) => {
+      shirtFront(g, 0x24407a, 0x152649);
+      g.fillStyle(0x1d1f2b, 1).fillRect(-11, -24, 22, 3); // belt
+      g.fillStyle(0xf2c94c, 1).fillCircle(-5, -36, 2.2); // badge
+    },
+  },
   // Commuters' office suit (also usable by cast members).
   'gray-suit': {
     draw: (g) => {
@@ -462,6 +475,18 @@ const CAST_OUTFITS: Record<string, OutfitStyle> = {
 };
 
 const CAST_HATS: Record<string, HatStyle> = {
+  'police-cap': {
+    draw: (g) => {
+      cap(0x152649).draw(g);
+      g.fillStyle(0xffffff, 1).fillRect(-2, -3, 4, 3); // cap badge, as on the street officers
+    },
+    front: (g) => {
+      dome(g, 0x24407a, 10.5, -56);
+      g.fillStyle(0x152649, 1).fillRect(-11, -58, 22, 4);
+      g.fillStyle(0x0b1326, 1).fillEllipse(0, -54, 24, 5);
+      g.fillStyle(0xf2c94c, 1).fillCircle(0, -61, 2);
+    },
+  },
   'squad-cap': {
     draw: cap(0x40434c).draw,
     front: (g) => {

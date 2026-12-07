@@ -28,13 +28,22 @@ export interface SaveData {
   showFps: boolean;
   /** Ids of one-time hints already shown (see GameScene). Saves from before hints existed have none. */
   hintsSeen: string[];
+  /** Police mode's own progress, kept apart from the story's coins and items. Saves from before Police mode load with a fresh block. */
+  police: PoliceSave;
+}
+
+export interface PoliceSave {
+  /** Police mode's coin balance (nothing pays into it yet). */
+  coins: number;
+  /** Highest wave number reached (started), 0 when never played. */
+  bestWave: number;
 }
 
 /** Story flags that were renamed: old name to new name. Saves are migrated when they load. */
 const RENAMED_FLAGS: Record<string, string> = { van_tagged: 'vanTagged' };
 
 function fresh(): SaveData {
-  return { coins: 0, owned: [], equipped: { ...DEFAULT_ITEMS }, difficulty: DEFAULT_DIFFICULTY, completed: [], flags: {}, showFps: false, hintsSeen: [] };
+  return { coins: 0, owned: [], equipped: { ...DEFAULT_ITEMS }, difficulty: DEFAULT_DIFFICULTY, completed: [], flags: {}, showFps: false, hintsSeen: [], police: { coins: 0, bestWave: 0 } };
 }
 
 let state: SaveData = load();
@@ -53,14 +62,17 @@ function load(): SaveData {
   }
   if (!raw) return fresh();
   let data: SaveData;
+  let parsed: unknown;
   try {
-    // v1 saves have no story fields; sanitize fills them in as empty.
-    data = sanitize(JSON.parse(raw));
+    // v1 saves have no story fields and older v2 saves no Police mode block; sanitize fills them in as empty.
+    parsed = JSON.parse(raw);
+    data = sanitize(parsed);
   } catch {
     return fresh();
   }
-  // A renamed story flag or an older key: write the migrated save back.
-  if (migrated || raw.includes('"van_tagged"')) {
+  const noPolice = typeof parsed === 'object' && parsed !== null && !('police' in parsed);
+  // A renamed story flag, an older key or a save from before Police mode: write the migrated save back.
+  if (migrated || noPolice || raw.includes('"van_tagged"')) {
     try {
       window.localStorage.setItem(SAVE_KEY, JSON.stringify(data));
     } catch {
@@ -96,6 +108,12 @@ function sanitize(input: unknown): SaveData {
   out.showFps = data.showFps === true;
   // Added after the first saves: a missing or malformed list means no hint has been shown.
   if (Array.isArray(data.hintsSeen)) out.hintsSeen = [...new Set(data.hintsSeen.filter((id) => typeof id === 'string'))];
+  // Added with Police mode: a missing or malformed block means a fresh one (0 coins, no wave reached).
+  if (data.police && typeof data.police === 'object') {
+    const p = data.police as Partial<PoliceSave>;
+    if (typeof p.coins === 'number' && Number.isFinite(p.coins) && p.coins > 0) out.police.coins = Math.floor(p.coins);
+    if (typeof p.bestWave === 'number' && Number.isFinite(p.bestWave) && p.bestWave > 0) out.police.bestWave = Math.floor(p.bestWave);
+  }
   return out;
 }
 
@@ -195,4 +213,25 @@ export function setFlags(values: Record<string, FlagValue>): void {
 /** The look the player wears in a run. */
 export function equippedLook(): PlayerLook {
   return { ...DEFAULT_LOOK, hat: state.equipped.hat, outfit: state.equipped.outfit, sign: state.equipped.sign, hairColor: state.equipped.haircolor };
+}
+
+/** Police mode's coin balance (separate from the story's). */
+export function getPoliceCoins(): number {
+  return state.police.coins;
+}
+
+export function addPoliceCoins(amount: number): void {
+  state.police.coins += Math.max(0, Math.floor(amount));
+  persist();
+}
+
+export function getPoliceBestWave(): number {
+  return state.police.bestWave;
+}
+
+/** Records that Police mode reached this wave; keeps the highest. */
+export function recordPoliceWave(wave: number): void {
+  if (wave <= state.police.bestWave) return;
+  state.police.bestWave = wave;
+  persist();
 }

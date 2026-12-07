@@ -13,6 +13,13 @@ interface Member {
 
 const FADE_MS = 400;
 
+export interface CrowdOptions {
+  /** Walk the path once: at its end the group fades out, `done` turns true and it never restarts (Police mode's protestors). */
+  once?: boolean;
+  /** Draw the faint disc of the hiding radius (default true). */
+  ground?: boolean;
+}
+
 /**
  * A group of protestors the player can hide among. Marching groups walk
  * their path, vanish at the end and restart after intervalMs. Standing
@@ -28,6 +35,8 @@ export class Crowd {
   active = true;
   /** True while the group stands pushing a heavy barricade open (set by Barricades): it does not advance and counts as standing still. */
   halted = false;
+  /** A `once` group that has reached the end of its path. */
+  done = false;
 
   private members: Member[] = [];
   private ground: Phaser.GameObjects.Arc;
@@ -40,7 +49,7 @@ export class Crowd {
   private formX = 0; // formation heading, turns toward dir so corners are rounded
   private formY = -1;
 
-  constructor(private scene: Phaser.Scene, data: CrowdData) {
+  constructor(private scene: Phaser.Scene, data: CrowdData, private options: CrowdOptions = {}) {
     this.data = data;
     this.radius = data.radius ?? CROWD_RADIUS;
     const origin: Point = data.type === 'marching' ? data.path[0] : data;
@@ -48,7 +57,7 @@ export class Crowd {
     this.y = origin.y;
 
     // Faint disc showing where the player counts as inside the group.
-    this.ground = scene.add.circle(this.x, this.y, this.radius, 0xffffff, 0.07).setDepth(4);
+    this.ground = scene.add.circle(this.x, this.y, this.radius, 0xffffff, 0.07).setDepth(4).setVisible(options.ground !== false);
 
     // Marching: a loose two-wide column, offsets in path space (ox across, oy
     // back from the centre). Standing: a sunflower blob with even spacing.
@@ -109,6 +118,7 @@ export class Crowd {
   }
 
   update(deltaMs: number): void {
+    if (this.done) return;
     this.time += deltaMs;
     if (this.data.type === 'marching') this.updateMarch(deltaMs);
     if (!this.active) return;
@@ -182,11 +192,28 @@ export class Crowd {
       this.y = goal.y;
       step -= dist;
       if (this.leg === path.length - 1) {
-        this.despawn(this.data.intervalMs, true);
+        if (this.options.once) this.finish();
+        else this.despawn(this.data.intervalMs, true);
         return;
       }
       this.leg++;
     }
+  }
+
+  /** End of a `once` group: fade out, then destroy every object. */
+  private finish(): void {
+    this.active = false;
+    this.done = true;
+    const targets = [this.ground, ...this.members.map((m) => m.character)];
+    this.scene.tweens.add({ targets, alpha: 0, duration: FADE_MS, onComplete: () => this.destroy() });
+  }
+
+  /** Removes the group's objects from the scene. */
+  destroy(): void {
+    const targets = [this.ground, ...this.members.map((m) => m.character)];
+    this.scene.tweens.killTweensOf(targets);
+    for (const o of targets) o.destroy();
+    this.members = [];
   }
 
   /** Hide the group (fading if fade is true) and start it again after waitMs. */

@@ -66,3 +66,28 @@ export function angleDiff(a: number, b: number): number {
 export function overlaps(x: number, y: number, half: number, r: Rect): boolean {
   return x + half > r.x && x - half < r.x + r.width && y + half > r.y && y - half < r.y + r.height;
 }
+
+/**
+ * Moves a square body (half-size `half`) on one axis to (x, y) and pushes it out of
+ * every blocker and back inside the world (0..width, 0..height). (fromX, fromY) is
+ * where it stood before the move: it decides which side of a blocker it is pushed to.
+ * Returns the corrected coordinate on that axis. Move x first, then y, so the body
+ * slides along walls. `skip` leaves blockers out (a barricade the body is being shoved out of).
+ */
+export function slideAxis(
+  fromX: number, fromY: number, x: number, y: number, axis: 'x' | 'y', half: number, blockers: Rect[], width: number, height: number,
+  skip?: (b: Rect) => boolean,
+): number {
+  let v = axis === 'x' ? x : y;
+  for (const b of blockers) {
+    const px = axis === 'x' ? v : x;
+    const py = axis === 'y' ? v : y;
+    if (skip?.(b) || !overlaps(px, py, half, b)) continue;
+    const prev = axis === 'x' ? fromX : fromY;
+    const lo = axis === 'x' ? b.x : b.y;
+    const hi = lo + (axis === 'x' ? b.width : b.height);
+    v = prev <= lo + (hi - lo) / 2 ? lo - half : hi + half;
+  }
+  const max = axis === 'x' ? width : height;
+  return Math.min(max - half, Math.max(half, v));
+}

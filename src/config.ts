@@ -182,6 +182,21 @@ export const BARRICADES = {
   flashHz: 4,
 };
 
+// Police mode (PoliceScene): waves of protestors walk the street from the entrance to the exit. Every wave value lives in this block.
+export const POLICE_MODE = {
+  /** Protestors per wave, in order; the number of entries is the number of waves. */
+  waves: [8, 12, 16, 20, 26],
+  /** One protestor enters this often while a wave is spawning. */
+  spawnIntervalMs: 800,
+  /** Protestors who reach the exit; at this many the run is lost. */
+  BREACH_LIMIT: 10,
+  /** Protestors' walking speed (crowd pace, as in the story's marching groups). */
+  protestorSpeed: PLAYER_SPEED * CROWD_SPEED_FACTOR,
+  /** Protestors enter up to this far either side of the entrance's middle and aim up to exitSpread either side of the exit's middle, so they do not walk in one file. */
+  entranceSpread: 70,
+  exitSpread: 60,
+};
+
 // Trumpet and bystanders (the per-difficulty values live in DIFFICULTIES).
 export const TRUMPET_SPEED_FACTOR = 0.5; // Pip walks at this fraction of top speed while playing
 export const BYSTANDER_WANDER_SPEED = 18; // idle stroll around the home spot

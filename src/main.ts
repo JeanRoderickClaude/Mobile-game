@@ -5,6 +5,7 @@ import { DialogueScene } from './scenes/DialogueScene';
 import { GameScene } from './scenes/GameScene';
 import { LockerScene } from './scenes/LockerScene';
 import { MenuScene } from './scenes/MenuScene';
+import { PoliceScene } from './scenes/PoliceScene';
 import { ResultScene } from './scenes/ResultScene';
 import { warmBackdrops } from './story/backdrops';
 
@@ -21,7 +22,7 @@ const game = new Phaser.Game({
   // Two touch points: one for the joystick, one spare (e.g. a button tap).
   input: { activePointers: 2 },
   // The first scene in the list starts on load.
-  scene: [MenuScene, GameScene, ResultScene, LockerScene, ChapterMapScene, DialogueScene],
+  scene: [MenuScene, GameScene, ResultScene, LockerScene, ChapterMapScene, DialogueScene, PoliceScene],
 });
 
 warmBackdrops();
