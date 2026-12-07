@@ -192,9 +192,6 @@ export const POLICE_MODE = {
   BREACH_LIMIT: 10,
   /** Protestors' walking speed (crowd pace, as in the story's marching groups). */
   protestorSpeed: PLAYER_SPEED * CROWD_SPEED_FACTOR,
-  /** Protestors enter up to this far either side of the entrance's middle and aim up to exitSpread either side of the exit's middle, so they do not walk in one file. */
-  entranceSpread: 70,
-  exitSpread: 60,
   /** Police coins the player starts every run with. Temporary, until arrests pay out. */
   START_COINS: 100,
   /** Coins one barricade costs. */
@@ -214,6 +211,22 @@ export const POLICE_MODE = {
   protestorHalf: 12,
   /** Waiting protestors stop this far (centre to centre) from one who is standing still ahead of them. */
   queueSpacing: 30,
+  /** Each protestor walks his own lane: a fixed share of the street's width between the walls, kept this far from them. */
+  laneMargin: 30,
+  /** Lane checkpoints are laid this far apart down the street; the route is planned on the navigation grid from one to the next. */
+  laneStep: 120,
+  /** Coins one fixed officer costs. */
+  OFFICER_COST: 50,
+  /** A fixed officer's footprint (square side). */
+  officerSize: 40,
+  /** A fixed officer arrests the nearest protestor whose centre is within this distance of his. */
+  OFFICER_ARREST_RANGE: 70,
+  /** Time between one officer's arrests, in ms. */
+  OFFICER_ARREST_COOLDOWN: 1500,
+  /** Coins per arrest. */
+  ARREST_REWARD: 5,
+  /** Coins for a wave that ends with at least one arrest or no breach. */
+  WAVE_REWARD: 25,
 };
 
 // Trumpet and bystanders (the per-difficulty values live in DIFFICULTIES).

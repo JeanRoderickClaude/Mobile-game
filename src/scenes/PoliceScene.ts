@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, PLAYER_RADIUS, PLAYER_SPEED, POLICE_MODE, WALK_FACTOR } from '../config';
 import { Character } from '../entities/Character';
-import { DEFAULT_LOOK, type PlayerLook } from '../entities/cosmetics';
 import { Crowd } from '../entities/Crowd';
 import type { Point, Rect } from '../levels/types';
 import { Barricade } from '../police/Barricade';
+import { FixedOfficer, OFFICER_LOOK } from '../police/FixedOfficer';
 import { POLICE_MAP } from '../police/map';
 import { bakeAtlas, type BakeItem } from '../systems/bake';
 import { overlaps, slideAxis } from '../systems/geometry';
@@ -14,19 +14,23 @@ import { drawObstacle, paintStreet } from '../systems/street';
 import { VirtualJoystick } from '../systems/VirtualJoystick';
 import { CoinLabel, FONT, FONT_BOLD, makeButton, type Button } from '../ui/widgets';
 
-/** The player's look in Police mode: a street officer's uniform and cap. */
-const OFFICER_LOOK: PlayerLook = { ...DEFAULT_LOOK, outfit: 'police-uniform', hat: 'police-cap', sign: 'none', hair: 'buzz' };
-
 // The Start wave button sits above the exit zone (screen y 880 and down at the start position), clear of the EXIT label.
 const BUTTON_Y = 812;
 const BUTTON_W = 280;
 const BUTTON_H = 66;
 const NOTE_Y = 866;
-// Round buttons on the right, opposite the floating joystick: Build (or Confirm while the outline shows) and Cancel above it.
+// Round buttons on the right, opposite the floating joystick, in a column from the bottom:
+// Build (Cancel while the tray is open, Confirm while the outline shows), then the tray's
+// Barricade (or the outline's Cancel) and Officer above it.
 const ROUND_X = GAME_WIDTH - 78;
 const BUILD_Y = GAME_HEIGHT - 92;
 const CANCEL_Y = BUILD_Y - 124;
+const TRAY2_Y = CANCEL_Y - 124;
 const ROUND_R = 50;
+
+type BuildKind = 'barricade' | 'officer';
+/** idle: the Build button; tray: choose Barricade or Officer; place: the outline with Confirm and Cancel. */
+type BuildMode = 'idle' | 'tray' | 'place';
 
 /** Per protestor, this frame: the barricade he pushes, or the stopped protestor he queues behind. */
 interface Hold {
@@ -67,15 +71,27 @@ export class PoliceScene extends Phaser.Scene {
   private coins = 0;
   private coinLabel!: CoinLabel;
   private barricades: Barricade[] = [];
+  private officers: FixedOfficer[] = [];
+  /** The placed officer whose arrest ring shows (tap him to select, tap elsewhere to let go). */
+  private selected: FixedOfficer | null = null;
   private holds = new Map<Crowd, Hold>();
+  /** Arrests and breaches in the current wave, for the wave reward. */
+  private waveArrests = 0;
+  private waveBreaches = 0;
   /** Unit vector of the direction the officer last walked; the build outline sits ahead of him along it. */
   private facing = { x: 0, y: -1 };
-  private building = false;
+  private mode: BuildMode = 'idle';
+  private kind: BuildKind = 'barricade';
   private outline!: Phaser.GameObjects.Graphics;
+  private outlineRing!: Phaser.GameObjects.Arc;
+  private ghost!: Character;
   private outlineRect: Rect = { x: 0, y: 0, width: 0, height: 0 };
   private outlineValid = false;
   private outlineKey = '';
   private buildButton!: Phaser.GameObjects.Container;
+  private trayCancelButton!: Phaser.GameObjects.Container;
+  private trayBarricadeButton!: Phaser.GameObjects.Container;
+  private trayOfficerButton!: Phaser.GameObjects.Container;
   private confirmButton!: Phaser.GameObjects.Container;
   private cancelButton!: Phaser.GameObjects.Container;
 
@@ -92,9 +108,14 @@ export class PoliceScene extends Phaser.Scene {
     this.breaches = 0;
     this.coins = POLICE_MODE.START_COINS;
     this.barricades = [];
+    this.officers = [];
+    this.selected = null;
     this.holds = new Map();
+    this.waveArrests = 0;
+    this.waveBreaches = 0;
     this.facing = { x: 0, y: -1 };
-    this.building = false;
+    this.mode = 'idle';
+    this.kind = 'barricade';
     this.outlineKey = '';
   }
 
@@ -118,22 +139,28 @@ export class PoliceScene extends Phaser.Scene {
     const kb = this.input.keyboard!;
     const K = Phaser.Input.Keyboard.KeyCodes;
     this.keys = kb.addKeys({ up: K.UP, down: K.DOWN, left: K.LEFT, right: K.RIGHT, w: K.W, a: K.A, s: K.S, d: K.D, shift: K.SHIFT }) as typeof this.keys;
-    // A touch on the Start wave button or a round button never starts the joystick; a round button acts on the touch.
-    this.joystick = new VirtualJoystick(this, (p) => this.onRoundButton(p) || (this.phase === 'ready' && Math.abs(p.x - GAME_WIDTH / 2) <= BUTTON_W / 2 + 6 && Math.abs(p.y - BUTTON_Y) <= BUTTON_H / 2 + 6));
+    // A touch on a round button, the Start wave button or a placed officer never starts the joystick; buttons and officers act on the touch.
+    this.joystick = new VirtualJoystick(
+      this,
+      (p) => this.onRoundButton(p) || (this.phase === 'ready' && Math.abs(p.x - GAME_WIDTH / 2) <= BUTTON_W / 2 + 6 && Math.abs(p.y - BUTTON_Y) <= BUTTON_H / 2 + 6) || this.onOfficerTap(p),
+    );
 
     this.buildHud();
     this.buildBuildUi();
-    const keyEvents = ['keydown-ENTER', 'keydown-SPACE', 'keydown-ESC', 'keydown-R', 'keydown-B'];
+    const keyEvents = ['keydown-ENTER', 'keydown-SPACE', 'keydown-ESC', 'keydown-R', 'keydown-B', 'keydown-ONE', 'keydown-TWO'];
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => keyEvents.forEach((e) => kb.removeAllListeners(e)));
-    // While the outline shows, Enter or Space confirms and Escape cancels; B opens and closes the outline.
+    // B opens the tray (and closes whatever is open); 1 or 2 picks Barricade or Officer in the tray;
+    // while the outline shows Enter or Space confirms; Escape closes the tray or the outline.
     const enter = () => {
-      if (this.building) this.confirmBuild();
-      else if (this.phase === 'ready') this.startWave();
+      if (this.mode === 'place') this.confirmBuild();
+      else if (this.mode === 'idle' && this.phase === 'ready') this.startWave();
     };
     kb.on('keydown-ENTER', enter);
     kb.on('keydown-SPACE', enter);
-    kb.on('keydown-B', () => this.phase !== 'over' && this.setBuilding(!this.building));
-    kb.on('keydown-ESC', () => (this.building ? this.setBuilding(false) : this.scene.start('menu')));
+    kb.on('keydown-B', () => this.phase !== 'over' && this.setMode(this.mode === 'idle' ? 'tray' : 'idle'));
+    kb.on('keydown-ONE', () => this.mode === 'tray' && this.choose('barricade'));
+    kb.on('keydown-TWO', () => this.mode === 'tray' && this.choose('officer'));
+    kb.on('keydown-ESC', () => (this.mode !== 'idle' ? this.setMode('idle') : this.scene.start('menu')));
     this.showReady();
   }
 
@@ -142,11 +169,12 @@ export class PoliceScene extends Phaser.Scene {
     // Cap the step so a background tab or a hitch does not teleport anyone.
     const dt = Math.min(delta, 50);
     this.movePlayer(dt);
-    if (this.building) this.updateOutline();
+    if (this.mode === 'place') this.updateOutline();
     if (this.phase === 'running') this.spawn(dt);
     this.holdProtestors(dt);
     for (const c of this.protestors) c.update(dt);
     this.damageBarricades(dt);
+    this.updateArrests(dt);
 
     // A protestor at the end of the route has reached the exit: a breach.
     const arrived = this.protestors.filter((c) => c.done);
@@ -154,6 +182,7 @@ export class PoliceScene extends Phaser.Scene {
       this.protestors = this.protestors.filter((c) => !c.done);
       for (const c of arrived) this.holds.delete(c);
       this.breaches += arrived.length;
+      this.waveBreaches += arrived.length;
       this.updateHud();
       this.tweens.add({ targets: this.breachText, scale: 1.25, duration: 90, yoyo: true });
       if (this.breaches >= POLICE_MODE.BREACH_LIMIT) {
@@ -163,6 +192,7 @@ export class PoliceScene extends Phaser.Scene {
     }
     // Every protestor of the wave has entered and left the street: the wave is over.
     if (this.phase === 'running' && this.spawned >= this.waveSize && this.protestors.length === 0) {
+      if (this.waveArrests > 0 || this.waveBreaches === 0) this.earn(POLICE_MODE.WAVE_REWARD);
       if (this.wave === POLICE_MODE.waves.length - 1) this.endRun(true);
       else {
         this.wave++;
@@ -179,6 +209,8 @@ export class PoliceScene extends Phaser.Scene {
     this.phase = 'running';
     this.spawned = 0;
     this.spawnClock = 0;
+    this.waveArrests = 0;
+    this.waveBreaches = 0;
     recordPoliceWave(this.wave + 1);
     this.startButton.bg.setVisible(false);
     this.startButton.label.setVisible(false);
@@ -196,20 +228,45 @@ export class PoliceScene extends Phaser.Scene {
     }
   }
 
-  /** One protestor: a marching group of one that walks the navigation grid's route from the entrance to the exit once. */
+  /**
+   * One protestor: a marching group of one that walks its own lane from the
+   * entrance to the exit once. The lane is a share of the street's width, drawn
+   * at spawn (0 hugs the west wall, 1 the east wall); at every checkpoint down
+   * the street (laneStep apart) it sits at that share of the span between the
+   * walls there, minus laneMargin on each side, so lanes follow the jutting
+   * blocks. The route is planned on the navigation grid from each checkpoint to
+   * the next, so cars and corners are walked round. Barricades play no part.
+   */
   private makeProtestor(): Crowd {
     const { entrance, exit } = POLICE_MAP;
-    const from: Point = {
-      x: entrance.x + entrance.width / 2 + Phaser.Math.FloatBetween(-POLICE_MODE.entranceSpread, POLICE_MODE.entranceSpread),
-      y: entrance.y + entrance.height / 2,
-    };
-    const to: Point = {
-      x: exit.x + exit.width / 2 + Phaser.Math.FloatBetween(-POLICE_MODE.exitSpread, POLICE_MODE.exitSpread),
-      y: exit.y + exit.height / 2,
-    };
-    const route = this.nav.findPath(from.x, from.y, to.x, to.y);
-    const path = route.length ? [from, ...route] : [from, to];
+    const share = Math.random();
+    const top = entrance.y + entrance.height / 2;
+    const bottom = exit.y + exit.height / 2;
+    const ys: number[] = [top];
+    for (let y = top + POLICE_MODE.laneStep; y < bottom - POLICE_MODE.laneStep / 2; y += POLICE_MODE.laneStep) ys.push(y);
+    ys.push(bottom);
+    const checkpoints = ys.map((y) => ({ x: this.laneX(y, share), y }));
+    const path: Point[] = [checkpoints[0]];
+    for (const goal of checkpoints.slice(1)) {
+      const from = path[path.length - 1];
+      const leg = this.nav.findPath(from.x, from.y, goal.x, goal.y);
+      path.push(...(leg.length ? leg : [goal]));
+    }
     return new Crowd(this, { type: 'marching', size: 1, path, speed: POLICE_MODE.protestorSpeed, intervalMs: 0, radius: 20 }, { once: true, ground: false });
+  }
+
+  /** The x of a lane (share 0..1) at height y: the span between the buildings either side (the entrance's sides where there are none), minus laneMargin. */
+  private laneX(y: number, share: number): number {
+    const { entrance, width, obstacles } = POLICE_MAP;
+    let left = entrance.x;
+    let right = entrance.x + entrance.width;
+    for (const o of obstacles) {
+      if (o.type !== 'building' || y < o.y || y > o.y + o.height) continue;
+      if (o.x + o.width / 2 < width / 2) left = Math.max(left, o.x + o.width);
+      else right = Math.min(right, o.x);
+    }
+    const m = POLICE_MODE.laneMargin;
+    return left + m + share * Math.max(0, right - left - 2 * m);
   }
 
   /** Keyboard (arrows or WASD, Shift to walk) or the joystick, with the same collision as Pip. */
@@ -231,7 +288,7 @@ export class PoliceScene extends Phaser.Scene {
     }
     const step = (PLAYER_SPEED * dt) / 1000;
     const { width, height } = POLICE_MAP;
-    const obstacles: Rect[] = [...POLICE_MAP.obstacles, ...this.barricades.map((b) => b.rect)];
+    const obstacles: Rect[] = [...POLICE_MAP.obstacles, ...this.builds()];
     const len = Math.hypot(dx, dy);
     if (len > 0.05) this.facing = { x: dx / len, y: dy / len };
     const p = this.player;
@@ -316,74 +373,187 @@ export class PoliceScene extends Phaser.Scene {
     if (this.barricades.length !== before) this.outlineKey = '';
   }
 
-  /** The Build button (a barricade icon), and the Confirm and Cancel buttons that replace it while the outline shows. */
+  /** Footprints of everything built: barricades and placed officers. */
+  private builds(): Rect[] {
+    return [...this.barricades.map((b) => b.rect), ...this.officers.map((o) => o.rect)];
+  }
+
+  /**
+   * Each placed officer whose cooldown is over arrests the nearest protestor
+   * within OFFICER_ARREST_RANGE: the protestor is removed (no breach), a
+   * handcuff flash shows on the spot and ARREST_REWARD goes to the run's coins.
+   */
+  private updateArrests(dt: number): void {
+    for (const o of this.officers) {
+      o.cooldown = Math.max(0, o.cooldown - dt);
+      if (o.cooldown > 0) continue;
+      let best: Crowd | null = null;
+      let bestD = POLICE_MODE.OFFICER_ARREST_RANGE;
+      for (const c of this.protestors) {
+        if (!c.active || c.done) continue;
+        const d = Math.hypot(c.x - o.x, c.y - o.y);
+        if (d <= bestD) {
+          bestD = d;
+          best = c;
+        }
+      }
+      if (!best) continue;
+      o.cooldown = POLICE_MODE.OFFICER_ARREST_COOLDOWN;
+      o.face(best.x, best.y);
+      this.handcuffFlash(best.x, best.y);
+      this.protestors = this.protestors.filter((c) => c !== best);
+      this.holds.delete(best);
+      best.destroy();
+      this.waveArrests++;
+      this.earn(POLICE_MODE.ARREST_REWARD, best.x, best.y);
+    }
+  }
+
+  /** A short flash of handcuffs (two linked cuffs) where a protestor was arrested. */
+  private handcuffFlash(x: number, y: number): void {
+    const g = this.add.graphics().setPosition(x, y).setDepth(40);
+    g.fillStyle(0xffffff, 0.55).fillCircle(0, 0, 22);
+    g.lineStyle(4, 0x1d1f2b, 1).strokeCircle(-9, 0, 8).strokeCircle(9, 0, 8);
+    g.lineStyle(2.5, 0xd8dde8, 1).strokeCircle(-9, 0, 8).strokeCircle(9, 0, 8);
+    g.lineStyle(3, 0xd8dde8, 1).lineBetween(-2, 0, 2, 0);
+    g.setScale(0.6);
+    this.tweens.add({ targets: g, scale: 1.3, alpha: 0, duration: 550, ease: 'Quad.easeOut', onComplete: () => g.destroy() });
+  }
+
+  /** Adds coins to the run with a "+n" popup by the HUD coin count (and at a world spot, for an arrest). */
+  private earn(amount: number, wx?: number, wy?: number): void {
+    this.coins += amount;
+    this.updateHud();
+    const style = { fontFamily: FONT_BOLD, fontSize: '24px', color: '#ffd23f', stroke: '#000', strokeThickness: 4 };
+    const hud = this.add.text(this.coinLabel.x - 8, 62, `+${amount}`, style).setOrigin(1, 0.5).setScrollFactor(0).setDepth(91);
+    this.tweens.add({ targets: hud, y: 92, alpha: 0, duration: 1100, ease: 'Quad.easeOut', onComplete: () => hud.destroy() });
+    if (wx !== undefined && wy !== undefined) {
+      const spot = this.add.text(wx, wy - 26, `+${amount}`, { ...style, fontSize: '20px' }).setOrigin(0.5).setDepth(41);
+      this.tweens.add({ targets: spot, y: wy - 56, alpha: 0, duration: 800, onComplete: () => spot.destroy() });
+    }
+  }
+
+  /** The Build button, the tray (Cancel, Barricade, Officer) and the Confirm and Cancel buttons of the outline. */
   private buildBuildUi(): void {
     this.outline = this.add.graphics().setDepth(14).setVisible(false);
+    this.outlineRing = this.add.circle(0, 0, POLICE_MODE.OFFICER_ARREST_RANGE, 0x6fa8ff, 0.1).setStrokeStyle(2, 0x9cc4ff, 0.6).setDepth(5).setVisible(false);
+    this.ghost = new Character(this, 0, 0, OFFICER_LOOK, { baked: true }).setDepth(26).setAlpha(0.55).setVisible(false);
     const round = (y: number, rim: number, icon: (g: Phaser.GameObjects.Graphics) => void, word: string) => {
       const g = this.add.graphics();
       g.fillStyle(0x1d1f2b, 0.55).fillCircle(0, 0, ROUND_R);
       g.lineStyle(3, rim, 0.9).strokeCircle(0, 0, ROUND_R);
       icon(g);
-      const text = this.add.text(0, 26, word, { fontFamily: FONT_BOLD, fontSize: '14px', color: '#ffffff', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
+      const text = this.add.text(0, 26, word, { fontFamily: FONT_BOLD, fontSize: '13px', color: '#ffffff', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
       return this.add.container(ROUND_X, y, [g, text]).setScrollFactor(0).setDepth(95);
     };
-    this.buildButton = round(BUILD_Y, 0xffd23f, (g) => {
+    const barricadeIcon = (g: Phaser.GameObjects.Graphics) => {
       // A small barricade: a striped plank on two legs.
       g.fillStyle(0x3a2412, 1).fillRect(-26, -16, 52, 16).fillRect(-20, 0, 6, 12).fillRect(14, 0, 6, 12);
       g.fillStyle(0xd98b3a, 1).fillRect(-24, -14, 48, 12);
       g.fillStyle(0xf4f4f4, 1);
       for (const sx of [-20, -6, 8]) g.fillTriangle(sx, -2, sx + 6, -2, sx + 10, -14).fillTriangle(sx, -2, sx + 4, -14, sx + 10, -14);
-    }, `BUILD ${POLICE_MODE.BARRICADE_COST}`);
+    };
+    const officerIcon = (g: Phaser.GameObjects.Graphics) => {
+      // A police cap from the front: crown, band, peak and badge.
+      g.fillStyle(0x1f2d55, 1).fillRoundedRect(-20, -24, 40, 18, 6);
+      g.fillStyle(0x10182f, 1).fillRect(-22, -8, 44, 6);
+      g.fillStyle(0x10182f, 1).fillEllipse(0, 2, 40, 8);
+      g.fillStyle(0xffd23f, 1).fillCircle(0, -15, 4);
+    };
+    const cross = (g: Phaser.GameObjects.Graphics) => {
+      g.lineStyle(7, 0xff6a5c, 1);
+      g.lineBetween(-14, -20, 14, 6).lineBetween(14, -20, -14, 6);
+    };
+    this.buildButton = round(BUILD_Y, 0xffd23f, barricadeIcon, 'BUILD');
+    this.trayCancelButton = round(BUILD_Y, 0xff6a5c, cross, 'CANCEL').setVisible(false);
+    this.trayBarricadeButton = round(CANCEL_Y, 0xffd23f, barricadeIcon, `BARRICADE ${POLICE_MODE.BARRICADE_COST}`).setVisible(false);
+    this.trayOfficerButton = round(TRAY2_Y, 0x6fa8ff, officerIcon, `OFFICER ${POLICE_MODE.OFFICER_COST}`).setVisible(false);
     this.confirmButton = round(BUILD_Y, 0x5fd35f, (g) => {
       g.lineStyle(7, 0x5fd35f, 1).beginPath().moveTo(-18, -6).lineTo(-5, 7).lineTo(19, -17).strokePath();
     }, 'CONFIRM').setVisible(false);
-    this.cancelButton = round(CANCEL_Y, 0xff6a5c, (g) => {
-      g.lineStyle(7, 0xff6a5c, 1);
-      g.lineBetween(-14, -20, 14, 6).lineBetween(14, -20, -14, 6);
-    }, 'CANCEL').setVisible(false);
+    this.cancelButton = round(CANCEL_Y, 0xff6a5c, cross, 'CANCEL').setVisible(false);
   }
 
   /** Called for every new touch: a touch on a visible round button presses it and is not given to the joystick. */
   private onRoundButton(p: Phaser.Input.Pointer): boolean {
     if (this.phase === 'over') return false;
-    const hit = (b: Phaser.GameObjects.Container) => b.visible && Math.hypot(p.x - b.x, p.y - b.y) <= ROUND_R + 8;
-    const press = (b: Phaser.GameObjects.Container, action: () => void) => {
+    const actions: [Phaser.GameObjects.Container, () => void][] = [
+      [this.confirmButton, () => this.confirmBuild()],
+      [this.cancelButton, () => this.setMode('idle')],
+      [this.trayCancelButton, () => this.setMode('idle')],
+      [this.trayBarricadeButton, () => this.choose('barricade')],
+      [this.trayOfficerButton, () => this.choose('officer')],
+      [this.buildButton, () => this.setMode('tray')],
+    ];
+    for (const [b, action] of actions) {
+      if (!b.visible || Math.hypot(p.x - b.x, p.y - b.y) > ROUND_R + 8) continue;
       this.tweens.add({ targets: b, scale: 0.9, duration: 70, yoyo: true });
       action();
       return true;
-    };
-    if (hit(this.confirmButton)) return press(this.confirmButton, () => this.confirmBuild());
-    if (hit(this.cancelButton)) return press(this.cancelButton, () => this.setBuilding(false));
-    if (hit(this.buildButton)) return press(this.buildButton, () => this.setBuilding(true));
+    }
     return false;
   }
 
-  /** Shows or hides the build outline, swapping the Build button for Confirm and Cancel. Cancelling costs nothing. */
-  private setBuilding(on: boolean): void {
-    this.building = on;
-    this.buildButton.setVisible(!on && this.phase !== 'over');
-    this.confirmButton.setVisible(on);
-    this.cancelButton.setVisible(on);
-    this.outline.setVisible(on);
+  /** A touch on a placed officer selects him (or lets him go) and is not given to the joystick; any other touch lets him go. */
+  private onOfficerTap(p: Phaser.Input.Pointer): boolean {
+    if (this.phase === 'over') return false;
+    const w = this.cameras.main.getWorldPoint(p.x, p.y);
+    const hit = this.officers.find((o) => o.hits(w.x, w.y, 8)) ?? null;
+    this.selected = hit && hit !== this.selected ? hit : null;
+    this.updateRings();
+    return !!hit;
+  }
+
+  /** Placed officers show their arrest ring while selected, and all of them while the tray or the outline is open. */
+  private updateRings(): void {
+    for (const o of this.officers) o.setRingVisible(this.mode !== 'idle' || o === this.selected);
+  }
+
+  private choose(kind: BuildKind): void {
+    this.kind = kind;
+    this.setMode('place');
+  }
+
+  /** Switches the round buttons and the outline between idle, tray and place. Leaving the tray or the outline costs nothing. */
+  private setMode(mode: BuildMode): void {
+    this.mode = this.phase === 'over' ? 'idle' : mode;
+    const m = this.mode;
+    this.buildButton.setVisible(m === 'idle' && this.phase !== 'over');
+    this.trayCancelButton.setVisible(m === 'tray');
+    this.trayBarricadeButton.setVisible(m === 'tray');
+    this.trayOfficerButton.setVisible(m === 'tray');
+    this.confirmButton.setVisible(m === 'place');
+    this.cancelButton.setVisible(m === 'place');
+    this.outline.setVisible(m === 'place');
+    this.outlineRing.setVisible(m === 'place' && this.kind === 'officer');
+    this.ghost.setVisible(m === 'place' && this.kind === 'officer');
     this.outlineKey = '';
-    if (on) this.updateOutline();
+    this.updateRings();
+    if (m === 'place') this.updateOutline();
   }
 
   /**
    * Places the outline buildGap ahead of the officer's body in the direction he
-   * last walked (always across the street, 110 by 24), snaps it flush to a wall
-   * or barricade edge within buildSnap, tests it and redraws it when it changed.
+   * last walked (a barricade always across the street, 110 by 24; an officer
+   * 40 by 40), snaps it flush to a wall or build edge within buildSnap, tests it
+   * and redraws it when it changed. An officer's outline carries his arrest ring.
    */
   private updateOutline(): void {
-    const { barricadeWidth: w, barricadeDepth: h, buildGap, buildSnap } = POLICE_MODE;
+    const officer = this.kind === 'officer';
+    const w = officer ? POLICE_MODE.officerSize : POLICE_MODE.barricadeWidth;
+    const h = officer ? POLICE_MODE.officerSize : POLICE_MODE.barricadeDepth;
+    const { buildGap, buildSnap } = POLICE_MODE;
     const f = this.facing;
     const reach = PLAYER_RADIUS + buildGap + (w / 2) * Math.abs(f.x) + (h / 2) * Math.abs(f.y);
     const r: Rect = { x: this.player.x + f.x * reach - w / 2, y: this.player.y + f.y * reach - h / 2, width: w, height: h };
-    const solids: Rect[] = [...POLICE_MAP.obstacles, ...this.barricades.map((b) => b.rect)];
-    // Line up with a neighbouring barricade's height, then butt against the nearest wall or barricade side.
-    for (const b of this.barricades) {
-      const sideBySide = Math.abs(r.x - (b.rect.x + b.rect.width)) < buildSnap || Math.abs(r.x + w - b.rect.x) < buildSnap;
-      if (sideBySide && Math.abs(r.y - b.rect.y) < buildSnap) r.y = b.rect.y;
+    const builds = this.builds();
+    const solids: Rect[] = [...POLICE_MAP.obstacles, ...builds];
+    // A barricade lines up with a neighbouring barricade's height; then anything butts against the nearest wall or build side.
+    if (!officer) {
+      for (const b of this.barricades) {
+        const sideBySide = Math.abs(r.x - (b.rect.x + b.rect.width)) < buildSnap || Math.abs(r.x + w - b.rect.x) < buildSnap;
+        if (sideBySide && Math.abs(r.y - b.rect.y) < buildSnap) r.y = b.rect.y;
+      }
     }
     for (const s of solids) {
       if (r.y + h <= s.y || r.y >= s.y + s.height) continue;
@@ -392,32 +562,42 @@ export class PoliceScene extends Phaser.Scene {
       else if (Math.abs(r.x + w - s.x) < buildSnap) r.x = s.x - w;
     }
     this.outlineRect = r;
-    this.outlineValid = this.canBuild(r, solids);
-    const key = `${Math.round(r.x)},${Math.round(r.y)},${this.outlineValid}`;
+    this.outlineValid = this.canBuild(r, solids, officer ? POLICE_MODE.OFFICER_COST : POLICE_MODE.BARRICADE_COST);
+    const cx = r.x + w / 2;
+    const cy = r.y + h / 2;
+    this.ghost.setPosition(cx, cy);
+    this.outlineRing.setPosition(cx, cy);
+    const key = `${this.kind},${Math.round(r.x)},${Math.round(r.y)},${this.outlineValid}`;
     if (key === this.outlineKey) return;
     this.outlineKey = key;
     const color = this.outlineValid ? 0x5fd35f : 0xff5a4a;
     this.outline.clear().fillStyle(color, 0.3).fillRect(r.x, r.y, w, h).lineStyle(3, color, 0.9).strokeRect(r.x, r.y, w, h);
   }
 
-  /** A valid spot: inside the street (between the entrance and the exit bands), on no wall, car or barricade, and affordable. */
-  private canBuild(r: Rect, solids: Rect[]): boolean {
+  /** A valid spot: inside the street (between the entrance and exit bands), on no wall, car or build, and affordable. */
+  private canBuild(r: Rect, solids: Rect[], cost: number): boolean {
     const { width, entrance, exit } = POLICE_MAP;
     const inStreet = r.x >= 0 && r.x + r.width <= width && r.y >= entrance.y + entrance.height && r.y + r.height <= exit.y;
-    return inStreet && this.coins >= POLICE_MODE.BARRICADE_COST && !solids.some((s) => rectsOverlap(r, s));
+    return inStreet && this.coins >= cost && !solids.some((s) => rectsOverlap(r, s));
   }
 
-  /** Confirm: spends BARRICADE_COST and places the barricade, if the outline is green. */
+  /** Confirm: spends the cost and places the barricade or officer, if the outline is green. */
   private confirmBuild(): void {
-    if (!this.building) return;
+    if (this.mode !== 'place') return;
     this.updateOutline();
     if (!this.outlineValid) {
       this.tweens.add({ targets: this.outline, alpha: 0.3, duration: 80, yoyo: true, repeat: 1 });
       return;
     }
-    this.coins -= POLICE_MODE.BARRICADE_COST;
-    this.barricades.push(new Barricade(this, { ...this.outlineRect }));
-    this.setBuilding(false);
+    const rect = { ...this.outlineRect };
+    if (this.kind === 'officer') {
+      this.coins -= POLICE_MODE.OFFICER_COST;
+      this.officers.push(new FixedOfficer(this, rect));
+    } else {
+      this.coins -= POLICE_MODE.BARRICADE_COST;
+      this.barricades.push(new Barricade(this, rect));
+    }
+    this.setMode('idle');
     this.updateHud();
   }
 
@@ -474,9 +654,9 @@ export class PoliceScene extends Phaser.Scene {
 
   /** The defeat or victory screen, with Retry and Back to menu. */
   private endRun(won: boolean): void {
-    this.setBuilding(false);
     this.phase = 'over';
-    this.buildButton.setVisible(false);
+    this.selected = null;
+    this.setMode('idle');
     this.joystick.vector.set(0, 0);
     const cx = GAME_WIDTH / 2;
     const cy = GAME_HEIGHT / 2;
