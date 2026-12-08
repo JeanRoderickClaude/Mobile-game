@@ -10,7 +10,8 @@ import { POLICE_MAP } from '../police/map';
 import { bakeAtlas, type BakeItem } from '../systems/bake';
 import { hasLineOfSight, overlaps, slideAxis } from '../systems/geometry';
 import { NavGrid } from '../systems/nav';
-import { getPoliceBestWave, recordPoliceWave } from '../systems/save';
+import { getPoliceBestWave, hasSeenHint, markHintSeen, recordPoliceWave } from '../systems/save';
+import { HintCard, hintRing } from '../ui/hintCard';
 import { drawObstacle, paintStreet } from '../systems/street';
 import { VirtualJoystick } from '../systems/VirtualJoystick';
 import { CoinLabel, FONT, FONT_BOLD, makeButton, type Button } from '../ui/widgets';
@@ -95,6 +96,19 @@ const UPGRADES: { id: UpgradeId; name: string; effect: string; cost: number; ico
 ];
 
 /** One row of the shop screen. */
+/** A tutorial card waiting to show: its save id, its text, and what its ring points at (a world spot, or a screen spot for a button). */
+interface PendingCard {
+  id: string;
+  text: string;
+  ring?: { x: number; y: number; radius: number; screen?: boolean };
+}
+
+/** Seconds for a card's text: 5000 reads "5", 3500 reads "3.5". */
+/** A world ring above this screen y would sit under the card, so the camera moves to it. */
+const CARD_CLEAR_Y = 400;
+
+const secs = (ms: number) => `${Math.round(ms / 100) / 10}`;
+
 interface ShopRow {
   id: UpgradeId;
   cost: number;
@@ -193,6 +207,11 @@ export class PoliceScene extends Phaser.Scene {
   private doorArmed = true;
   private shopOpen = false;
   private shop!: ShopUi;
+  /** Tutorial cards: the one on screen (the game stands still while it shows), its ring, the ones waiting, and the layer that takes every touch until the closing finger is lifted. */
+  private card: HintCard | null = null;
+  private cardRing: Phaser.GameObjects.Container | null = null;
+  private cardQueue: PendingCard[] = [];
+  private cardBlocker!: Phaser.GameObjects.Rectangle;
 
   constructor() {
     super('police');
@@ -225,6 +244,9 @@ export class PoliceScene extends Phaser.Scene {
     this.doorLit = false;
     this.doorArmed = true;
     this.shopOpen = false;
+    this.card = null;
+    this.cardRing = null;
+    this.cardQueue = [];
   }
 
   /** Every barricade's whole hit points: BARRICADE_HP, times UPGRADE_BARRICADE_HP_FACTOR with Reinforced barricades. */
@@ -271,38 +293,48 @@ export class PoliceScene extends Phaser.Scene {
     // A touch on a round button, the Start wave button or a placed officer never starts the joystick; buttons and officers act on the touch.
     this.joystick = new VirtualJoystick(
       this,
-      (p) => this.shopOpen || this.onRoundButton(p) || (this.phase === 'ready' && Math.abs(p.x - GAME_WIDTH / 2) <= BUTTON_W / 2 + 6 && Math.abs(p.y - BUTTON_Y) <= BUTTON_H / 2 + 6) || this.onOfficerTap(p),
+      (p) => this.cardBlocker.visible || this.shopOpen || this.onRoundButton(p) || (this.phase === 'ready' && Math.abs(p.x - GAME_WIDTH / 2) <= BUTTON_W / 2 + 6 && Math.abs(p.y - BUTTON_Y) <= BUTTON_H / 2 + 6) || this.onOfficerTap(p),
     );
 
     this.buildHud();
     this.buildBuildUi();
     this.buildActionUi();
     this.buildShop();
+    // Above the shop and every button, under the card: while a card shows (and until the finger that closed it lifts) no tap reaches the game.
+    this.cardBlocker = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.001).setScrollFactor(0).setDepth(119).setInteractive().setVisible(false);
     const keyEvents = ['keydown-ENTER', 'keydown-SPACE', 'keydown-ESC', 'keydown-R', 'keydown-B', 'keydown-ONE', 'keydown-TWO', 'keydown-THREE', 'keydown-E', 'keydown-F'];
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => keyEvents.forEach((e) => kb.removeAllListeners(e)));
     // B opens the tray (and closes whatever is open); 1 or 2 picks Barricade or Officer in the tray;
     // while the outline shows Enter or Space confirms; Escape closes the tray or the outline.
     const enter = () => {
-      if (this.shopOpen) return;
+      if (this.card || this.shopOpen) return;
       if (this.mode === 'place') this.confirmBuild();
       else if (this.mode === 'idle' && this.phase === 'ready') this.startWave();
     };
     kb.on('keydown-ENTER', enter);
     kb.on('keydown-SPACE', enter);
-    kb.on('keydown-B', () => this.phase !== 'over' && !this.shopOpen && this.setMode(this.mode === 'idle' ? 'tray' : 'idle'));
+    kb.on('keydown-B', () => this.phase !== 'over' && !this.card && !this.shopOpen && this.setMode(this.mode === 'idle' ? 'tray' : 'idle'));
     // In the shop, 1 to 3 buy the upgrades in the order shown.
-    kb.on('keydown-ONE', () => (this.shopOpen ? this.buyUpgrade(UPGRADES[0].id) : this.mode === 'tray' && this.choose('barricade')));
-    kb.on('keydown-TWO', () => (this.shopOpen ? this.buyUpgrade(UPGRADES[1].id) : this.mode === 'tray' && this.choose('officer')));
-    kb.on('keydown-THREE', () => this.shopOpen && this.buyUpgrade(UPGRADES[2].id));
+    kb.on('keydown-ONE', () => !this.card && (this.shopOpen ? this.buyUpgrade(UPGRADES[0].id) : this.mode === 'tray' && this.choose('barricade')));
+    kb.on('keydown-TWO', () => !this.card && (this.shopOpen ? this.buyUpgrade(UPGRADES[1].id) : this.mode === 'tray' && this.choose('officer')));
+    kb.on('keydown-THREE', () => !this.card && this.shopOpen && this.buyUpgrade(UPGRADES[2].id));
     // E or F does the action: a press starts (or cancels) an arrest, holding repairs.
     kb.on('keydown-E', (ev: KeyboardEvent) => !ev.repeat && this.pressAction());
     kb.on('keydown-F', (ev: KeyboardEvent) => !ev.repeat && this.pressAction());
-    kb.on('keydown-ESC', () => (this.shopOpen ? this.closeShop() : this.mode !== 'idle' ? this.setMode('idle') : this.scene.start('menu')));
+    kb.on('keydown-ESC', () => this.card ? undefined : (this.shopOpen ? this.closeShop() : this.mode !== 'idle' ? this.setMode('idle') : this.scene.start('menu')));
+    // The first time Police mode opens: what the mode is about. The Build card follows it from showReady.
+    this.queueCard(
+      'police-intro',
+      `Hold the street: protestors walk from the top to the EXIT. If ${POLICE_MODE.BREACH_LIMIT} get through, you lose. Stop them with barricades and officers.`,
+    );
     this.showReady();
   }
 
   update(_time: number, delta: number): void {
     if (this.phase === 'over') return;
+    // A tutorial card holds everything until it is closed.
+    this.pumpCards();
+    if (this.card) return;
     // The shop holds the game: it only opens between waves, so nothing else is moving.
     if (this.shopOpen) return;
     // Cap the step so a background tab or a hitch does not teleport anyone.
@@ -350,7 +382,7 @@ export class PoliceScene extends Phaser.Scene {
   }
 
   private startWave(): void {
-    if (this.shopOpen) return;
+    if (this.card || this.cardBlocker.visible || this.shopOpen) return;
     this.phase = 'running';
     this.spawned = 0;
     this.spawnClock = 0;
@@ -517,6 +549,14 @@ export class PoliceScene extends Phaser.Scene {
       }
       c.halted = !!(hold.bar || hold.behind);
       next.set(c, hold);
+      if (hold.bar) {
+        const r = hold.bar.rect;
+        this.queueCard('police-barricade', 'Barricades hold protestors back, but they push them down. An officer behind a barricade can cuff protestors over it.', {
+          x: r.x + r.width / 2,
+          y: r.y + r.height / 2,
+          radius: r.width / 2 + 10,
+        });
+      }
     }
     this.holds = next;
   }
@@ -677,6 +717,11 @@ export class PoliceScene extends Phaser.Scene {
       by.target = c;
       by.face(c.x, c.y);
       by.kneel(true);
+      this.queueCard(
+        'police-arrest',
+        `An arrest takes ${secs(this.arrestDuration)} seconds and an officer cuffs one protestor at a time. He walks back to his spot afterwards. Every arrest pays coins.`,
+        { x: by.x, y: by.y, radius: 36 },
+      );
     } else {
       this.playerJob = c;
       this.player.rotation = Math.atan2(c.y - this.player.y, c.x - this.player.x) + Math.PI / 2;
@@ -799,6 +844,13 @@ export class PoliceScene extends Phaser.Scene {
     this.actionKey = key;
     this.actionButton.setVisible(show);
     if (!show) return;
+    // The first time the button shows Arrest, and the first time it shows Repair: a card on each.
+    const ring = { x: ROUND_X, y: ACTION_Y, radius: ROUND_R + 8, screen: true };
+    if (this.action === 'arrest') {
+      this.queueCard('police-action-arrest', `Tap Arrest to cuff the nearest protestor yourself. It takes ${secs(this.arrestDuration)} seconds and you cannot move. Tap again to cancel.`, ring);
+    } else if (this.action === 'repair') {
+      this.queueCard('police-action-repair', 'Hold Repair next to a damaged barricade to fix it. It is free.', ring);
+    }
     const rim = this.action === 'arrest' ? 0x6fa8ff : this.action === 'cancel' ? 0xff6a5c : 0xffd23f;
     this.actionRing.clear().fillStyle(0x1d1f2b, repairing ? 0.8 : 0.55).fillCircle(0, 0, ROUND_R).lineStyle(3, rim, 0.9).strokeCircle(0, 0, ROUND_R);
     this.actionCuffs.setVisible(this.action === 'arrest');
@@ -809,7 +861,7 @@ export class PoliceScene extends Phaser.Scene {
 
   /** A press of the action button (touch, E or F): Arrest starts an arrest of the nearest free protestor in range, Cancel stops the player's arrest; Repair works while held. */
   private pressAction(): void {
-    if (this.phase === 'over' || this.shopOpen || this.mode !== 'idle') return;
+    if (this.phase === 'over' || this.card || this.shopOpen || this.mode !== 'idle') return;
     if (this.action === 'cancel') {
       this.cancelPlayerArrest();
       return;
@@ -1094,7 +1146,12 @@ export class PoliceScene extends Phaser.Scene {
     if (lit !== this.doorLit) {
       this.doorLit = lit;
       this.drawStation();
-      if (lit) this.tweens.add({ targets: this.stationLabel, scale: 1.15, duration: 260, yoyo: true, repeat: 2 });
+      if (lit) {
+        this.tweens.add({ targets: this.stationLabel, scale: 1.15, duration: 260, yoyo: true, repeat: 2 });
+        const st = POLICE_MODE.station;
+        const d = POLICE_MODE.stationDoor;
+        this.queueCard('police-door', 'The police station is open. Walk into the door to buy upgrades before the next wave.', { x: st.x + st.width, y: d.y + d.height / 2, radius: 44 });
+      }
     }
     if (!lit) return;
     const atDoor = this.inDoorway();
@@ -1152,6 +1209,7 @@ export class PoliceScene extends Phaser.Scene {
     this.startButton.setEnabled(false);
     for (const o of this.shop.objects) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(true);
     this.refreshShop();
+    this.queueCard('police-shop', 'Each upgrade can be bought once and lasts the whole run. Close the shop and tap Start wave when you are ready.');
   }
 
   /** Close: the shop goes, the officer stands in the street outside the door, and Start wave works again. */
@@ -1249,6 +1307,60 @@ export class PoliceScene extends Phaser.Scene {
     this.startButton.label.setVisible(true);
     const best = getPoliceBestWave();
     this.startNote.setText(`${this.waveSize} protestors${best > 0 && this.wave === 0 ? ` · Best: wave ${best}` : ''}`).setVisible(true);
+    this.queueCard('police-build', 'Tap Build and pick Barricade or Officer. Move the outline with the joystick, then tap Confirm. You stand still while you build.', {
+      x: ROUND_X,
+      y: BUILD_Y,
+      radius: ROUND_R + 8,
+      screen: true,
+    });
+  }
+
+  /** Puts a tutorial card in line, unless it has been seen on this save or is already waiting. */
+  private queueCard(id: string, text: string, ring?: PendingCard['ring']): void {
+    if (hasSeenHint(id) || this.cardQueue.some((c) => c.id === id)) return;
+    this.cardQueue.push({ id, text, ring });
+  }
+
+  /**
+   * Shows the next waiting card when none is up: one at a time, in the order they came. While the shop is
+   * open only the shop's own card may show; the others wait until it closes. A card is marked seen when it shows.
+   */
+  private pumpCards(): void {
+    if (this.card || this.cardBlocker.visible) return;
+    const i = this.cardQueue.findIndex((c) => !this.shopOpen || c.id === 'police-shop');
+    if (i < 0) return;
+    const [next] = this.cardQueue.splice(i, 1);
+    markHintSeen(next.id);
+    this.joystick.vector.set(0, 0);
+    this.actionPointer = null;
+    if (next.ring) this.cardRing = hintRing(this, next.ring.x, next.ring.y, { radius: next.ring.radius, screen: next.ring.screen });
+    // A world ring off screen, or under the card: the camera glides to it while the card shows, and back after.
+    const cam = this.cameras.main;
+    const sy = next.ring && !next.ring.screen ? next.ring.y - cam.scrollY : 0;
+    const panned = !!next.ring && !next.ring.screen && (sy < CARD_CLEAR_Y || sy > GAME_HEIGHT - 60);
+    if (panned) {
+      cam.stopFollow();
+      cam.pan(GAME_WIDTH / 2, next.ring!.y - 100, 450, 'Sine.easeInOut');
+    }
+    this.cardBlocker.setVisible(true);
+    this.card = new HintCard(this, next.text, () => {
+      this.card = null;
+      this.cardRing?.destroy();
+      this.cardRing = null;
+      if (panned) cam.pan(GAME_WIDTH / 2, this.player.y, 300, 'Sine.easeInOut', true, (_c: Phaser.Cameras.Scene2D.Camera, t: number) => t === 1 && cam.startFollow(this.player, true, 1, 0.15));
+      // A tap closed it: keep taking touches until that finger lifts, so its release cannot press a button underneath.
+      if (!this.input.manager.pointers.some((p) => p.isDown)) {
+        this.cardBlocker.setVisible(false);
+        return;
+      }
+      const lift = () => {
+        this.input.off('pointerup', lift);
+        this.input.off('pointerupoutside', lift);
+        this.cardBlocker.setVisible(false);
+      };
+      this.input.on('pointerup', lift);
+      this.input.on('pointerupoutside', lift);
+    });
   }
 
   /** The defeat or victory screen, with Retry and Back to menu. */

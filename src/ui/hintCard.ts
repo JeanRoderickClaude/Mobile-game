@@ -56,3 +56,22 @@ export class HintCard {
     this.onClose();
   }
 }
+
+/**
+ * The pulsing yellow ring a hint card points at, with an optional word above it. In the world by default;
+ * `screen` pins it to the screen (for a button). The caller destroys it when the card closes.
+ */
+export function hintRing(scene: Phaser.Scene, x: number, y: number, opts: { radius?: number; label?: string; screen?: boolean } = {}): Phaser.GameObjects.Container {
+  const r = opts.radius ?? 34;
+  const g = scene.add.graphics();
+  g.fillStyle(0xffd23f, 0.22).fillCircle(0, 0, r);
+  g.lineStyle(4, 0xffd23f, 1).strokeCircle(0, 0, r);
+  const parts: Phaser.GameObjects.GameObject[] = [g];
+  if (opts.label) {
+    parts.push(scene.add.text(0, -r - 24, opts.label, { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '20px', color: '#ffd23f', stroke: '#000', strokeThickness: 4 }).setOrigin(0.5));
+  }
+  scene.tweens.add({ targets: g, scale: 1.5, alpha: 0.35, duration: 650, yoyo: true, repeat: -1 });
+  const ring = scene.add.container(x, y, parts).setDepth(50);
+  if (opts.screen) ring.setScrollFactor(0).setDepth(96);
+  return ring;
+}

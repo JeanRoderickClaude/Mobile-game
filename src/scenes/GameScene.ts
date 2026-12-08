@@ -24,7 +24,7 @@ import { drawObstacle, paintStreet } from '../systems/street';
 import { Noir } from '../systems/noir';
 import { bakeAtlas, type BakeItem } from '../systems/bake';
 import { Bar } from '../ui/bar';
-import { HintCard } from '../ui/hintCard';
+import { HintCard, hintRing } from '../ui/hintCard';
 import { Atmosphere } from '../systems/atmosphere';
 import { StandSpots } from '../entities/StandSpots';
 import { NavGrid } from '../systems/nav';
@@ -798,14 +798,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Pauses the level under a Pip thought; a ring pulses on the target spot (world position) until it is closed. */
   private showHint(text: string, target?: Point): void {
-    if (target) {
-      const g = this.add.graphics();
-      g.fillStyle(0xffd23f, 0.22).fillCircle(0, 0, 34);
-      g.lineStyle(4, 0xffd23f, 1).strokeCircle(0, 0, 34);
-      const label = this.add.text(0, -58, 'HERE', { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '20px', color: '#ffd23f', stroke: '#000', strokeThickness: 4 }).setOrigin(0.5);
-      this.tweens.add({ targets: g, scale: 1.5, alpha: 0.35, duration: 650, yoyo: true, repeat: -1 });
-      this.hintRing = this.add.container(target.x, target.y, [g, label]).setDepth(50);
-    }
+    if (target) this.hintRing = hintRing(this, target.x, target.y, { label: 'HERE' });
     this.hintCard = new HintCard(this, text, () => {
       this.hintCard = null;
       this.hintRing?.destroy();
