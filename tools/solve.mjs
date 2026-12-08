@@ -30,7 +30,7 @@ function solve(opts) {
   }
   // The copies were only needed for their recorded states; take their sprites off screen.
   for (const o of [...offs, ...probes]) { o.sprite.destroy(); o.cone.destroy(); }
-  for (const c of crowds) { c.members.forEach((m) => m.character.destroy()); c.ground.destroy(); }
+  for (const c of crowds) c.destroy();
   const W = Math.floor(L.width / CELL), H = Math.floor(L.height / CELL);
   const free = new Uint8Array(W * H);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {

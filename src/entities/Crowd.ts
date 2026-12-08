@@ -1,17 +1,42 @@
 import Phaser from 'phaser';
-import { CHARACTER_SCALE, CROWD_RADIUS, CROWD_SPEED_FACTOR, PLAYER_SPEED } from '../config';
+import { CHARACTER_SCALE, CROWD_RADIUS, CROWD_SPEED_FACTOR, PLAYER_RADIUS, PLAYER_SPEED } from '../config';
 import type { CrowdData, Point } from '../levels/types';
 import { Character } from './Character';
-import { randomProtestorLook } from './cosmetics';
+import { randomProtestorLook, type PlayerLook } from './cosmetics';
 
 interface Member {
   character: Character;
+  look: PlayerLook;
   ox: number; // formation offset: across the path (marching) or world x (standing)
   oy: number; // back along the path (marching) or world y (standing)
   phase: number; // per-member wobble phase
 }
 
 const FADE_MS = 400;
+
+/** Marching formation: members stand this far apart along the path, and up to this far either side of it. */
+const ROW_GAP = 40;
+const SIDE_OFFSET = 17;
+const JITTER_ACROSS = 4;
+const JITTER_ALONG = 6;
+const WOBBLE_MARCH = 5;
+
+/**
+ * How far any part of a marching group of `size` can reach from its centre: the front or back row plus jitter and
+ * wobble, a member's side offset, and a body. A crowd whose centre is this far outside the screen shows nothing.
+ */
+export function crowdReach(size: number): number {
+  const along = ((Math.ceil(size / 2) - 1) / 2) * ROW_GAP + JITTER_ALONG + WOBBLE_MARCH;
+  const across = SIDE_OFFSET + JITTER_ACROSS + WOBBLE_MARCH;
+  return Math.hypot(along, across) + PLAYER_RADIUS;
+}
+
+/** Length of a polyline. */
+function polyLength(points: Point[]): number {
+  let len = 0;
+  for (let i = 1; i < points.length; i++) len += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+  return len;
+}
 
 export interface CrowdOptions {
   /** Walk the path once: at its end the group fades out, `done` turns true and it never restarts (Police mode's protestors). */
@@ -31,8 +56,10 @@ export class Crowd {
   /** Group centre. */
   x: number;
   y: number;
-  /** False while a marching group is between runs. */
+  /** False while a marching group is between runs (also while it walks its entry: it counts for nothing then). */
   active = true;
+  /** True while a marching group walks its `entry` stretch in from off screen. Drawn only: not active, no speed, hides nobody, pushes nothing. */
+  entering = false;
   /** True while the group stands still: pushing a heavy barricade open (set by Barricades) or, in Police mode, pushing or queuing at a built barricade (set by PoliceScene). It does not advance and counts as standing still. */
   halted = false;
   /** A `once` group that has reached the end of its path. */
@@ -41,6 +68,12 @@ export class Crowd {
   frozen = false;
 
   private members: Member[] = [];
+  /** Crowds with an entry: a second set of the same members, so a group can walk in while the last one still fades out at the end. */
+  private spare: Member[] = [];
+  /** The entry stretch with path[0] as its last point, its length, and the time it takes at the group's pace. */
+  private entryPath: Point[] = [];
+  private entryLen = 0;
+  private entryMs = 0;
   private ground: Phaser.GameObjects.Arc;
   private pathSpeed = 0;
   private leg = 0; // index of the path point being walked toward
@@ -71,18 +104,19 @@ export class Crowd {
       if (data.type === 'marching') {
         const row = Math.floor(i / 2);
         const single = i === data.size - 1 && data.size % 2 === 1;
-        ox = (single ? 0 : i % 2 === 0 ? -1 : 1) * 17 + Phaser.Math.FloatBetween(-4, 4);
-        oy = (row - (rows - 1) / 2) * 40 + Phaser.Math.FloatBetween(-6, 6);
+        ox = (single ? 0 : i % 2 === 0 ? -1 : 1) * SIDE_OFFSET + Phaser.Math.FloatBetween(-JITTER_ACROSS, JITTER_ACROSS);
+        oy = (row - (rows - 1) / 2) * ROW_GAP + Phaser.Math.FloatBetween(-JITTER_ALONG, JITTER_ALONG);
       } else {
         const r = spacing * Math.sqrt(i + 0.5) + Phaser.Math.FloatBetween(-4, 4);
         const a = i * 2.39996 + Phaser.Math.FloatBetween(-0.2, 0.2);
         ox = Math.cos(a) * r;
         oy = Math.sin(a) * r;
       }
-      const character = new Character(scene, this.x, this.y, randomProtestorLook(), { baked: true }).setDepth(25);
+      const look = randomProtestorLook();
+      const character = new Character(scene, this.x, this.y, look, { baked: true }).setDepth(25);
       // Standing members face roughly toward the middle of the gathering.
       if (data.type === 'standing') character.rotation = Math.atan2(-oy, -ox) + Math.PI / 2 + Phaser.Math.FloatBetween(-0.6, 0.6);
-      this.members.push({ character, ox, oy, phase: Phaser.Math.FloatBetween(0, Math.PI * 2) });
+      this.members.push({ character, look, ox, oy, phase: Phaser.Math.FloatBetween(0, Math.PI * 2) });
     }
 
     if (data.type === 'marching') {
@@ -96,6 +130,13 @@ export class Crowd {
       this.dirY /= len;
       this.formX = this.dirX;
       this.formY = this.dirY;
+      if (data.entry?.length) {
+        this.entryPath = [...data.entry, data.path[0]];
+        this.entryLen = polyLength(this.entryPath);
+        this.entryMs = (this.entryLen / this.pathSpeed) * 1000;
+        // The same members again (same looks, offsets and phases; no extra random draws), hidden until needed.
+        this.spare = this.members.map((m) => ({ ...m, character: new Character(scene, this.x, this.y, m.look, { baked: true }).setDepth(25).setAlpha(0) }));
+      }
       if ((data.delayMs ?? 0) > 0) this.despawn(data.delayMs!, false);
     }
     for (const m of this.members) m.character.setPosition(...this.slot(m, 0));
@@ -123,7 +164,7 @@ export class Crowd {
     if (this.done || this.frozen) return;
     this.time += deltaMs;
     if (this.data.type === 'marching') this.updateMarch(deltaMs);
-    if (!this.active) return;
+    if (!this.active && !this.entering) return;
     this.ground.setPosition(this.x, this.y);
 
     const marching = this.data.type === 'marching';
@@ -157,7 +198,7 @@ export class Crowd {
 
   /** World position a member is heading for at time t (seconds). */
   private slot(m: Member, t: number): [number, number] {
-    const wobble = this.data.type === 'marching' ? 5 : 4;
+    const wobble = this.data.type === 'marching' ? WOBBLE_MARCH : 4;
     const wx = Math.sin(t * 1.3 + m.phase) * wobble;
     const wy = Math.cos(t * 0.9 + m.phase * 1.7) * wobble;
     if (this.data.type !== 'marching') return [this.x + m.ox + wx, this.y + m.oy + wy];
@@ -171,6 +212,11 @@ export class Crowd {
     if (this.data.type !== 'marching') return;
     if (!this.active) {
       this.waitLeft -= deltaMs;
+      // Walk the entry so the group reaches path[0] exactly when it would have appeared there.
+      if (this.entryLen > 0 && this.waitLeft <= this.entryMs) {
+        if (!this.entering) this.beginEntry();
+        this.walkEntry();
+      }
       if (this.waitLeft <= 0) this.spawn();
       return;
     }
@@ -227,10 +273,11 @@ export class Crowd {
 
   /** Removes the group's objects from the scene. */
   destroy(): void {
-    const targets = [this.ground, ...this.members.map((m) => m.character)];
+    const targets = [this.ground, ...this.members.map((m) => m.character), ...this.spare.map((m) => m.character)];
     this.scene.tweens.killTweensOf(targets);
     for (const o of targets) o.destroy();
     this.members = [];
+    this.spare = [];
   }
 
   /** Hide the group (fading if fade is true) and start it again after waitMs. */
@@ -238,8 +285,47 @@ export class Crowd {
     this.active = false;
     this.waitLeft = waitMs;
     const targets = [this.ground, ...this.members.map((m) => m.character)];
-    if (fade) this.scene.tweens.add({ targets, alpha: 0, duration: FADE_MS });
+    // One tween per object, so starting the next entry (which takes over the ground) never stops the members' fade.
+    if (fade) for (const o of targets) this.scene.tweens.add({ targets: o, alpha: 0, duration: FADE_MS });
     else for (const o of targets) o.setAlpha(0);
+  }
+
+  /** Start walking the entry: take the other set of members (the last set may still be fading at the end), fully opaque and off screen. */
+  private beginEntry(): void {
+    this.entering = true;
+    [this.members, this.spare] = [this.spare, this.members];
+    this.walkEntry();
+    const [ax, ay] = [this.entryPath[1].x - this.entryPath[0].x, this.entryPath[1].y - this.entryPath[0].y];
+    const len = Math.hypot(ax, ay) || 1;
+    this.formX = ax / len;
+    this.formY = ay / len;
+    for (const m of this.members) {
+      this.scene.tweens.killTweensOf(m.character);
+      m.character.setAlpha(1).setPosition(...this.slot(m, this.time / 1000));
+    }
+    this.scene.tweens.killTweensOf(this.ground);
+    this.ground.setAlpha(0);
+  }
+
+  /** Put the centre on the entry where the time left says: waitLeft at the group's pace before path[0]. */
+  private walkEntry(): void {
+    let d = Math.max(0, this.entryLen - (Math.max(0, this.waitLeft) * this.pathSpeed) / 1000);
+    const pts = this.entryPath;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      const seg = Math.hypot(b.x - a.x, b.y - a.y);
+      if (seg <= 0) continue;
+      if (d <= seg || i === pts.length - 1) {
+        const k = Math.min(1, d / seg);
+        this.dirX = (b.x - a.x) / seg;
+        this.dirY = (b.y - a.y) / seg;
+        this.x = a.x + (b.x - a.x) * k;
+        this.y = a.y + (b.y - a.y) * k;
+        return;
+      }
+      d -= seg;
+    }
   }
 
   private spawn(): void {
@@ -252,8 +338,17 @@ export class Crowd {
     this.halted = false;
     const first = this.data.path[1];
     const len = Math.hypot(first.x - start.x, first.y - start.y) || 1;
-    this.dirX = this.formX = (first.x - start.x) / len;
-    this.dirY = this.formY = (first.y - start.y) / len;
+    this.dirX = (first.x - start.x) / len;
+    this.dirY = (first.y - start.y) / len;
+    if (this.entering) {
+      // Walked in: the members are already here and visible; the formation rounds the corner on its own. Only the hiding disc fades in.
+      this.entering = false;
+      this.ground.setPosition(this.x, this.y);
+      this.scene.tweens.add({ targets: this.ground, alpha: { from: 0, to: 1 }, duration: FADE_MS });
+      return;
+    }
+    this.formX = this.dirX;
+    this.formY = this.dirY;
     for (const m of this.members) m.character.setPosition(...this.slot(m, this.time / 1000));
     this.ground.setPosition(this.x, this.y);
     const targets = [this.ground, ...this.members.map((m) => m.character)];

@@ -169,6 +169,12 @@
    "size": 8,
    "intervalMs": 4000,
    "delayMs": 3500,
+   "entry": [
+    {
+     "x": 636,
+     "y": 1530
+    }
+   ],
    "path": [
     {
      "x": 270,
@@ -184,6 +190,12 @@
    "type": "marching",
    "size": 8,
    "intervalMs": 4500,
+   "entry": [
+    {
+     "x": 636,
+     "y": 520
+    }
+   ],
    "path": [
     {
      "x": 270,

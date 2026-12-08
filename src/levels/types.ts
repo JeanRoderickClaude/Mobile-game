@@ -71,6 +71,12 @@ export interface MarchingCrowdData extends CrowdBase {
   intervalMs: number;
   /** Wait before the first group starts. Default 0. */
   delayMs?: number;
+  /**
+   * Points walked before path[0], starting outside the level (so off screen) and ending next to path[0]. Each group
+   * starts walking them early by the time they take, so it still reaches path[0] at the moment it used to appear
+   * there. On the entry the group is drawn only: it hides nobody, has no pace and pushes no barricade.
+   */
+  entry?: Point[];
 }
 
 /** A group gathered at a fixed spot, shuffling in place. */
