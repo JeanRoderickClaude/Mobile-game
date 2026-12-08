@@ -4,11 +4,11 @@ import { Character } from '../entities/Character';
 import { Crowd } from '../entities/Crowd';
 import type { Point, Rect } from '../levels/types';
 import { Barricade } from '../police/Barricade';
-import { FixedOfficer, OFFICER_LOOK } from '../police/FixedOfficer';
+import { FixedOfficer, OFFICER_LOOK, type Unreachable } from '../police/FixedOfficer';
 import { Bar } from '../ui/bar';
 import { POLICE_MAP } from '../police/map';
 import { bakeAtlas, type BakeItem } from '../systems/bake';
-import { overlaps, slideAxis } from '../systems/geometry';
+import { hasLineOfSight, overlaps, slideAxis } from '../systems/geometry';
 import { NavGrid } from '../systems/nav';
 import { getPoliceBestWave, recordPoliceWave } from '../systems/save';
 import { drawObstacle, paintStreet } from '../systems/street';
@@ -226,7 +226,7 @@ export class PoliceScene extends Phaser.Scene {
       this.protestors = this.protestors.filter((c) => !c.done);
       for (const c of arrived) {
         this.holds.delete(c);
-        for (const o of this.officers) o.givenUp.delete(c);
+        for (const o of this.officers) o.unreachable.delete(c);
       }
       this.breaches += arrived.length;
       this.waveBreaches += arrived.length;
@@ -470,30 +470,34 @@ export class PoliceScene extends Phaser.Scene {
 
   /**
    * The placed officers. At home, one picks the nearest free protestor within
-   * OFFICER_ARREST_RANGE (skipping any he gave up on in the last giveUpMs) and
-   * walks to him. He stops arrestStop from him and starts the arrest; stopped
-   * earlier by a wall or barricade, he starts it only within arrestReach and
-   * otherwise gives up and walks home. Once the arrest is done (updateArrestJobs)
-   * he walks home and faces the street; he takes no new arrest until he is there.
+   * OFFICER_ARREST_RANGE that he has not found unreachable. Within arrestReach
+   * he starts the arrest at once from his spot; otherwise he walks to him and
+   * starts it arrestStop from him. Blocked on the way by a wall or barricade,
+   * he starts it from where he stands if the protestor is within arrestReach
+   * (across the barricade: no clear line is needed); if not, he marks the
+   * protestor unreachable and walks home. Once the arrest is done
+   * (updateArrestJobs) he walks home and faces the street; he takes no new
+   * arrest until he is there.
    */
   private updateOfficers(dt: number): void {
     const { width, height } = POLICE_MAP;
     const solids = this.solidsForWalking();
     const now = this.time.now;
     for (const o of this.officers) {
-      for (const [c, until] of o.givenUp) if (until <= now || !c.active) o.givenUp.delete(c);
+      for (const [c, u] of o.unreachable) if (!c.active || this.canRetry(c, u, now)) o.unreachable.delete(c);
       if (o.state === 'home') {
         let best: Crowd | null = null;
         let bestD = POLICE_MODE.OFFICER_ARREST_RANGE;
         for (const c of this.protestors) {
-          if (!this.isFree(c, o) || o.givenUp.has(c)) continue;
+          if (!this.isFree(c, o) || o.unreachable.has(c)) continue;
           const d = Math.hypot(c.x - o.x, c.y - o.y);
           if (d <= bestD) {
             bestD = d;
             best = c;
           }
         }
-        if (best) {
+        if (best && bestD <= POLICE_MODE.arrestReach) this.startArrest(best, o);
+        else if (best) {
           o.target = best;
           o.state = 'going';
           o.stuckMs = 0;
@@ -516,10 +520,13 @@ export class PoliceScene extends Phaser.Scene {
         const left = o.walk(tx, ty, dt, solids, width, height);
         if (left < 1) this.startArrest(c, o);
         else if (o.stuckMs >= 200) {
-          // Blocked by a wall or a barricade.
+          // Blocked by a wall or a barricade: arrest from here if he is within reach, else leave him until something changes.
           if (Math.hypot(c.x - o.x, c.y - o.y) <= POLICE_MODE.arrestReach) this.startArrest(c, o);
           else {
-            o.givenUp.set(c, now + POLICE_MODE.giveUpMs);
+            const bars = this.barricades.filter(
+              (b) => !b.broken && (overlaps(o.x, o.y, PLAYER_RADIUS + 3, b.rect) || !hasLineOfSight(o.x, o.y, c.x, c.y, [b.rect])),
+            );
+            o.unreachable.set(c, { x: c.x, y: c.y, bars, until: bars.length ? Infinity : now + POLICE_MODE.giveUpMs });
             this.sendHome(o);
           }
         }
@@ -535,6 +542,13 @@ export class PoliceScene extends Phaser.Scene {
         }
       }
     }
+  }
+
+  /** An unreachable protestor may be tried again: a barricade that blocked the way is gone, he moved retryMove from where he was tried, or (no barricade involved) the fallback delay ran out. */
+  private canRetry(c: Crowd, u: Unreachable, now: number): boolean {
+    if (u.bars.some((b) => b.broken || !this.barricades.includes(b))) return true;
+    if (Math.hypot(c.x - u.x, c.y - u.y) > POLICE_MODE.retryMove) return true;
+    return u.until <= now;
   }
 
   private sendHome(o: FixedOfficer): void {
@@ -616,7 +630,7 @@ export class PoliceScene extends Phaser.Scene {
     for (const o of job.bar.objects) o.destroy();
     this.tweens.killTweensOf(job.cuffs);
     job.cuffs.destroy();
-    for (const o of this.officers) o.givenUp.delete(c);
+    for (const o of this.officers) o.unreachable.delete(c);
     if (job.by) {
       job.by.kneel(false);
       this.sendHome(job.by);

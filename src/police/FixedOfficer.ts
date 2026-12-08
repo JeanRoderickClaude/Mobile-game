@@ -5,9 +5,22 @@ import { DEFAULT_LOOK, type PlayerLook } from '../entities/cosmetics';
 import type { Crowd } from '../entities/Crowd';
 import type { Rect } from '../levels/types';
 import { slideAxis } from '../systems/geometry';
+import type { Barricade } from './Barricade';
 
 /** The look of every officer in Police mode, the player's included. */
 export const OFFICER_LOOK: PlayerLook = { ...DEFAULT_LOOK, outfit: 'police-uniform', hat: 'police-cap', sign: 'none', hair: 'buzz' };
+
+/**
+ * A protestor an officer could not reach: where the protestor stood when he
+ * was tried, the barricades in the way, and (only when no barricade was in the
+ * way, so a wall or car blocked him) the time the fallback delay ends.
+ */
+export interface Unreachable {
+  x: number;
+  y: number;
+  bars: Barricade[];
+  until: number;
+}
 
 /** home: standing on his spot, facing the street; going: walking to a protestor; arresting: kneeling beside him; returning: walking home. */
 export type OfficerState = 'home' | 'going' | 'arresting' | 'returning';
@@ -33,8 +46,8 @@ export class FixedOfficer {
   target: Crowd | null = null;
   /** Ms he has been (nearly) unable to move while walking. */
   stuckMs = 0;
-  /** Protestors he gave up on, with the time (scene clock) until he tries them again. */
-  readonly givenUp = new Map<Crowd, number>();
+  /** Protestors he could not reach (blocked and out of arrestReach), with what must change before he tries them again. */
+  readonly unreachable = new Map<Crowd, Unreachable>();
   private body: Character;
   private ring: Phaser.GameObjects.Arc;
   private scene: Phaser.Scene;

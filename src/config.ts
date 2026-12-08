@@ -193,13 +193,13 @@ export const POLICE_MODE = {
   /** Protestors' walking speed (crowd pace, as in the story's marching groups). */
   protestorSpeed: PLAYER_SPEED * CROWD_SPEED_FACTOR,
   /** Police coins the player starts every run with. Temporary, until arrests pay out. */
-  START_COINS: 160,
+  START_COINS: 260,
   /** Coins one barricade costs. */
   BARRICADE_COST: 30,
   /** A placed barricade's hit points. */
   BARRICADE_HP: 90,
   /** Hit points a barricade loses per second for every protestor pushing it (in contact or queued behind one who is). */
-  PUSH_DAMAGE_PER_SEC: 10,
+  PUSH_DAMAGE_PER_SEC: 6,
   /** Barricade size: across the street and deep. */
   barricadeWidth: 110,
   barricadeDepth: 24,
@@ -227,9 +227,11 @@ export const POLICE_MODE = {
   OFFICER_WALK_SPEED: 140,
   /** He stops this far (centre to centre) from the protestor he walks to. */
   arrestStop: 28,
-  /** Stopped earlier by a wall or barricade, he starts the arrest only if the protestor is within this distance; otherwise he gives up and walks home. */
-  arrestReach: 40,
-  /** After giving up on a protestor an officer leaves him alone for this long, in ms. */
+  /** An officer starts an arrest from where he stands, without walking, when the protestor is within this distance (centre to centre) and he is at home or blocked by a wall or barricade; no clear line is needed, so he can cuff someone across a barricade. */
+  arrestReach: 70,
+  /** A protestor an officer could not reach is tried again once the blocking barricade is gone or he has moved this far from where he was tried. */
+  retryMove: 40,
+  /** Fallback: blocked by a wall or car (no barricade in the way), the officer leaves that protestor alone for this long, in ms, unless he moves retryMove first. */
   giveUpMs: 4000,
   /** An arrest takes this long, in ms: the protestor lies on the ground while the officer (or the player) cuffs him. */
   ARREST_DURATION: 5000,
