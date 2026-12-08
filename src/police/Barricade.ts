@@ -17,7 +17,9 @@ const DARK = 0x3a2412;
  */
 export class Barricade {
   readonly rect: Rect;
-  hp: number = POLICE_MODE.BARRICADE_HP;
+  /** Hit points when whole: BARRICADE_HP, or more with Reinforced barricades (setMaxHp). */
+  maxHp: number;
+  hp: number;
   /** Protestors pushing it this frame (set by PoliceScene). */
   pushers = 0;
   private g: Phaser.GameObjects.Graphics;
@@ -25,8 +27,9 @@ export class Barricade {
   private cracks = -1;
   private shake = 0;
 
-  constructor(private scene: Phaser.Scene, rect: Rect) {
+  constructor(private scene: Phaser.Scene, rect: Rect, maxHp: number = POLICE_MODE.BARRICADE_HP) {
     this.rect = rect;
+    this.maxHp = this.hp = maxHp;
     this.g = scene.add.graphics().setDepth(12);
     this.g.setPosition(rect.x, rect.y);
     this.bar = new Bar(scene, 27); // above the protestors (25), so a queue never hides it
@@ -38,13 +41,21 @@ export class Barricade {
   }
 
   get damaged(): boolean {
-    return this.hp < POLICE_MODE.BARRICADE_HP;
+    return this.hp < this.maxHp;
   }
 
-  /** Gives back hit points (the player's Repair), up to BARRICADE_HP; the cracks and bar update at once. */
+  /** Gives back hit points (the player's Repair), up to maxHp; the cracks and bar update at once. */
   repair(amount: number): void {
     if (this.broken) return;
-    this.hp = Math.min(POLICE_MODE.BARRICADE_HP, this.hp + amount);
+    this.hp = Math.min(this.maxHp, this.hp + amount);
+    this.draw();
+  }
+
+  /** A new maximum (Reinforced barricades): the damage taken stays the same share of the whole, so the bar and cracks do not change. */
+  setMaxHp(maxHp: number): void {
+    if (this.broken) return;
+    this.hp = (this.hp / this.maxHp) * maxHp;
+    this.maxHp = maxHp;
     this.draw();
   }
 
@@ -68,7 +79,7 @@ export class Barricade {
 
   /** Redraws the planks only when the crack stage changes; the health bar is two images. */
   private draw(): void {
-    const frac = this.hp / POLICE_MODE.BARRICADE_HP;
+    const frac = this.hp / this.maxHp;
     const { width: w, height: h, x, y } = this.rect;
     this.bar.place(x + w / 2 - 30, y - 12, 60, 6, 2, frac, frac > 0.5 ? 0x5fd35f : frac > 0.25 ? 0xffd23f : 0xff5a4a);
     const stage = frac > 0.75 ? 0 : frac > 0.5 ? 1 : frac > 0.25 ? 2 : 3;

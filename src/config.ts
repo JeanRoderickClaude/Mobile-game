@@ -245,6 +245,24 @@ export const POLICE_MODE = {
   PLAYER_REPAIR_RANGE: 60,
   /** Hit points a held Repair gives back per second (free, up to BARRICADE_HP). */
   PLAYER_REPAIR_PER_SEC: 15,
+  /** The police station shop opens (its door lights up) in the break before this wave (1-based), once the wave before it has ended. */
+  STATION_OPENS_BEFORE_WAVE: 4,
+  /** The station: a small building drawn over the bottom of the west building, next to the officer's start (270,1700). */
+  station: { x: 0, y: 1600, width: 105, height: 230 },
+  /** Its door, on the street side (x 105): the top and the height of the opening. */
+  stationDoor: { y: 1672, height: 56 },
+  /** The officer walks into the door when his body comes this close to the station wall, inside the door's height. */
+  stationDoorReach: 6,
+  /** Upgrades: one-time, bought with the run's coins, lost when the run ends. */
+  UPGRADE_BARRICADE_COST: 100,
+  /** Reinforced barricades: every barricade's hit points (BARRICADE_HP) times this; placed ones keep their damage as a share. */
+  UPGRADE_BARRICADE_HP_FACTOR: 1.5,
+  UPGRADE_CUFFS_COST: 150,
+  /** Faster cuffs: an arrest (the player's and every officer's) takes this long, in ms, instead of ARREST_DURATION. */
+  UPGRADE_ARREST_DURATION: 3500,
+  UPGRADE_REACH_COST: 100,
+  /** Longer reach: placed officers' OFFICER_ARREST_RANGE and arrestReach each grow by this (the player's own range does not). */
+  UPGRADE_REACH_BONUS: 20,
 };
 
 // Trumpet and bystanders (the per-difficulty values live in DIFFICULTIES).

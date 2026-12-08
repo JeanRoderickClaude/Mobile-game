@@ -52,13 +52,18 @@ export class FixedOfficer {
   private ring: Phaser.GameObjects.Arc;
   private scene: Phaser.Scene;
 
-  constructor(scene: Phaser.Scene, rect: Rect) {
+  constructor(scene: Phaser.Scene, rect: Rect, range: number = POLICE_MODE.OFFICER_ARREST_RANGE) {
     this.scene = scene;
     this.rect = rect;
     this.homeX = this.x = rect.x + rect.width / 2;
     this.homeY = this.y = rect.y + rect.height / 2;
-    this.ring = scene.add.circle(this.homeX, this.homeY, POLICE_MODE.OFFICER_ARREST_RANGE, 0x6fa8ff, 0.1).setStrokeStyle(2, 0x9cc4ff, 0.6).setDepth(5).setVisible(false);
+    this.ring = scene.add.circle(this.homeX, this.homeY, range, 0x6fa8ff, 0.1).setStrokeStyle(2, 0x9cc4ff, 0.6).setDepth(5).setVisible(false);
     this.body = new Character(scene, this.x, this.y, OFFICER_LOOK, { baked: true }).setDepth(26);
+  }
+
+  /** The arrest ring's radius (OFFICER_ARREST_RANGE, more with Longer reach). */
+  setRange(range: number): void {
+    this.ring.setRadius(range);
   }
 
   setRingVisible(on: boolean): void {

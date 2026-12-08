@@ -43,16 +43,71 @@ interface Hold {
   behind: Crowd | null;
 }
 
-/** An arrest in progress: who makes it (a placed officer, or null for the player), the time so far, the progress bar and the cuffs over the protestor. */
+/** An arrest in progress: who makes it (a placed officer, or null for the player), its progress (0 to 1), the progress bar and the cuffs over the protestor. */
 interface ArrestJob {
   by: FixedOfficer | null;
-  t: number;
+  /** Progress, 0 to 1; it advances by dt over the current arrest duration, so Faster cuffs speeds up arrests already running. */
+  f: number;
   bar: Bar;
   cuffs: Phaser.GameObjects.Graphics;
 }
 
 const ARREST_RED = 0xff4a3a;
 const ARREST_GREEN = 0x5fd35f;
+
+type UpgradeId = 'barricade' | 'reach' | 'cuffs';
+
+/** The station's upgrades, in the order the shop shows them. */
+const UPGRADES: { id: UpgradeId; name: string; effect: string; cost: number; icon: (g: Phaser.GameObjects.Graphics) => void }[] = [
+  {
+    id: 'barricade',
+    name: 'Reinforced barricades',
+    effect: `Every barricade gets ${Math.round((POLICE_MODE.UPGRADE_BARRICADE_HP_FACTOR - 1) * 100)}% more hit points.`,
+    cost: POLICE_MODE.UPGRADE_BARRICADE_COST,
+    icon: (g) => {
+      drawBarricadeIcon(g);
+      // A steel band across the plank.
+      g.fillStyle(0x9aa3b5, 1).fillRect(-26, -10, 52, 4);
+    },
+  },
+  {
+    id: 'cuffs',
+    name: 'Faster cuffs',
+    effect: `Every arrest takes ${POLICE_MODE.UPGRADE_ARREST_DURATION / 1000} s, not ${POLICE_MODE.ARREST_DURATION / 1000} s.`,
+    cost: POLICE_MODE.UPGRADE_CUFFS_COST,
+    icon: (g) => {
+      g.lineStyle(5, 0xd8dde8, 1).strokeCircle(-11, -4, 10).strokeCircle(11, -4, 10);
+      g.lineStyle(4, 0xd8dde8, 1).lineBetween(-2, -4, 2, -4);
+      // Speed lines.
+      g.lineStyle(3, 0xffd23f, 1).lineBetween(-34, 14, -18, 14).lineBetween(-30, 22, -14, 22);
+    },
+  },
+  {
+    id: 'reach',
+    name: 'Longer reach',
+    effect: `Placed officers search and cuff ${POLICE_MODE.UPGRADE_REACH_BONUS} further.`,
+    cost: POLICE_MODE.UPGRADE_REACH_COST,
+    icon: (g) => {
+      g.lineStyle(3, 0x9cc4ff, 0.9).strokeCircle(0, -6, 30);
+      drawCapIcon(g);
+    },
+  },
+];
+
+/** One row of the shop screen. */
+interface ShopRow {
+  id: UpgradeId;
+  cost: number;
+  row: Phaser.GameObjects.Container;
+  bg: Phaser.GameObjects.Rectangle;
+  price: Phaser.GameObjects.Text;
+}
+
+interface ShopUi {
+  objects: Phaser.GameObjects.GameObject[];
+  rows: ShopRow[];
+  coins: Phaser.GameObjects.Text;
+}
 
 function rectsOverlap(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
@@ -128,6 +183,16 @@ export class PoliceScene extends Phaser.Scene {
   private trayOfficerButton!: Phaser.GameObjects.Container;
   private confirmButton!: Phaser.GameObjects.Container;
   private cancelButton!: Phaser.GameObjects.Container;
+  /** Upgrades bought at the police station this run (reset by init, never saved). */
+  private upgrades = new Set<UpgradeId>();
+  /** The station's walls and door, redrawn only when the door lights up or goes dark. */
+  private stationArt!: Phaser.GameObjects.Graphics;
+  private stationLabel!: Phaser.GameObjects.Text;
+  private doorLit = false;
+  /** False after the shop closes until the officer has stepped out of the doorway, so it does not open again at once. */
+  private doorArmed = true;
+  private shopOpen = false;
+  private shop!: ShopUi;
 
   constructor() {
     super('police');
@@ -156,6 +221,30 @@ export class PoliceScene extends Phaser.Scene {
     this.mode = 'idle';
     this.kind = 'barricade';
     this.outlineKey = '';
+    this.upgrades = new Set();
+    this.doorLit = false;
+    this.doorArmed = true;
+    this.shopOpen = false;
+  }
+
+  /** Every barricade's whole hit points: BARRICADE_HP, times UPGRADE_BARRICADE_HP_FACTOR with Reinforced barricades. */
+  private get barricadeMaxHp(): number {
+    return POLICE_MODE.BARRICADE_HP * (this.upgrades.has('barricade') ? POLICE_MODE.UPGRADE_BARRICADE_HP_FACTOR : 1);
+  }
+
+  /** How long an arrest takes, for the player and every officer. */
+  private get arrestDuration(): number {
+    return this.upgrades.has('cuffs') ? POLICE_MODE.UPGRADE_ARREST_DURATION : POLICE_MODE.ARREST_DURATION;
+  }
+
+  /** A placed officer's search range (OFFICER_ARREST_RANGE, plus UPGRADE_REACH_BONUS with Longer reach). */
+  private get officerRange(): number {
+    return POLICE_MODE.OFFICER_ARREST_RANGE + (this.upgrades.has('reach') ? POLICE_MODE.UPGRADE_REACH_BONUS : 0);
+  }
+
+  /** A placed officer's arrest-from-where-he-stands distance (arrestReach, plus UPGRADE_REACH_BONUS with Longer reach). */
+  private get officerReach(): number {
+    return POLICE_MODE.arrestReach + (this.upgrades.has('reach') ? POLICE_MODE.UPGRADE_REACH_BONUS : 0);
   }
 
   create(): void {
@@ -171,6 +260,7 @@ export class PoliceScene extends Phaser.Scene {
     const items: BakeItem[] = map.obstacles.map((o, i) => ({ x: o.x, y: o.y, width: o.width + 5, height: o.height + 6, draw: (g) => drawObstacle(g, o, i) }));
     bakeAtlas(this, 'police-obstacles', 10, items);
     this.nav = new NavGrid(map.width, map.height, map.obstacles);
+    this.buildStation();
 
     this.player = new Character(this, map.start.x, map.start.y, OFFICER_LOOK, { marker: true, animated: true }).setDepth(30);
     this.cameras.main.startFollow(this.player, true, 1, 0.15);
@@ -181,37 +271,44 @@ export class PoliceScene extends Phaser.Scene {
     // A touch on a round button, the Start wave button or a placed officer never starts the joystick; buttons and officers act on the touch.
     this.joystick = new VirtualJoystick(
       this,
-      (p) => this.onRoundButton(p) || (this.phase === 'ready' && Math.abs(p.x - GAME_WIDTH / 2) <= BUTTON_W / 2 + 6 && Math.abs(p.y - BUTTON_Y) <= BUTTON_H / 2 + 6) || this.onOfficerTap(p),
+      (p) => this.shopOpen || this.onRoundButton(p) || (this.phase === 'ready' && Math.abs(p.x - GAME_WIDTH / 2) <= BUTTON_W / 2 + 6 && Math.abs(p.y - BUTTON_Y) <= BUTTON_H / 2 + 6) || this.onOfficerTap(p),
     );
 
     this.buildHud();
     this.buildBuildUi();
     this.buildActionUi();
-    const keyEvents = ['keydown-ENTER', 'keydown-SPACE', 'keydown-ESC', 'keydown-R', 'keydown-B', 'keydown-ONE', 'keydown-TWO', 'keydown-E', 'keydown-F'];
+    this.buildShop();
+    const keyEvents = ['keydown-ENTER', 'keydown-SPACE', 'keydown-ESC', 'keydown-R', 'keydown-B', 'keydown-ONE', 'keydown-TWO', 'keydown-THREE', 'keydown-E', 'keydown-F'];
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => keyEvents.forEach((e) => kb.removeAllListeners(e)));
     // B opens the tray (and closes whatever is open); 1 or 2 picks Barricade or Officer in the tray;
     // while the outline shows Enter or Space confirms; Escape closes the tray or the outline.
     const enter = () => {
+      if (this.shopOpen) return;
       if (this.mode === 'place') this.confirmBuild();
       else if (this.mode === 'idle' && this.phase === 'ready') this.startWave();
     };
     kb.on('keydown-ENTER', enter);
     kb.on('keydown-SPACE', enter);
-    kb.on('keydown-B', () => this.phase !== 'over' && this.setMode(this.mode === 'idle' ? 'tray' : 'idle'));
-    kb.on('keydown-ONE', () => this.mode === 'tray' && this.choose('barricade'));
-    kb.on('keydown-TWO', () => this.mode === 'tray' && this.choose('officer'));
+    kb.on('keydown-B', () => this.phase !== 'over' && !this.shopOpen && this.setMode(this.mode === 'idle' ? 'tray' : 'idle'));
+    // In the shop, 1 to 3 buy the upgrades in the order shown.
+    kb.on('keydown-ONE', () => (this.shopOpen ? this.buyUpgrade(UPGRADES[0].id) : this.mode === 'tray' && this.choose('barricade')));
+    kb.on('keydown-TWO', () => (this.shopOpen ? this.buyUpgrade(UPGRADES[1].id) : this.mode === 'tray' && this.choose('officer')));
+    kb.on('keydown-THREE', () => this.shopOpen && this.buyUpgrade(UPGRADES[2].id));
     // E or F does the action: a press starts (or cancels) an arrest, holding repairs.
     kb.on('keydown-E', (ev: KeyboardEvent) => !ev.repeat && this.pressAction());
     kb.on('keydown-F', (ev: KeyboardEvent) => !ev.repeat && this.pressAction());
-    kb.on('keydown-ESC', () => (this.mode !== 'idle' ? this.setMode('idle') : this.scene.start('menu')));
+    kb.on('keydown-ESC', () => (this.shopOpen ? this.closeShop() : this.mode !== 'idle' ? this.setMode('idle') : this.scene.start('menu')));
     this.showReady();
   }
 
   update(_time: number, delta: number): void {
     if (this.phase === 'over') return;
+    // The shop holds the game: it only opens between waves, so nothing else is moving.
+    if (this.shopOpen) return;
     // Cap the step so a background tab or a hitch does not teleport anyone.
     const dt = Math.min(delta, 50);
     this.movePlayer(dt);
+    this.updateStation();
     if (this.phase === 'running') this.spawn(dt);
     this.holdProtestors(dt);
     for (const c of this.protestors) c.update(dt);
@@ -253,6 +350,7 @@ export class PoliceScene extends Phaser.Scene {
   }
 
   private startWave(): void {
+    if (this.shopOpen) return;
     this.phase = 'running';
     this.spawned = 0;
     this.spawnClock = 0;
@@ -487,7 +585,7 @@ export class PoliceScene extends Phaser.Scene {
       for (const [c, u] of o.unreachable) if (!c.active || this.canRetry(c, u, now)) o.unreachable.delete(c);
       if (o.state === 'home') {
         let best: Crowd | null = null;
-        let bestD = POLICE_MODE.OFFICER_ARREST_RANGE;
+        let bestD = this.officerRange;
         for (const c of this.protestors) {
           if (!this.isFree(c, o) || o.unreachable.has(c)) continue;
           const d = Math.hypot(c.x - o.x, c.y - o.y);
@@ -496,7 +594,7 @@ export class PoliceScene extends Phaser.Scene {
             best = c;
           }
         }
-        if (best && bestD <= POLICE_MODE.arrestReach) this.startArrest(best, o);
+        if (best && bestD <= this.officerReach) this.startArrest(best, o);
         else if (best) {
           o.target = best;
           o.state = 'going';
@@ -521,7 +619,7 @@ export class PoliceScene extends Phaser.Scene {
         if (left < 1) this.startArrest(c, o);
         else if (o.stuckMs >= 200) {
           // Blocked by a wall or a barricade: arrest from here if he is within reach, else leave him until something changes.
-          if (Math.hypot(c.x - o.x, c.y - o.y) <= POLICE_MODE.arrestReach) this.startArrest(c, o);
+          if (Math.hypot(c.x - o.x, c.y - o.y) <= this.officerReach) this.startArrest(c, o);
           else {
             const bars = this.barricades.filter(
               (b) => !b.broken && (overlaps(o.x, o.y, PLAYER_RADIUS + 3, b.rect) || !hasLineOfSight(o.x, o.y, c.x, c.y, [b.rect])),
@@ -572,7 +670,7 @@ export class PoliceScene extends Phaser.Scene {
     cuffs.lineStyle(4, 0x1d1f2b, 1).strokeCircle(-6, 0, 6).strokeCircle(6, 0, 6);
     cuffs.lineStyle(2.5, 0xd8dde8, 1).strokeCircle(-6, 0, 6).strokeCircle(6, 0, 6);
     this.tweens.add({ targets: cuffs, alpha: 1, scale: 1, delay: 300, duration: 500, ease: 'Back.easeOut' });
-    const job: ArrestJob = { by, t: 0, bar: new Bar(this, 28), cuffs };
+    const job: ArrestJob = { by, f: 0, bar: new Bar(this, 28), cuffs };
     this.arrests.set(c, job);
     if (by) {
       by.state = 'arresting';
@@ -588,11 +686,11 @@ export class PoliceScene extends Phaser.Scene {
     this.actionKey = '';
   }
 
-  /** Fills every arrest's bar and finishes the arrests that have run ARREST_DURATION. */
+  /** Fills every arrest's bar and finishes the arrests that are full (ARREST_DURATION, or UPGRADE_ARREST_DURATION with Faster cuffs). */
   private updateArrestJobs(dt: number): void {
     for (const [c, job] of this.arrests) {
-      job.t += dt;
-      const f = Math.min(1, job.t / POLICE_MODE.ARREST_DURATION);
+      job.f = Math.min(1, job.f + dt / this.arrestDuration);
+      const f = job.f;
       const color = Phaser.Display.Color.Interpolate.ColorWithColor(
         Phaser.Display.Color.ValueToColor(ARREST_RED),
         Phaser.Display.Color.ValueToColor(ARREST_GREEN),
@@ -711,7 +809,7 @@ export class PoliceScene extends Phaser.Scene {
 
   /** A press of the action button (touch, E or F): Arrest starts an arrest of the nearest free protestor in range, Cancel stops the player's arrest; Repair works while held. */
   private pressAction(): void {
-    if (this.phase === 'over' || this.mode !== 'idle') return;
+    if (this.phase === 'over' || this.shopOpen || this.mode !== 'idle') return;
     if (this.action === 'cancel') {
       this.cancelPlayerArrest();
       return;
@@ -779,7 +877,7 @@ export class PoliceScene extends Phaser.Scene {
   /** The Build button, the tray (Cancel, Barricade, Officer) and the Confirm and Cancel buttons of the outline. */
   private buildBuildUi(): void {
     this.outline = this.add.graphics().setDepth(14).setVisible(false);
-    this.outlineRing = this.add.circle(0, 0, POLICE_MODE.OFFICER_ARREST_RANGE, 0x6fa8ff, 0.1).setStrokeStyle(2, 0x9cc4ff, 0.6).setDepth(5).setVisible(false);
+    this.outlineRing = this.add.circle(0, 0, this.officerRange, 0x6fa8ff, 0.1).setStrokeStyle(2, 0x9cc4ff, 0.6).setDepth(5).setVisible(false);
     this.ghost = new Character(this, 0, 0, OFFICER_LOOK, { baked: true }).setDepth(26).setAlpha(0.55).setVisible(false);
     const round = (y: number, rim: number, icon: (g: Phaser.GameObjects.Graphics) => void, word: string) => {
       const g = this.add.graphics();
@@ -789,20 +887,8 @@ export class PoliceScene extends Phaser.Scene {
       const text = this.add.text(0, 26, word, { fontFamily: FONT_BOLD, fontSize: '13px', color: '#ffffff', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
       return this.add.container(ROUND_X, y, [g, text]).setScrollFactor(0).setDepth(95);
     };
-    const barricadeIcon = (g: Phaser.GameObjects.Graphics) => {
-      // A small barricade: a striped plank on two legs.
-      g.fillStyle(0x3a2412, 1).fillRect(-26, -16, 52, 16).fillRect(-20, 0, 6, 12).fillRect(14, 0, 6, 12);
-      g.fillStyle(0xd98b3a, 1).fillRect(-24, -14, 48, 12);
-      g.fillStyle(0xf4f4f4, 1);
-      for (const sx of [-20, -6, 8]) g.fillTriangle(sx, -2, sx + 6, -2, sx + 10, -14).fillTriangle(sx, -2, sx + 4, -14, sx + 10, -14);
-    };
-    const officerIcon = (g: Phaser.GameObjects.Graphics) => {
-      // A police cap from the front: crown, band, peak and badge.
-      g.fillStyle(0x1f2d55, 1).fillRoundedRect(-20, -24, 40, 18, 6);
-      g.fillStyle(0x10182f, 1).fillRect(-22, -8, 44, 6);
-      g.fillStyle(0x10182f, 1).fillEllipse(0, 2, 40, 8);
-      g.fillStyle(0xffd23f, 1).fillCircle(0, -15, 4);
-    };
+    const barricadeIcon = drawBarricadeIcon;
+    const officerIcon = drawCapIcon;
     const cross = (g: Phaser.GameObjects.Graphics) => {
       g.lineStyle(7, 0xff6a5c, 1);
       g.lineBetween(-14, -20, 14, 6).lineBetween(14, -20, -14, 6);
@@ -951,13 +1037,167 @@ export class PoliceScene extends Phaser.Scene {
     const rect = { ...this.outlineRect };
     if (this.kind === 'officer') {
       this.coins -= POLICE_MODE.OFFICER_COST;
-      this.officers.push(new FixedOfficer(this, rect));
+      this.officers.push(new FixedOfficer(this, rect, this.officerRange));
     } else {
       this.coins -= POLICE_MODE.BARRICADE_COST;
-      this.barricades.push(new Barricade(this, rect));
+      this.barricades.push(new Barricade(this, rect, this.barricadeMaxHp));
     }
     this.setMode('idle');
     this.updateHud();
+  }
+
+  /**
+   * The police station: a small navy building drawn over the bottom of the west
+   * building (it is part of that obstacle, so it blocks like a wall), with a
+   * door on the street side. The door is dark until the break before
+   * STATION_OPENS_BEFORE_WAVE; then it lights up and a "Police station" label
+   * shows beside it.
+   */
+  private buildStation(): void {
+    this.stationArt = this.add.graphics().setDepth(11);
+    const d = POLICE_MODE.stationDoor;
+    const st = POLICE_MODE.station;
+    this.stationLabel = this.add
+      .text(st.x + st.width + 8, d.y - 14, 'Police station', { fontFamily: FONT_BOLD, fontSize: '18px', color: '#ffe680', stroke: '#000', strokeThickness: 4 })
+      .setOrigin(0, 1)
+      .setDepth(41)
+      .setVisible(false);
+    this.drawStation();
+  }
+
+  private drawStation(): void {
+    const { x, y, width: w, height: h } = POLICE_MODE.station;
+    const d = POLICE_MODE.stationDoor;
+    const lit = this.doorLit;
+    const g = this.stationArt.clear();
+    g.fillStyle(0x1d1f2b, 1).fillRect(x, y - 3, w + 3, h + 3);
+    g.fillStyle(0x2c3f73, 1).fillRect(x, y, w, h);
+    // Roof edge, two dark windows and a sign band with a star.
+    g.fillStyle(0x1f2d55, 1).fillRect(x, y, w, 14);
+    g.fillStyle(0x0e1530, 1).fillRect(x + 20, y + 40, 28, 22).fillRect(x + 20, y + 150, 28, 22);
+    g.fillStyle(0xf4f4f4, 1).fillRect(x + 62, y + 30, 30, 160);
+    g.fillStyle(0x1f2d55, 1).fillCircle(x + 77, y + 110, 9);
+    g.fillStyle(0xffd23f, 1).fillCircle(x + 77, y + 110, 5);
+    // The door on the street side: a frame, then dark or lit.
+    g.fillStyle(0x10182f, 1).fillRect(x + w - 14, d.y - 4, 14, d.height + 8);
+    g.fillStyle(lit ? 0xffe680 : 0x3a3f52, 1).fillRect(x + w - 10, d.y, 10, d.height);
+    if (lit) {
+      g.fillStyle(0xffe680, 0.28).fillCircle(x + w + 4, d.y + d.height / 2, 46);
+      g.fillStyle(0x6fa8ff, 1).fillCircle(x + w - 5, d.y - 12, 5);
+    }
+    this.stationLabel.setVisible(lit);
+  }
+
+  /** Lights the door in the break before STATION_OPENS_BEFORE_WAVE (dark otherwise) and opens the shop when the officer walks into it. */
+  private updateStation(): void {
+    const lit = this.phase === 'ready' && this.wave === POLICE_MODE.STATION_OPENS_BEFORE_WAVE - 1;
+    if (lit !== this.doorLit) {
+      this.doorLit = lit;
+      this.drawStation();
+      if (lit) this.tweens.add({ targets: this.stationLabel, scale: 1.15, duration: 260, yoyo: true, repeat: 2 });
+    }
+    if (!lit) return;
+    const atDoor = this.inDoorway();
+    if (atDoor && this.doorArmed && this.mode === 'idle') this.openShop();
+    else if (!atDoor) this.doorArmed = true;
+  }
+
+  /** The officer's body is against the station's street wall, inside the door's height. */
+  private inDoorway(): boolean {
+    const st = POLICE_MODE.station;
+    const d = POLICE_MODE.stationDoor;
+    const p = this.player;
+    return p.x - PLAYER_RADIUS <= st.x + st.width + POLICE_MODE.stationDoorReach && p.y >= d.y && p.y <= d.y + d.height;
+  }
+
+  /** The shop screen: a panel over the game with the three upgrades and a Close button. */
+  private buildShop(): void {
+    const cx = GAME_WIDTH / 2;
+    const fixed = <T extends Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth>(o: T, depth: number) =>
+      o.setScrollFactor(0).setDepth(depth);
+    const objects: Phaser.GameObjects.GameObject[] = [];
+    // The dim layer takes every touch, so nothing under the shop (the Start wave button included) can be pressed.
+    const dim = fixed(this.add.rectangle(cx, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.55).setInteractive(), 100);
+    const panel = fixed(this.add.rectangle(cx, 425, 480, 610, 0x1d2a4a, 0.97).setStrokeStyle(4, 0x9cc4ff, 0.8), 101);
+    const title = fixed(this.add.text(cx, 160, 'Police station', { fontFamily: FONT_BOLD, fontSize: '34px', color: '#ffffff' }).setOrigin(0.5), 102);
+    const coins = fixed(this.add.text(cx, 202, '', { fontFamily: FONT_BOLD, fontSize: '22px', color: '#ffd23f' }).setOrigin(0.5), 102);
+    objects.push(dim, panel, title, coins);
+    const rows: ShopRow[] = UPGRADES.map((u, i) => {
+      const y = 290 + i * 125;
+      // The row's touch area must be screen-fixed itself: a child's hit test uses its own scroll factor, not the container's.
+      const bg = this.add.rectangle(0, 0, 440, 110, 0x2c3f73, 1).setStrokeStyle(2, 0x9cc4ff, 0.5).setScrollFactor(0);
+      const icon = this.add.graphics().setPosition(-170, 0);
+      u.icon(icon);
+      const name = this.add.text(-120, -30, u.name, { fontFamily: FONT_BOLD, fontSize: '22px', color: '#ffffff' });
+      const effect = this.add.text(-120, 2, u.effect, { fontFamily: FONT, fontSize: '17px', color: '#d8dde8', wordWrap: { width: 230 } });
+      const price = this.add.text(205, 0, '', { fontFamily: FONT_BOLD, fontSize: '22px', color: '#ffd23f' }).setOrigin(1, 0.5);
+      const row = this.add.container(cx, y, [bg, icon, name, effect, price]).setScrollFactor(0).setDepth(102);
+      bg.setInteractive({ useHandCursor: true }).on('pointerup', () => this.buyUpgrade(u.id));
+      objects.push(row);
+      return { id: u.id, cost: u.cost, row, bg, price };
+    });
+    const close = makeButton(this, cx, 680, 'Close', () => this.closeShop(), 200, 60);
+    fixed(close.bg, 102);
+    fixed(close.label, 103);
+    objects.push(close.bg, close.label);
+    this.shop = { objects, rows, coins };
+    for (const o of objects) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(false);
+  }
+
+  private openShop(): void {
+    this.shopOpen = true;
+    this.doorArmed = false;
+    this.setMode('idle');
+    this.joystick.vector.set(0, 0);
+    this.startButton.setEnabled(false);
+    for (const o of this.shop.objects) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(true);
+    this.refreshShop();
+  }
+
+  /** Close: the shop goes, the officer stands in the street outside the door, and Start wave works again. */
+  private closeShop(): void {
+    if (!this.shopOpen) return;
+    this.shopOpen = false;
+    for (const o of this.shop.objects) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(false);
+    const st = POLICE_MODE.station;
+    const d = POLICE_MODE.stationDoor;
+    this.player.setPosition(st.x + st.width + PLAYER_RADIUS + 40, d.y + d.height / 2);
+    this.facing = { x: 1, y: 0 };
+    this.startButton.setEnabled(true);
+    this.actionKey = '';
+  }
+
+  /** Each row: Bought (green), its price, or greyed out when the run's coins are too few. */
+  private refreshShop(): void {
+    this.shop.coins.setText(`Coins: ${this.coins}`);
+    for (const r of this.shop.rows) {
+      const bought = this.upgrades.has(r.id);
+      const afford = this.coins >= r.cost;
+      r.price.setText(bought ? 'Bought' : `${r.cost}`).setColor(bought ? '#5fd35f' : '#ffd23f');
+      r.row.setAlpha(bought || afford ? 1 : 0.4);
+      r.bg.setFillStyle(bought ? 0x24452f : 0x2c3f73, 1);
+    }
+  }
+
+  /** Buys one upgrade if it is not bought yet and the run's coins cover it, and applies it at once. */
+  private buyUpgrade(id: UpgradeId): boolean {
+    const row = this.shop.rows.find((r) => r.id === id);
+    if (!this.shopOpen || !row) return false;
+    if (this.upgrades.has(id) || this.coins < row.cost) {
+      this.tweens.add({ targets: row.row, x: row.row.x + 6, duration: 50, yoyo: true, repeat: 1 });
+      return false;
+    }
+    this.coins -= row.cost;
+    this.upgrades.add(id);
+    if (id === 'barricade') for (const b of this.barricades) b.setMaxHp(this.barricadeMaxHp);
+    if (id === 'reach') {
+      for (const o of this.officers) o.setRange(this.officerRange);
+      this.outlineRing.setRadius(this.officerRange);
+    }
+    // Faster cuffs needs nothing here: running arrests advance over arrestDuration from the next frame.
+    this.updateHud();
+    this.refreshShop();
+    return true;
   }
 
   /** A pink band with a label along the top, where the protestors come in. */
@@ -1051,4 +1291,20 @@ function drawHammer(g: Phaser.GameObjects.Graphics): void {
   g.fillStyle(0xb5774a, 1).fillRect(-14, -4, 28, 4);
   g.fillStyle(0x1d1f2b, 1).fillRect(8, -22, 14, 32);
   g.fillStyle(0xc9ced8, 1).fillRect(10, -20, 10, 28);
+}
+
+/** A small barricade (a striped plank on two legs), drawn about (0, 0): on the Build buttons and the shop. */
+function drawBarricadeIcon(g: Phaser.GameObjects.Graphics): void {
+  g.fillStyle(0x3a2412, 1).fillRect(-26, -16, 52, 16).fillRect(-20, 0, 6, 12).fillRect(14, 0, 6, 12);
+  g.fillStyle(0xd98b3a, 1).fillRect(-24, -14, 48, 12);
+  g.fillStyle(0xf4f4f4, 1);
+  for (const sx of [-20, -6, 8]) g.fillTriangle(sx, -2, sx + 6, -2, sx + 10, -14).fillTriangle(sx, -2, sx + 4, -14, sx + 10, -14);
+}
+
+/** A police cap from the front (crown, band, peak and badge), drawn about (0, 0): on the Officer button and the shop. */
+function drawCapIcon(g: Phaser.GameObjects.Graphics): void {
+  g.fillStyle(0x1f2d55, 1).fillRoundedRect(-20, -24, 40, 18, 6);
+  g.fillStyle(0x10182f, 1).fillRect(-22, -8, 44, 6);
+  g.fillStyle(0x10182f, 1).fillEllipse(0, 2, 40, 8);
+  g.fillStyle(0xffd23f, 1).fillCircle(0, -15, 4);
 }
