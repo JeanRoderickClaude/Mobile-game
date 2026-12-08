@@ -245,8 +245,8 @@ export const POLICE_MODE = {
   PLAYER_REPAIR_RANGE: 60,
   /** Hit points a held Repair gives back per second (free, up to BARRICADE_HP). */
   PLAYER_REPAIR_PER_SEC: 15,
-  /** The police station shop opens (its door lights up) in the break before this wave (1-based), once the wave before it has ended. */
-  STATION_OPENS_BEFORE_WAVE: 4,
+  /** The police station shop opens (its door lights up) in the break before each of these waves (1-based), once the wave before it has ended. */
+  STATION_OPENS_BEFORE_WAVES: [3, 5],
   /** The station: a small building drawn over the bottom of the west building, next to the officer's start (270,1700). */
   station: { x: 0, y: 1600, width: 105, height: 230 },
   /** Its door, on the street side (x 105): the top and the height of the opening. */

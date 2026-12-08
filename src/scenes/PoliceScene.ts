@@ -1050,7 +1050,7 @@ export class PoliceScene extends Phaser.Scene {
    * The police station: a small navy building drawn over the bottom of the west
    * building (it is part of that obstacle, so it blocks like a wall), with a
    * door on the street side. The door is dark until the break before
-   * STATION_OPENS_BEFORE_WAVE; then it lights up and a "Police station" label
+   * each wave in STATION_OPENS_BEFORE_WAVES; then it lights up and a "Police station" label
    * shows beside it.
    */
   private buildStation(): void {
@@ -1088,9 +1088,9 @@ export class PoliceScene extends Phaser.Scene {
     this.stationLabel.setVisible(lit);
   }
 
-  /** Lights the door in the break before STATION_OPENS_BEFORE_WAVE (dark otherwise) and opens the shop when the officer walks into it. */
+  /** Lights the door in the breaks before the waves in STATION_OPENS_BEFORE_WAVES (dark otherwise) and opens the shop when the officer walks into it. */
   private updateStation(): void {
-    const lit = this.phase === 'ready' && this.wave === POLICE_MODE.STATION_OPENS_BEFORE_WAVE - 1;
+    const lit = this.phase === 'ready' && POLICE_MODE.STATION_OPENS_BEFORE_WAVES.includes(this.wave + 1);
     if (lit !== this.doorLit) {
       this.doorLit = lit;
       this.drawStation();
