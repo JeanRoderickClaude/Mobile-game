@@ -37,6 +37,8 @@ export class Crowd {
   halted = false;
   /** A `once` group that has reached the end of its path. */
   done = false;
+  /** Police mode: held for an arrest (set by knockDown, cleared by getUp). The group does not move at all. */
+  frozen = false;
 
   private members: Member[] = [];
   private ground: Phaser.GameObjects.Arc;
@@ -118,7 +120,7 @@ export class Crowd {
   }
 
   update(deltaMs: number): void {
-    if (this.done) return;
+    if (this.done || this.frozen) return;
     this.time += deltaMs;
     if (this.data.type === 'marching') this.updateMarch(deltaMs);
     if (!this.active) return;
@@ -198,6 +200,21 @@ export class Crowd {
       }
       this.leg++;
     }
+  }
+
+  /** Police mode: every member falls to the ground (a quarter turn and a short slide sideways) and the group freezes. */
+  knockDown(): void {
+    this.frozen = true;
+    for (const m of this.members) {
+      const c = m.character;
+      this.scene.tweens.add({ targets: c, rotation: c.rotation + Math.PI / 2, x: c.x - this.dirY * 9, y: c.y + this.dirX * 9, duration: 280, ease: 'Quad.easeIn' });
+    }
+  }
+
+  /** Police mode: an arrest was cancelled; the members stand up and walk on. */
+  getUp(): void {
+    this.frozen = false;
+    this.scene.tweens.killTweensOf(this.members.map((m) => m.character));
   }
 
   /** End of a `once` group: fade out, then destroy every object. */

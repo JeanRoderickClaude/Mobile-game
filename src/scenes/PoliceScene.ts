@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH, PLAYER_RADIUS, PLAYER_SPEED, POLICE_MODE, WALK_FACTOR } from '../config';
+import { CHARACTER_SCALE, COLORS, GAME_HEIGHT, GAME_WIDTH, PLAYER_RADIUS, PLAYER_SPEED, POLICE_MODE, WALK_FACTOR } from '../config';
 import { Character } from '../entities/Character';
 import { Crowd } from '../entities/Crowd';
 import type { Point, Rect } from '../levels/types';
 import { Barricade } from '../police/Barricade';
 import { FixedOfficer, OFFICER_LOOK } from '../police/FixedOfficer';
+import { Bar } from '../ui/bar';
 import { POLICE_MAP } from '../police/map';
 import { bakeAtlas, type BakeItem } from '../systems/bake';
 import { overlaps, slideAxis } from '../systems/geometry';
@@ -29,8 +30,8 @@ const TRAY2_Y = CANCEL_Y - 124;
 const ROUND_R = 50;
 
 type BuildKind = 'barricade' | 'officer';
-/** What the action button above Build does right now: arrest the nearest protestor, repair the nearest damaged barricade, or nothing (hidden). */
-type Action = 'none' | 'arrest' | 'repair';
+/** What the action button above Build does right now: start an arrest of the nearest protestor, cancel the player's arrest in progress, repair the nearest damaged barricade, or nothing (hidden). */
+type Action = 'none' | 'arrest' | 'cancel' | 'repair';
 // The action button: above Build, where the tray and the outline put their second button, so it hides while those are open.
 const ACTION_Y = CANCEL_Y;
 /** idle: the Build button; tray: choose Barricade or Officer; place: the outline with Confirm and Cancel. */
@@ -41,6 +42,17 @@ interface Hold {
   bar: Barricade | null;
   behind: Crowd | null;
 }
+
+/** An arrest in progress: who makes it (a placed officer, or null for the player), the time so far, the progress bar and the cuffs over the protestor. */
+interface ArrestJob {
+  by: FixedOfficer | null;
+  t: number;
+  bar: Bar;
+  cuffs: Phaser.GameObjects.Graphics;
+}
+
+const ARREST_RED = 0xff4a3a;
+const ARREST_GREEN = 0x5fd35f;
 
 function rectsOverlap(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
@@ -75,14 +87,19 @@ export class PoliceScene extends Phaser.Scene {
   private coins = 0;
   private coinLabel!: CoinLabel;
   private action: Action = 'none';
-  /** Ms left before the player's officer can arrest again. */
-  private playerCooldown = 0;
+  /** Arrests in progress, by protestor. An arrested protestor stays in `protestors` (frozen) until his arrest is done, so the wave waits for it. */
+  private arrests = new Map<Crowd, ArrestJob>();
+  /** The protestor the player is arresting, if any; the player stands still meanwhile. */
+  private playerJob: Crowd | null = null;
+  /** Centre of the build outline while it is open; the input moves it, within BUILD_RANGE of the officer. */
+  private outlineCenter = { x: 0, y: 0 };
   /** The touch holding the action button, if any (a held Repair). */
   private actionPointer: number | null = null;
   private actionButton!: Phaser.GameObjects.Container;
   private actionRing!: Phaser.GameObjects.Graphics;
   private actionCuffs!: Phaser.GameObjects.Graphics;
   private actionHammer!: Phaser.GameObjects.Graphics;
+  private actionCross!: Phaser.GameObjects.Graphics;
   private actionLabel!: Phaser.GameObjects.Text;
   private actionKey = '';
   /** The hammer shown over the barricade being repaired. */
@@ -131,7 +148,8 @@ export class PoliceScene extends Phaser.Scene {
     this.waveArrests = 0;
     this.waveBreaches = 0;
     this.action = 'none';
-    this.playerCooldown = 0;
+    this.arrests = new Map();
+    this.playerJob = null;
     this.actionPointer = null;
     this.actionKey = '';
     this.facing = { x: 0, y: -1 };
@@ -182,7 +200,7 @@ export class PoliceScene extends Phaser.Scene {
     kb.on('keydown-B', () => this.phase !== 'over' && this.setMode(this.mode === 'idle' ? 'tray' : 'idle'));
     kb.on('keydown-ONE', () => this.mode === 'tray' && this.choose('barricade'));
     kb.on('keydown-TWO', () => this.mode === 'tray' && this.choose('officer'));
-    // E or F does the action: a press arrests, holding repairs.
+    // E or F does the action: a press starts (or cancels) an arrest, holding repairs.
     kb.on('keydown-E', (ev: KeyboardEvent) => !ev.repeat && this.pressAction());
     kb.on('keydown-F', (ev: KeyboardEvent) => !ev.repeat && this.pressAction());
     kb.on('keydown-ESC', () => (this.mode !== 'idle' ? this.setMode('idle') : this.scene.start('menu')));
@@ -194,19 +212,22 @@ export class PoliceScene extends Phaser.Scene {
     // Cap the step so a background tab or a hitch does not teleport anyone.
     const dt = Math.min(delta, 50);
     this.movePlayer(dt);
-    if (this.mode === 'place') this.updateOutline();
     if (this.phase === 'running') this.spawn(dt);
     this.holdProtestors(dt);
     for (const c of this.protestors) c.update(dt);
     this.damageBarricades(dt);
-    this.updateArrests(dt);
+    this.updateOfficers(dt);
+    this.updateArrestJobs(dt);
     this.updateAction(dt);
 
     // A protestor at the end of the route has reached the exit: a breach.
     const arrived = this.protestors.filter((c) => c.done);
     if (arrived.length) {
       this.protestors = this.protestors.filter((c) => !c.done);
-      for (const c of arrived) this.holds.delete(c);
+      for (const c of arrived) {
+        this.holds.delete(c);
+        for (const o of this.officers) o.givenUp.delete(c);
+      }
       this.breaches += arrived.length;
       this.waveBreaches += arrived.length;
       this.updateHud();
@@ -216,7 +237,7 @@ export class PoliceScene extends Phaser.Scene {
         return;
       }
     }
-    // Every protestor of the wave has entered and left the street: the wave is over.
+    // Every protestor of the wave has entered and been arrested or left the street (arrests in progress count as still there): the wave is over.
     if (this.phase === 'running' && this.spawned >= this.waveSize && this.protestors.length === 0) {
       if (this.waveArrests > 0 || this.waveBreaches === 0) this.earn(POLICE_MODE.WAVE_REWARD);
       if (this.wave === POLICE_MODE.waves.length - 1) this.endRun(true);
@@ -295,8 +316,8 @@ export class PoliceScene extends Phaser.Scene {
     return left + m + share * Math.max(0, right - left - 2 * m);
   }
 
-  /** Keyboard (arrows or WASD, Shift to walk) or the joystick, with the same collision as Pip. */
-  private movePlayer(dt: number): void {
+  /** Keyboard (arrows or WASD, Shift to walk) or the joystick: a direction of length 0..1. Keyboard wins. */
+  private readInput(): { dx: number; dy: number } {
     let dx = 0;
     let dy = 0;
     const k = this.keys;
@@ -306,24 +327,60 @@ export class PoliceScene extends Phaser.Scene {
     if (k.down.isDown || k.s.isDown) dy += 1;
     if (dx !== 0 || dy !== 0) {
       const len = Math.hypot(dx, dy) / (k.shift.isDown ? WALK_FACTOR : 1);
-      dx /= len;
-      dy /= len;
-    } else {
-      dx = this.joystick.vector.x;
-      dy = this.joystick.vector.y;
+      return { dx: dx / len, dy: dy / len };
     }
+    return { dx: this.joystick.vector.x, dy: this.joystick.vector.y };
+  }
+
+  /**
+   * The input walks the officer, with the same collision as Pip (walls, cars
+   * and barricades). While the build outline is open, or while he makes an
+   * arrest, he stands still; with the outline open the input moves the outline.
+   */
+  private movePlayer(dt: number): void {
+    const p = this.player;
+    let { dx, dy } = this.readInput();
+    if (this.mode === 'place') {
+      this.moveOutline(dx, dy, dt);
+      dx = dy = 0;
+    } else if (this.playerJob) dx = dy = 0;
     const step = (PLAYER_SPEED * dt) / 1000;
     const { width, height } = POLICE_MAP;
-    const obstacles: Rect[] = [...POLICE_MAP.obstacles, ...this.builds()];
     const len = Math.hypot(dx, dy);
     if (len > 0.05) this.facing = { x: dx / len, y: dy / len };
-    const p = this.player;
-    const fromX = p.x;
-    const fromY = p.y;
-    // Each axis on its own, so the officer slides along walls.
-    p.x = slideAxis(fromX, fromY, p.x + dx * step, p.y, 'x', PLAYER_RADIUS, obstacles, width, height);
-    p.y = slideAxis(p.x, fromY, p.x, p.y + dy * step, 'y', PLAYER_RADIUS, obstacles, width, height);
+    if (len > 0) {
+      const obstacles = this.solidsForWalking();
+      const fromX = p.x;
+      const fromY = p.y;
+      // Each axis on its own, so the officer slides along walls.
+      p.x = slideAxis(fromX, fromY, p.x + dx * step, p.y, 'x', PLAYER_RADIUS, obstacles, width, height);
+      p.y = slideAxis(p.x, fromY, p.x, p.y + dy * step, 'y', PLAYER_RADIUS, obstacles, width, height);
+    }
     p.updateMotion(dx, dy, dt);
+  }
+
+  /** What blocks a walking officer (the player or a placed one): walls, cars and standing barricades. */
+  private solidsForWalking(): Rect[] {
+    return [...POLICE_MAP.obstacles, ...this.barricades.map((b) => b.rect)];
+  }
+
+  /** Moves the open outline's centre at walking pace, kept within BUILD_RANGE of the officer and inside the map, then places and tests it. */
+  private moveOutline(dx: number, dy: number, dt: number): void {
+    const c = this.outlineCenter;
+    const step = (PLAYER_SPEED * dt) / 1000;
+    c.x += dx * step;
+    c.y += dy * step;
+    const ox = c.x - this.player.x;
+    const oy = c.y - this.player.y;
+    const d = Math.hypot(ox, oy);
+    const max = POLICE_MODE.BUILD_RANGE;
+    if (d > max) {
+      c.x = this.player.x + (ox / d) * max;
+      c.y = this.player.y + (oy / d) * max;
+    }
+    c.x = Phaser.Math.Clamp(c.x, 0, POLICE_MAP.width);
+    c.y = Phaser.Math.Clamp(c.y, 0, POLICE_MAP.height);
+    this.updateOutline();
   }
 
   /**
@@ -338,7 +395,8 @@ export class PoliceScene extends Phaser.Scene {
     const half = POLICE_MODE.protestorHalf;
     const spacing = POLICE_MODE.queueSpacing;
     const step = (POLICE_MODE.protestorSpeed * dt) / 1000;
-    const walking = this.protestors.filter((c) => c.active && !c.done);
+    // A protestor under arrest lies on the ground: he neither walks nor stops anyone, so the others walk past him.
+    const walking = this.protestors.filter((c) => c.active && !c.done && !this.arrests.has(c));
     const stopped = walking.filter((c) => c.halted);
     const next = new Map<Crowd, Hold>();
     for (const c of walking) {
@@ -399,43 +457,183 @@ export class PoliceScene extends Phaser.Scene {
     if (this.barricades.length !== before) this.outlineKey = '';
   }
 
-  /** Footprints of everything built: barricades and placed officers. */
+  /** Footprints of everything built, for build validity: barricades and placed officers' home spots. */
   private builds(): Rect[] {
     return [...this.barricades.map((b) => b.rect), ...this.officers.map((o) => o.rect)];
   }
 
+  /** A protestor who can be targeted: on the street, not under arrest and not being walked to by another officer. */
+  private isFree(c: Crowd, by: FixedOfficer | null): boolean {
+    if (!c.active || c.done || this.arrests.has(c)) return false;
+    return !this.officers.some((o) => o !== by && o.state === 'going' && o.target === c);
+  }
+
   /**
-   * Each placed officer whose cooldown is over arrests the nearest protestor
-   * within OFFICER_ARREST_RANGE: the protestor is removed (no breach), a
-   * handcuff flash shows on the spot and ARREST_REWARD goes to the run's coins.
+   * The placed officers. At home, one picks the nearest free protestor within
+   * OFFICER_ARREST_RANGE (skipping any he gave up on in the last giveUpMs) and
+   * walks to him. He stops arrestStop from him and starts the arrest; stopped
+   * earlier by a wall or barricade, he starts it only within arrestReach and
+   * otherwise gives up and walks home. Once the arrest is done (updateArrestJobs)
+   * he walks home and faces the street; he takes no new arrest until he is there.
    */
-  private updateArrests(dt: number): void {
+  private updateOfficers(dt: number): void {
+    const { width, height } = POLICE_MAP;
+    const solids = this.solidsForWalking();
+    const now = this.time.now;
     for (const o of this.officers) {
-      o.cooldown = Math.max(0, o.cooldown - dt);
-      if (o.cooldown > 0) continue;
-      let best: Crowd | null = null;
-      let bestD = POLICE_MODE.OFFICER_ARREST_RANGE;
-      for (const c of this.protestors) {
-        if (!c.active || c.done) continue;
+      for (const [c, until] of o.givenUp) if (until <= now || !c.active) o.givenUp.delete(c);
+      if (o.state === 'home') {
+        let best: Crowd | null = null;
+        let bestD = POLICE_MODE.OFFICER_ARREST_RANGE;
+        for (const c of this.protestors) {
+          if (!this.isFree(c, o) || o.givenUp.has(c)) continue;
+          const d = Math.hypot(c.x - o.x, c.y - o.y);
+          if (d <= bestD) {
+            bestD = d;
+            best = c;
+          }
+        }
+        if (best) {
+          o.target = best;
+          o.state = 'going';
+          o.stuckMs = 0;
+        }
+      } else if (o.state === 'going') {
+        const c = o.target;
+        // The target was arrested by someone else, left the street or is gone: back home.
+        if (!c || !c.active || c.done || this.arrests.has(c)) {
+          this.sendHome(o);
+          continue;
+        }
         const d = Math.hypot(c.x - o.x, c.y - o.y);
-        if (d <= bestD) {
-          bestD = d;
-          best = c;
+        if (d <= POLICE_MODE.arrestStop) {
+          this.startArrest(c, o);
+          continue;
+        }
+        // Walk to the point arrestStop short of him.
+        const tx = c.x + ((o.x - c.x) / d) * POLICE_MODE.arrestStop;
+        const ty = c.y + ((o.y - c.y) / d) * POLICE_MODE.arrestStop;
+        const left = o.walk(tx, ty, dt, solids, width, height);
+        if (left < 1) this.startArrest(c, o);
+        else if (o.stuckMs >= 200) {
+          // Blocked by a wall or a barricade.
+          if (Math.hypot(c.x - o.x, c.y - o.y) <= POLICE_MODE.arrestReach) this.startArrest(c, o);
+          else {
+            o.givenUp.set(c, now + POLICE_MODE.giveUpMs);
+            this.sendHome(o);
+          }
+        }
+      } else if (o.state === 'returning') {
+        const left = o.walk(o.homeX, o.homeY, dt, solids, width, height);
+        if (left < 1 || o.stuckMs >= 1000) {
+          // Home (or unable to walk there, which a barricade built behind him can cause: he steps back onto his spot).
+          if (left >= 1) o.jumpHome();
+          o.x = o.homeX;
+          o.y = o.homeY;
+          o.state = 'home';
+          o.faceStreet();
         }
       }
-      if (!best) continue;
-      o.cooldown = POLICE_MODE.OFFICER_ARREST_COOLDOWN;
-      o.face(best.x, best.y);
-      this.arrest(best);
     }
   }
 
-  /** The nearest active protestor whose centre is within range of (x, y), or null. */
+  private sendHome(o: FixedOfficer): void {
+    o.target = null;
+    o.state = 'returning';
+    o.stuckMs = 0;
+  }
+
+  /**
+   * Starts an arrest by a placed officer or (by null) the player: the protestor
+   * stops pushing and walking and falls to the ground, the arrester kneels
+   * beside him and cuffs him, and a bar over him fills from red to green over
+   * ARREST_DURATION. An officer still walking to the same protestor turns back.
+   */
+  private startArrest(c: Crowd, by: FixedOfficer | null): void {
+    for (const o of this.officers) if (o !== by && o.state === 'going' && o.target === c) this.sendHome(o);
+    this.holds.delete(c);
+    c.halted = false;
+    c.knockDown();
+    const cuffs = this.add.graphics().setPosition(c.x, c.y).setDepth(27).setAlpha(0).setScale(0.4);
+    cuffs.lineStyle(4, 0x1d1f2b, 1).strokeCircle(-6, 0, 6).strokeCircle(6, 0, 6);
+    cuffs.lineStyle(2.5, 0xd8dde8, 1).strokeCircle(-6, 0, 6).strokeCircle(6, 0, 6);
+    this.tweens.add({ targets: cuffs, alpha: 1, scale: 1, delay: 300, duration: 500, ease: 'Back.easeOut' });
+    const job: ArrestJob = { by, t: 0, bar: new Bar(this, 28), cuffs };
+    this.arrests.set(c, job);
+    if (by) {
+      by.state = 'arresting';
+      by.target = c;
+      by.face(c.x, c.y);
+      by.kneel(true);
+    } else {
+      this.playerJob = c;
+      this.player.rotation = Math.atan2(c.y - this.player.y, c.x - this.player.x) + Math.PI / 2;
+      this.tweens.add({ targets: this.player, scale: CHARACTER_SCALE * 0.82, duration: 160 });
+      this.setMode('idle');
+    }
+    this.actionKey = '';
+  }
+
+  /** Fills every arrest's bar and finishes the arrests that have run ARREST_DURATION. */
+  private updateArrestJobs(dt: number): void {
+    for (const [c, job] of this.arrests) {
+      job.t += dt;
+      const f = Math.min(1, job.t / POLICE_MODE.ARREST_DURATION);
+      const color = Phaser.Display.Color.Interpolate.ColorWithColor(
+        Phaser.Display.Color.ValueToColor(ARREST_RED),
+        Phaser.Display.Color.ValueToColor(ARREST_GREEN),
+        100,
+        f * 100,
+      );
+      job.bar.place(c.x - 24, c.y - 36, 48, 7, 2, f, Phaser.Display.Color.GetColor(color.r, color.g, color.b));
+      job.cuffs.setPosition(c.x, c.y);
+      if (f >= 1) this.finishArrest(c, job);
+    }
+  }
+
+  /** A finished arrest: handcuff flash, protestor removed (no breach), ARREST_REWARD paid; the officer walks home, the player can move again. */
+  private finishArrest(c: Crowd, job: ArrestJob): void {
+    this.endJob(c, job);
+    this.handcuffFlash(c.x, c.y);
+    this.protestors = this.protestors.filter((p) => p !== c);
+    c.destroy();
+    this.waveArrests++;
+    this.earn(POLICE_MODE.ARREST_REWARD, c.x, c.y);
+  }
+
+  /** The player cancels his arrest: the protestor gets up and walks on, no reward. */
+  private cancelPlayerArrest(): void {
+    const c = this.playerJob;
+    const job = c && this.arrests.get(c);
+    if (!c || !job) return;
+    this.endJob(c, job);
+    c.getUp();
+  }
+
+  /** Clears an arrest's bar, cuffs and arrester state. */
+  private endJob(c: Crowd, job: ArrestJob): void {
+    this.arrests.delete(c);
+    for (const o of job.bar.objects) o.destroy();
+    this.tweens.killTweensOf(job.cuffs);
+    job.cuffs.destroy();
+    for (const o of this.officers) o.givenUp.delete(c);
+    if (job.by) {
+      job.by.kneel(false);
+      this.sendHome(job.by);
+    } else {
+      this.playerJob = null;
+      this.tweens.add({ targets: this.player, scale: CHARACTER_SCALE, duration: 160 });
+      this.setMode(this.mode);
+    }
+    this.actionKey = '';
+  }
+
+  /** The nearest free protestor whose centre is within range of (x, y), or null. */
   private nearestProtestor(x: number, y: number, range: number): Crowd | null {
     let best: Crowd | null = null;
     let bestD = range;
     for (const c of this.protestors) {
-      if (!c.active || c.done) continue;
+      if (!c.active || c.done || this.arrests.has(c)) continue;
       const d = Math.hypot(c.x - x, c.y - y);
       if (d <= bestD) {
         bestD = d;
@@ -443,16 +641,6 @@ export class PoliceScene extends Phaser.Scene {
       }
     }
     return best;
-  }
-
-  /** An arrest by a placed officer or the player: handcuff flash, protestor removed (no breach), ARREST_REWARD paid. */
-  private arrest(c: Crowd): void {
-    this.handcuffFlash(c.x, c.y);
-    this.protestors = this.protestors.filter((p) => p !== c);
-    this.holds.delete(c);
-    c.destroy();
-    this.waveArrests++;
-    this.earn(POLICE_MODE.ARREST_REWARD, c.x, c.y);
   }
 
   /** The damaged barricade whose nearest edge is closest to the player, within PLAYER_REPAIR_RANGE, or null. */
@@ -473,17 +661,18 @@ export class PoliceScene extends Phaser.Scene {
   }
 
   /**
-   * Picks what the action button does this frame (Arrest when a protestor is
-   * within PLAYER_ARREST_RANGE, else Repair when a damaged barricade is within
+   * Picks what the action button does this frame (Cancel while the player's
+   * arrest runs, else Arrest when a free protestor is within
+   * PLAYER_ARREST_RANGE, else Repair when a damaged barricade is within
    * PLAYER_REPAIR_RANGE, else hidden), repairs while it is held, and redraws
    * the button only when its look changes.
    */
   private updateAction(dt: number): void {
-    this.playerCooldown = Math.max(0, this.playerCooldown - dt);
     const { x, y } = this.player;
-    const inReach = !!this.nearestProtestor(x, y, POLICE_MODE.PLAYER_ARREST_RANGE);
-    const target = inReach ? null : this.repairTarget();
-    this.action = inReach ? 'arrest' : target ? 'repair' : 'none';
+    const busy = !!this.playerJob;
+    const inReach = !busy && !!this.nearestProtestor(x, y, POLICE_MODE.PLAYER_ARREST_RANGE);
+    const target = busy || inReach ? null : this.repairTarget();
+    this.action = busy ? 'cancel' : inReach ? 'arrest' : target ? 'repair' : 'none';
     const held = this.actionPointer !== null || this.keys.e.isDown || this.keys.f.isDown;
     const repairing = this.action === 'repair' && held && !!target;
     if (repairing && target) {
@@ -493,27 +682,29 @@ export class PoliceScene extends Phaser.Scene {
     } else this.hammer.setVisible(false);
 
     const show = this.action !== 'none' && this.mode === 'idle' && this.phase !== 'over';
-    const grey = this.action === 'arrest' && this.playerCooldown > 0;
-    const key = `${show},${this.action},${grey},${repairing}`;
+    const key = `${show},${this.action},${repairing}`;
     if (key === this.actionKey) return;
     this.actionKey = key;
     this.actionButton.setVisible(show);
     if (!show) return;
-    const rim = grey ? 0x8a8d96 : this.action === 'arrest' ? 0x6fa8ff : 0xffd23f;
-    this.actionRing.clear().fillStyle(grey ? 0x3a3c44 : 0x1d1f2b, grey ? 0.7 : repairing ? 0.8 : 0.55).fillCircle(0, 0, ROUND_R).lineStyle(3, rim, 0.9).strokeCircle(0, 0, ROUND_R);
-    this.actionCuffs.setVisible(this.action === 'arrest').setAlpha(grey ? 0.4 : 1);
+    const rim = this.action === 'arrest' ? 0x6fa8ff : this.action === 'cancel' ? 0xff6a5c : 0xffd23f;
+    this.actionRing.clear().fillStyle(0x1d1f2b, repairing ? 0.8 : 0.55).fillCircle(0, 0, ROUND_R).lineStyle(3, rim, 0.9).strokeCircle(0, 0, ROUND_R);
+    this.actionCuffs.setVisible(this.action === 'arrest');
+    this.actionCross.setVisible(this.action === 'cancel');
     this.actionHammer.setVisible(this.action === 'repair');
-    this.actionLabel.setText(this.action === 'arrest' ? 'ARREST' : 'REPAIR').setColor(grey ? '#9a9da6' : '#ffffff');
+    this.actionLabel.setText(this.action === 'arrest' ? 'ARREST' : this.action === 'cancel' ? 'CANCEL' : 'REPAIR');
   }
 
-  /** A press of the action button (touch, E or F): Arrest arrests the nearest protestor in range, unless the cooldown runs; Repair works while held. */
+  /** A press of the action button (touch, E or F): Arrest starts an arrest of the nearest free protestor in range, Cancel stops the player's arrest; Repair works while held. */
   private pressAction(): void {
-    if (this.phase === 'over' || this.mode !== 'idle' || this.action !== 'arrest' || this.playerCooldown > 0) return;
+    if (this.phase === 'over' || this.mode !== 'idle') return;
+    if (this.action === 'cancel') {
+      this.cancelPlayerArrest();
+      return;
+    }
+    if (this.action !== 'arrest') return;
     const c = this.nearestProtestor(this.player.x, this.player.y, POLICE_MODE.PLAYER_ARREST_RANGE);
-    if (!c) return;
-    this.arrest(c);
-    this.playerCooldown = POLICE_MODE.PLAYER_ARREST_COOLDOWN;
-    this.actionKey = '';
+    if (c) this.startArrest(c, null);
   }
 
   /** The action button (above Build) and the hammer that shows over a barricade under repair. */
@@ -525,9 +716,11 @@ export class PoliceScene extends Phaser.Scene {
     this.actionCuffs.lineStyle(4, 0xd8dde8, 1).lineBetween(-2, -8, 2, -8);
     this.actionHammer = this.add.graphics();
     drawHammer(this.actionHammer);
+    this.actionCross = this.add.graphics();
+    this.actionCross.lineStyle(7, 0xff6a5c, 1).lineBetween(-14, -20, 14, 6).lineBetween(14, -20, -14, 6);
     this.actionLabel = this.add.text(0, 26, '', { fontFamily: FONT_BOLD, fontSize: '13px', color: '#ffffff', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
     this.actionButton = this.add
-      .container(ROUND_X, ACTION_Y, [this.actionRing, this.actionCuffs, this.actionHammer, this.actionLabel])
+      .container(ROUND_X, ACTION_Y, [this.actionRing, this.actionCuffs, this.actionHammer, this.actionCross, this.actionLabel])
       .setScrollFactor(0)
       .setDepth(95)
       .setVisible(false);
@@ -658,9 +851,10 @@ export class PoliceScene extends Phaser.Scene {
 
   /** Switches the round buttons and the outline between idle, tray and place. Leaving the tray or the outline costs nothing. */
   private setMode(mode: BuildMode): void {
-    this.mode = this.phase === 'over' ? 'idle' : mode;
+    // No building while the player kneels over an arrest: the Build button hides until it ends.
+    this.mode = this.phase === 'over' || this.playerJob ? 'idle' : mode;
     const m = this.mode;
-    this.buildButton.setVisible(m === 'idle' && this.phase !== 'over');
+    this.buildButton.setVisible(m === 'idle' && this.phase !== 'over' && !this.playerJob);
     this.trayCancelButton.setVisible(m === 'tray');
     this.trayBarricadeButton.setVisible(m === 'tray');
     this.trayOfficerButton.setVisible(m === 'tray');
@@ -671,25 +865,33 @@ export class PoliceScene extends Phaser.Scene {
     this.ghost.setVisible(m === 'place' && this.kind === 'officer');
     this.outlineKey = '';
     this.updateRings();
-    if (m === 'place') this.updateOutline();
+    if (m === 'place') {
+      // The outline opens buildGap ahead of the officer's body in the direction he last walked.
+      const { w, h } = this.outlineSize();
+      const f = this.facing;
+      const reach = PLAYER_RADIUS + POLICE_MODE.buildGap + (w / 2) * Math.abs(f.x) + (h / 2) * Math.abs(f.y);
+      this.outlineCenter = { x: this.player.x + f.x * reach, y: this.player.y + f.y * reach };
+      this.updateOutline();
+    }
+  }
+
+  private outlineSize(): { w: number; h: number } {
+    const officer = this.kind === 'officer';
+    return { w: officer ? POLICE_MODE.officerSize : POLICE_MODE.barricadeWidth, h: officer ? POLICE_MODE.officerSize : POLICE_MODE.barricadeDepth };
   }
 
   /**
-   * Places the outline buildGap ahead of the officer's body in the direction he
-   * last walked (a barricade always across the street, 110 by 24; an officer
-   * 40 by 40), snaps it flush to a wall or build edge within buildSnap, tests it
-   * and redraws it when it changed. An officer's outline carries his arrest ring.
+   * Places the outline at outlineCenter (a barricade always across the street,
+   * 110 by 24; an officer 40 by 40), snaps it flush to a wall or build edge
+   * within buildSnap, tests it and redraws it when it changed. An officer's
+   * outline carries his arrest ring.
    */
   private updateOutline(): void {
     const officer = this.kind === 'officer';
-    const w = officer ? POLICE_MODE.officerSize : POLICE_MODE.barricadeWidth;
-    const h = officer ? POLICE_MODE.officerSize : POLICE_MODE.barricadeDepth;
-    const { buildGap, buildSnap } = POLICE_MODE;
-    const f = this.facing;
-    const reach = PLAYER_RADIUS + buildGap + (w / 2) * Math.abs(f.x) + (h / 2) * Math.abs(f.y);
-    const r: Rect = { x: this.player.x + f.x * reach - w / 2, y: this.player.y + f.y * reach - h / 2, width: w, height: h };
-    const builds = this.builds();
-    const solids: Rect[] = [...POLICE_MAP.obstacles, ...builds];
+    const { w, h } = this.outlineSize();
+    const { buildSnap } = POLICE_MODE;
+    const r: Rect = { x: this.outlineCenter.x - w / 2, y: this.outlineCenter.y - h / 2, width: w, height: h };
+    const solids: Rect[] = [...POLICE_MAP.obstacles, ...this.builds()];
     // A barricade lines up with a neighbouring barricade's height; then anything butts against the nearest wall or build side.
     if (!officer) {
       for (const b of this.barricades) {
@@ -716,11 +918,12 @@ export class PoliceScene extends Phaser.Scene {
     this.outline.clear().fillStyle(color, 0.3).fillRect(r.x, r.y, w, h).lineStyle(3, color, 0.9).strokeRect(r.x, r.y, w, h);
   }
 
-  /** A valid spot: inside the street (between the entrance and exit bands), on no wall, car or build, and affordable. */
+  /** A valid spot: inside the street (between the entrance and exit bands), on no wall, car or build, not on the player or a placed officer, and affordable. */
   private canBuild(r: Rect, solids: Rect[], cost: number): boolean {
     const { width, entrance, exit } = POLICE_MAP;
     const inStreet = r.x >= 0 && r.x + r.width <= width && r.y >= entrance.y + entrance.height && r.y + r.height <= exit.y;
-    return inStreet && this.coins >= cost && !solids.some((s) => rectsOverlap(r, s));
+    const onSomeone = [this.player, ...this.officers].some((o) => overlaps(o.x, o.y, PLAYER_RADIUS, r));
+    return inStreet && !onSomeone && this.coins >= cost && !solids.some((s) => rectsOverlap(r, s));
   }
 
   /** Confirm: spends the cost and places the barricade or officer, if the outline is green. */

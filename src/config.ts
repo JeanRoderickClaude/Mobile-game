@@ -197,14 +197,16 @@ export const POLICE_MODE = {
   /** Coins one barricade costs. */
   BARRICADE_COST: 30,
   /** A placed barricade's hit points. */
-  BARRICADE_HP: 60,
+  BARRICADE_HP: 90,
   /** Hit points a barricade loses per second for every protestor pushing it (in contact or queued behind one who is). */
   PUSH_DAMAGE_PER_SEC: 10,
   /** Barricade size: across the street and deep. */
   barricadeWidth: 110,
   barricadeDepth: 24,
-  /** Gap between the officer's body and the near edge of the build outline, in the direction he last walked. */
+  /** Gap between the officer's body and the near edge of the build outline when it opens, in the direction he last walked. */
   buildGap: 40,
+  /** While the outline is open the officer stands still and the input moves the outline, at most this far (centre to centre) from him. */
+  BUILD_RANGE: 150,
   /** The outline snaps flush to a wall or barricade edge within this distance, so barricades can be lined up by hand. */
   buildSnap: 12,
   /** A protestor's body for the barricade test: a square of this half-size. */
@@ -219,18 +221,24 @@ export const POLICE_MODE = {
   OFFICER_COST: 50,
   /** A fixed officer's footprint (square side). */
   officerSize: 40,
-  /** A fixed officer arrests the nearest protestor whose centre is within this distance of his. */
-  OFFICER_ARREST_RANGE: 90,
-  /** Time between one officer's arrests, in ms. */
-  OFFICER_ARREST_COOLDOWN: 1500,
+  /** A placed officer, at home, goes after the nearest free protestor whose centre is within this distance of his. */
+  OFFICER_ARREST_RANGE: 100,
+  /** A placed officer's walking speed, to a protestor and back home. */
+  OFFICER_WALK_SPEED: 140,
+  /** He stops this far (centre to centre) from the protestor he walks to. */
+  arrestStop: 28,
+  /** Stopped earlier by a wall or barricade, he starts the arrest only if the protestor is within this distance; otherwise he gives up and walks home. */
+  arrestReach: 40,
+  /** After giving up on a protestor an officer leaves him alone for this long, in ms. */
+  giveUpMs: 4000,
+  /** An arrest takes this long, in ms: the protestor lies on the ground while the officer (or the player) cuffs him. */
+  ARREST_DURATION: 5000,
   /** Coins per arrest. */
-  ARREST_REWARD: 5,
+  ARREST_REWARD: 10,
   /** Coins for a wave that ends with at least one arrest or no breach. */
   WAVE_REWARD: 25,
-  /** The player's own officer: the action button shows Arrest while a protestor's centre is within this distance of his. */
-  PLAYER_ARREST_RANGE: 55,
-  /** After the player's arrest the button is greyed for this long, in ms. */
-  PLAYER_ARREST_COOLDOWN: 1000,
+  /** The player's own officer: the action button shows Arrest while a free protestor's centre is within this distance of his. */
+  PLAYER_ARREST_RANGE: 75,
   /** With no protestor in range, the button shows Repair while a damaged barricade's nearest edge is within this distance of the player's centre. */
   PLAYER_REPAIR_RANGE: 60,
   /** Hit points a held Repair gives back per second (free, up to BARRICADE_HP). */
