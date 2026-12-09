@@ -43,11 +43,26 @@ export interface CrowdOptions {
   once?: boolean;
   /** Draw the faint disc of the hiding radius (default true). */
   ground?: boolean;
+  /** The level's size. A group walking its `exit` is removed once every member is fully outside this rect. */
+  bounds?: { width: number; height: number };
+}
+
+/** A group walking its exit stretch out of the level: drawn only, with its own centre and formation heading. */
+interface Leaver {
+  members: Member[];
+  /** Distance walked along the exit stretch (may run past its end until every member is outside). */
+  d: number;
+  x: number;
+  y: number;
+  dirX: number;
+  dirY: number;
+  formX: number;
+  formY: number;
 }
 
 /**
  * A group of protestors the player can hide among. Marching groups walk
- * their path, vanish at the end and restart after intervalMs. Standing
+ * their path, walk out along their exit (or fade) at the end and restart after intervalMs. Standing
  * groups shuffle in place. Members are visual only: they block nothing.
  */
 export class Crowd {
@@ -68,12 +83,17 @@ export class Crowd {
   frozen = false;
 
   private members: Member[] = [];
-  /** Crowds with an entry: a second set of the same members, so a group can walk in while the last one still fades out at the end. */
+  /** Crowds with an entry or exit: a second set of the same members, so a group can walk in while the last one still fades out or walks out at the end. */
   private spare: Member[] = [];
   /** The entry stretch with path[0] as its last point, its length, and the time it takes at the group's pace. */
   private entryPath: Point[] = [];
   private entryLen = 0;
   private entryMs = 0;
+  /** The exit stretch with the path's last point as its first point, and its length. */
+  private exitPath: Point[] = [];
+  private exitLen = 0;
+  /** The last group, walking its exit out of the level (null when none is). */
+  private leaver: Leaver | null = null;
   private ground: Phaser.GameObjects.Arc;
   private pathSpeed = 0;
   private leg = 0; // index of the path point being walked toward
@@ -134,6 +154,12 @@ export class Crowd {
         this.entryPath = [...data.entry, data.path[0]];
         this.entryLen = polyLength(this.entryPath);
         this.entryMs = (this.entryLen / this.pathSpeed) * 1000;
+      }
+      if (data.exit?.length) {
+        this.exitPath = [data.path[data.path.length - 1], ...data.exit];
+        this.exitLen = polyLength(this.exitPath);
+      }
+      if (this.entryLen > 0 || this.exitLen > 0) {
         // The same members again (same looks, offsets and phases; no extra random draws), hidden until needed.
         this.spare = this.members.map((m) => ({ ...m, character: new Character(scene, this.x, this.y, m.look, { baked: true }).setDepth(25).setAlpha(0) }));
       }
@@ -163,6 +189,7 @@ export class Crowd {
   update(deltaMs: number): void {
     if (this.done || this.frozen) return;
     this.time += deltaMs;
+    if (this.leaver) this.updateLeaver(deltaMs);
     if (this.data.type === 'marching') this.updateMarch(deltaMs);
     if (!this.active && !this.entering) return;
     this.ground.setPosition(this.x, this.y);
@@ -181,31 +208,82 @@ export class Crowd {
     const maxStep = ((marching && !this.halted ? this.pathSpeed * 1.4 : 30) * deltaMs) / 1000;
     for (const m of this.members) {
       const [tx, ty] = this.slot(m, this.time / 1000);
-      const c = m.character;
-      const dx = tx - c.x;
-      const dy = ty - c.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist > 0.01) {
-        const step = Math.min(dist, maxStep);
-        c.x += (dx / dist) * step;
-        c.y += (dy / dist) * step;
-      }
-      // Marching members face their path direction; standing ones only shuffle.
-      if (marching) c.updateMotion(this.dirX, this.dirY, deltaMs);
-      else c.updateMotion(0, 0, deltaMs, false);
+      this.chase(m, tx, ty, maxStep, deltaMs, marching);
     }
   }
 
-  /** World position a member is heading for at time t (seconds). */
-  private slot(m: Member, t: number): [number, number] {
+  /** Move a member toward its formation spot by at most maxStep, and turn it the way the group walks. */
+  private chase(m: Member, tx: number, ty: number, maxStep: number, deltaMs: number, marching: boolean, dirX = this.dirX, dirY = this.dirY): void {
+    const c = m.character;
+    const dx = tx - c.x;
+    const dy = ty - c.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 0.01) {
+      const step = Math.min(dist, maxStep);
+      c.x += (dx / dist) * step;
+      c.y += (dy / dist) * step;
+    }
+    // Marching members face their path direction; standing ones only shuffle.
+    if (marching) c.updateMotion(dirX, dirY, deltaMs);
+    else c.updateMotion(0, 0, deltaMs, false);
+  }
+
+  /**
+   * Walk the last group along the exit at the group's pace, at full opacity. Past the exit's end it keeps going the
+   * same way until every member is fully outside the level, then it is hidden and the set is free again.
+   */
+  private updateLeaver(deltaMs: number): void {
+    const l = this.leaver!;
+    l.d += (this.pathSpeed * deltaMs) / 1000;
+    const pts = this.exitPath;
+    let d = l.d;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      const seg = Math.hypot(b.x - a.x, b.y - a.y);
+      if (seg <= 0) continue;
+      if (d <= seg || i === pts.length - 1) {
+        l.dirX = (b.x - a.x) / seg;
+        l.dirY = (b.y - a.y) / seg;
+        l.x = a.x + l.dirX * d;
+        l.y = a.y + l.dirY * d;
+        break;
+      }
+      d -= seg;
+    }
+    const k = Math.min(1, (deltaMs / 1000) * 3);
+    l.formX += (l.dirX - l.formX) * k;
+    l.formY += (l.dirY - l.formY) * k;
+    const len = Math.hypot(l.formX, l.formY) || 1;
+    l.formX /= len;
+    l.formY /= len;
+    const maxStep = (this.pathSpeed * 1.4 * deltaMs) / 1000;
+    for (const m of l.members) {
+      const [tx, ty] = this.slot(m, this.time / 1000, l.x, l.y, l.formX, l.formY);
+      this.chase(m, tx, ty, maxStep, deltaMs, true, l.dirX, l.dirY);
+    }
+    if (l.d < this.exitLen) return;
+    const b = this.options.bounds;
+    if (b) {
+      for (const m of l.members) {
+        const r = m.character.getBounds();
+        if (r.right > 0 && r.x < b.width && r.bottom > 0 && r.y < b.height) return;
+      }
+    }
+    for (const m of l.members) m.character.setAlpha(0);
+    this.leaver = null;
+  }
+
+  /** World position a member is heading for at time t (seconds), around a centre and formation heading (this group's by default). */
+  private slot(m: Member, t: number, cx = this.x, cy = this.y, formX = this.formX, formY = this.formY): [number, number] {
     const wobble = this.data.type === 'marching' ? WOBBLE_MARCH : 4;
     const wx = Math.sin(t * 1.3 + m.phase) * wobble;
     const wy = Math.cos(t * 0.9 + m.phase * 1.7) * wobble;
-    if (this.data.type !== 'marching') return [this.x + m.ox + wx, this.y + m.oy + wy];
+    if (this.data.type !== 'marching') return [cx + m.ox + wx, cy + m.oy + wy];
     // Across = heading rotated 90 degrees; back = minus heading.
-    const ax = -this.formY;
-    const ay = this.formX;
-    return [this.x + ax * m.ox - this.formX * m.oy + wx, this.y + ay * m.ox - this.formY * m.oy + wy];
+    const ax = -formY;
+    const ay = formX;
+    return [cx + ax * m.ox - formX * m.oy + wx, cy + ay * m.ox - formY * m.oy + wy];
   }
 
   private updateMarch(deltaMs: number): void {
@@ -241,6 +319,7 @@ export class Crowd {
       step -= dist;
       if (this.leg === path.length - 1) {
         if (this.options.once) this.finish();
+        else if (this.exitLen > 0) this.leave();
         else this.despawn(this.data.intervalMs, true);
         return;
       }
@@ -288,6 +367,19 @@ export class Crowd {
     // One tween per object, so starting the next entry (which takes over the ground) never stops the members' fade.
     if (fade) for (const o of targets) this.scene.tweens.add({ targets: o, alpha: 0, duration: FADE_MS });
     else for (const o of targets) o.setAlpha(0);
+  }
+
+  /**
+   * End of the path for a crowd with an exit: the hiding disc fades and the repeat timer starts exactly as in despawn,
+   * but the members walk on along the exit at full opacity (updateLeaver) instead of fading.
+   */
+  private leave(): void {
+    this.active = false;
+    this.waitLeft = this.data.type === 'marching' ? this.data.intervalMs : 0;
+    this.scene.tweens.add({ targets: this.ground, alpha: 0, duration: FADE_MS });
+    this.leaver = { members: this.members, d: 0, x: this.x, y: this.y, dirX: this.dirX, dirY: this.dirY, formX: this.formX, formY: this.formY };
+    // With no entry, the next group still appears at path[0]: give it the other set now, so the leaving one is not moved.
+    if (this.entryLen <= 0) [this.members, this.spare] = [this.spare, this.members];
   }
 
   /** Start walking the entry: take the other set of members (the last set may still be fading at the end), fully opaque and off screen. */

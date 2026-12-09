@@ -3,7 +3,7 @@ import { BARRICADES, CROWD_SPEED_FACTOR, PLAYER_SPEED } from '../config';
 import { crowdReach } from '../entities/Crowd';
 import { hasLineOfSight } from '../systems/geometry';
 import { NAV_MARGIN } from '../systems/nav';
-import { MODIFIER_FACTORS, type LevelData, type MarchingCrowdData } from './types';
+import { MODIFIER_FACTORS, type LevelData, type MarchingCrowdData, type Point } from './types';
 
 // Every JSON file in this folder is a level. They are played in file-name
 // order, so adding "level-02.json" adds a level without code changes.
@@ -28,24 +28,36 @@ export const PRACTICE_LEVEL_INDEX = LEVELS.findIndex((l) => l.id === 'practice-c
  * to start walking in before the last one has reached the end.
  */
 function checkEntry(level: LevelData, c: MarchingCrowdData, i: number, fail: (msg: string) => never): void {
-  const entry = c.entry!;
-  if (!Array.isArray(entry) || entry.length < 1 || entry.some((p) => typeof p?.x !== 'number' || typeof p?.y !== 'number')) fail(`crowd ${i} "entry" must be a list of points`);
+  checkStretch(level, c, i, 'entry', c.entry!, fail);
+}
+
+/**
+ * A marching crowd's exit, the mirror of the entry: it starts at the path's last point, must end far enough outside
+ * the level that no member shows, keep every leg clear of walls, cars and barricade gaps grown by the navigation
+ * margin, and take no longer than the wait between groups, so the set walking out is free long before it is needed.
+ */
+function checkExit(level: LevelData, c: MarchingCrowdData, i: number, fail: (msg: string) => never): void {
+  checkStretch(level, c, i, 'exit', c.exit!, fail);
+}
+
+function checkStretch(level: LevelData, c: MarchingCrowdData, i: number, key: 'entry' | 'exit', stretch: Point[], fail: (msg: string) => never): void {
+  if (!Array.isArray(stretch) || stretch.length < 1 || stretch.some((p) => typeof p?.x !== 'number' || typeof p?.y !== 'number')) fail(`crowd ${i} "${key}" must be a list of points`);
   const reach = crowdReach(c.size);
-  const p0 = entry[0];
-  const outside = Math.max(-p0.x, p0.x - level.width, -p0.y, p0.y - level.height);
-  if (outside < reach) fail(`crowd ${i} "entry" must start at least ${Math.ceil(reach)} outside the level (it is ${Math.round(outside)})`);
+  const far = key === 'entry' ? stretch[0] : stretch[stretch.length - 1];
+  const outside = Math.max(-far.x, far.x - level.width, -far.y, far.y - level.height);
+  if (outside < reach) fail(`crowd ${i} "${key}" must ${key === 'entry' ? 'start' : 'end'} at least ${Math.ceil(reach)} outside the level (it is ${Math.round(outside)})`);
   const m = NAV_MARGIN;
   const grown = [...level.obstacles, ...(level.barricades ?? [])].map((o) => ({ x: o.x - m, y: o.y - m, width: o.width + 2 * m, height: o.height + 2 * m }));
-  const pts = [...entry, c.path[0]];
+  const pts = key === 'entry' ? [...stretch, c.path[0]] : [c.path[c.path.length - 1], ...stretch];
   let len = 0;
   for (let k = 1; k < pts.length; k++) {
     const a = pts[k - 1];
     const b = pts[k];
-    if (!hasLineOfSight(a.x, a.y, b.x, b.y, grown)) fail(`crowd ${i} "entry" leg ${k} (${a.x},${a.y} to ${b.x},${b.y}) runs into a wall, car or barricade`);
+    if (!hasLineOfSight(a.x, a.y, b.x, b.y, grown)) fail(`crowd ${i} "${key}" leg ${k} (${a.x},${a.y} to ${b.x},${b.y}) runs into a wall, car or barricade`);
     len += Math.hypot(b.x - a.x, b.y - a.y);
   }
   const ms = (len / (c.speed ?? PLAYER_SPEED * CROWD_SPEED_FACTOR)) * 1000;
-  if (ms > c.intervalMs) fail(`crowd ${i} "entry" takes ${Math.round(ms)} ms, longer than its "intervalMs" (${c.intervalMs})`);
+  if (ms > c.intervalMs) fail(`crowd ${i} "${key}" takes ${Math.round(ms)} ms, longer than its "intervalMs" (${c.intervalMs})`);
 }
 
 function validate(level: LevelData, path: string): LevelData {
@@ -69,6 +81,7 @@ function validate(level: LevelData, path: string): LevelData {
       if (!Array.isArray(c.path) || c.path.length < 2) fail(`crowd ${i} needs at least two path points`);
       if (!(c.intervalMs >= 0)) fail(`crowd ${i} needs "intervalMs"`);
       if (c.entry !== undefined) checkEntry(level, c, i, fail);
+      if (c.exit !== undefined) checkExit(level, c, i, fail);
     } else if (c.type === 'standing') {
       if (typeof c.x !== 'number' || typeof c.y !== 'number') fail(`crowd ${i} needs "x" and "y"`);
     } else {

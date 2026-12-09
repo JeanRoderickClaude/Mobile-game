@@ -77,6 +77,13 @@ export interface MarchingCrowdData extends CrowdBase {
    * there. On the entry the group is drawn only: it hides nobody, has no pace and pushes no barricade.
    */
   entry?: Point[];
+  /**
+   * Points walked after the path's last point, starting next to it and ending outside the level (so off screen). At
+   * the end of the path the hiding disc fades and the repeat timer starts as before, but the members walk on along
+   * the exit at full opacity and are removed once every one is outside the level. On the exit the group is drawn
+   * only: it hides nobody, has no pace and pushes no barricade.
+   */
+  exit?: Point[];
 }
 
 /** A group gathered at a fixed spot, shuffling in place. */

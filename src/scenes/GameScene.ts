@@ -223,7 +223,7 @@ export class GameScene extends Phaser.Scene {
     const rangeFactor = DIFFICULTIES[this.difficulty].visionRangeFactor;
     this.officers = this.level.officers.map((d) => new PoliceOfficer(this, { ...d, visionRange: d.visionRange * rangeFactor }));
 
-    this.crowds = (this.level.crowds ?? []).map((d) => new Crowd(this, d));
+    this.crowds = (this.level.crowds ?? []).map((d) => new Crowd(this, d, { bounds: this.level }));
 
     this.coins = (this.level.coins ?? []).map((d) => new Coin(this, d));
 
