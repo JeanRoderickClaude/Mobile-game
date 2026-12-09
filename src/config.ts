@@ -237,6 +237,10 @@ export const POLICE_MODE = {
   ARREST_DURATION: 5000,
   /** Coins per arrest. */
   ARREST_REWARD: 10,
+  /** Units per second at which an arrested protestor, cuffed, walks back up the street and out over the top edge. */
+  ARRESTED_WALK_SPEED: 70,
+  /** How far outside the map a protestor starts his walk in (above the top edge) and ends his walk out (below the bottom edge). */
+  offMapMargin: 60,
   /** Coins for a wave that ends with at least one arrest or no breach. */
   WAVE_REWARD: 25,
   /** The player's own officer: the action button shows Arrest while a free protestor's centre is within this distance of his. */

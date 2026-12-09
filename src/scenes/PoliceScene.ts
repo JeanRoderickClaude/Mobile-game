@@ -50,7 +50,7 @@ interface ArrestJob {
   /** Progress, 0 to 1; it advances by dt over the current arrest duration, so Faster cuffs speeds up arrests already running. */
   f: number;
   bar: Bar;
-  cuffs: Phaser.GameObjects.Graphics;
+  cuffs: Phaser.GameObjects.Image;
 }
 
 const ARREST_RED = 0xff4a3a;
@@ -160,6 +160,8 @@ export class PoliceScene extends Phaser.Scene {
   private arrests = new Map<Crowd, ArrestJob>();
   /** The protestor the player is arresting, if any; the player stands still meanwhile. */
   private playerJob: Crowd | null = null;
+  /** Protestors out of play who are still walking off the map: breaches walking out at the bottom, and arrested ones (with their cuffs) walking back up and out at the top. Drawn only. */
+  private leaving: { c: Crowd; cuffs: Phaser.GameObjects.Image | null }[] = [];
   /** Centre of the build outline while it is open; the input moves it, within BUILD_RANGE of the officer. */
   private outlineCenter = { x: 0, y: 0 };
   /** The touch holding the action button, if any (a held Repair). */
@@ -219,6 +221,7 @@ export class PoliceScene extends Phaser.Scene {
 
   init(): void {
     this.protestors = [];
+    this.leaving = [];
     this.phase = 'ready';
     this.wave = 0;
     this.spawned = 0;
@@ -331,7 +334,11 @@ export class PoliceScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
-    if (this.phase === 'over') return;
+    // After the run, the protestors still walking off the map finish their walk behind the end screen.
+    if (this.phase === 'over') {
+      this.updateLeaving(Math.min(delta, 50));
+      return;
+    }
     // A tutorial card holds everything until it is closed.
     this.pumpCards();
     if (this.card) return;
@@ -344,6 +351,7 @@ export class PoliceScene extends Phaser.Scene {
     if (this.phase === 'running') this.spawn(dt);
     this.holdProtestors(dt);
     for (const c of this.protestors) c.update(dt);
+    this.updateLeaving(dt);
     this.damageBarricades(dt);
     this.updateOfficers(dt);
     this.updateArrestJobs(dt);
@@ -354,6 +362,8 @@ export class PoliceScene extends Phaser.Scene {
     if (arrived.length) {
       this.protestors = this.protestors.filter((c) => !c.done);
       for (const c of arrived) {
+        // He walks on straight down and out of the map before he is removed.
+        this.leaving.push({ c, cuffs: null });
         this.holds.delete(c);
         for (const o of this.officers) o.unreachable.delete(c);
       }
@@ -429,7 +439,34 @@ export class PoliceScene extends Phaser.Scene {
       const leg = this.nav.findPath(from.x, from.y, goal.x, goal.y);
       path.push(...(leg.length ? leg : [goal]));
     }
-    return new Crowd(this, { type: 'marching', size: 1, path, speed: POLICE_MODE.protestorSpeed, intervalMs: 0, radius: 20 }, { once: true, ground: false });
+    // He walks in from offMapMargin above the top edge (delayMs is the walk's time, so he is out of play until he reaches path[0])
+    // and, at the exit, out to offMapMargin below the bottom edge.
+    const margin = POLICE_MODE.offMapMargin;
+    const first = path[0];
+    const last = path[path.length - 1];
+    const entry = [{ x: first.x, y: -margin }];
+    const exitWalk = [{ x: last.x, y: POLICE_MAP.height + margin }];
+    const delayMs = ((first.y + margin) / POLICE_MODE.protestorSpeed) * 1000;
+    return new Crowd(
+      this,
+      { type: 'marching', size: 1, path, entry, exit: exitWalk, delayMs, speed: POLICE_MODE.protestorSpeed, intervalMs: 0, radius: 20 },
+      { once: true, ground: false, bounds: POLICE_MAP },
+    );
+  }
+
+  /** Walks the protestors who are out of play off the map, cuffs following the arrested ones, and drops each once he is gone. */
+  private updateLeaving(dt: number): void {
+    for (const l of this.leaving) {
+      l.c.update(dt);
+      if (l.cuffs && !l.c.gone) {
+        const p = l.c.lead;
+        l.cuffs.setPosition(p.x, p.y);
+      }
+    }
+    const gone = this.leaving.filter((l) => l.c.gone);
+    if (!gone.length) return;
+    for (const l of gone) l.cuffs?.destroy();
+    this.leaving = this.leaving.filter((l) => !l.c.gone);
   }
 
   /** The x of a lane (share 0..1) at height y: the span between the buildings either side (the entrance's sides where there are none), minus laneMargin. */
@@ -706,9 +743,7 @@ export class PoliceScene extends Phaser.Scene {
     this.holds.delete(c);
     c.halted = false;
     c.knockDown();
-    const cuffs = this.add.graphics().setPosition(c.x, c.y).setDepth(27).setAlpha(0).setScale(0.4);
-    cuffs.lineStyle(4, 0x1d1f2b, 1).strokeCircle(-6, 0, 6).strokeCircle(6, 0, 6);
-    cuffs.lineStyle(2.5, 0xd8dde8, 1).strokeCircle(-6, 0, 6).strokeCircle(6, 0, 6);
+    const cuffs = this.add.image(c.x, c.y, this.cuffsTexture()).setDepth(27).setAlpha(0).setScale(0.4);
     this.tweens.add({ targets: cuffs, alpha: 1, scale: 1, delay: 300, duration: 500, ease: 'Back.easeOut' });
     const job: ArrestJob = { by, f: 0, bar: new Bar(this, 28), cuffs };
     this.arrests.set(c, job);
@@ -731,6 +766,19 @@ export class PoliceScene extends Phaser.Scene {
     this.actionKey = '';
   }
 
+  /** The cuffs drawn once into a texture: an arrested protestor keeps them while he walks away, so they must not be a live Graphics. */
+  private cuffsTexture(): string {
+    const key = 'police-cuffs';
+    if (!this.textures.exists(key)) {
+      const g = this.make.graphics({}, false);
+      g.lineStyle(4, 0x1d1f2b, 1).strokeCircle(10, 10, 6).strokeCircle(22, 10, 6);
+      g.lineStyle(2.5, 0xd8dde8, 1).strokeCircle(10, 10, 6).strokeCircle(22, 10, 6);
+      g.generateTexture(key, 32, 20);
+      g.destroy();
+    }
+    return key;
+  }
+
   /** Fills every arrest's bar and finishes the arrests that are full (ARREST_DURATION, or UPGRADE_ARREST_DURATION with Faster cuffs). */
   private updateArrestJobs(dt: number): void {
     for (const [c, job] of this.arrests) {
@@ -748,12 +796,21 @@ export class PoliceScene extends Phaser.Scene {
     }
   }
 
-  /** A finished arrest: handcuff flash, protestor removed (no breach), ARREST_REWARD paid; the officer walks home, the player can move again. */
+  /**
+   * A finished arrest: handcuff flash, ARREST_REWARD paid; the officer walks home, the player can move again. The
+   * protestor leaves play (no breach) but stands up, cuffed, and walks the navigation grid back up the street at
+   * ARRESTED_WALK_SPEED, out over the top edge (through any barricade, untouched), and is removed there.
+   */
   private finishArrest(c: Crowd, job: ArrestJob): void {
-    this.endJob(c, job);
+    this.endJob(c, job, true);
     this.handcuffFlash(c.x, c.y);
     this.protestors = this.protestors.filter((p) => p !== c);
-    c.destroy();
+    const { entrance } = POLICE_MAP;
+    const ex = entrance.x + entrance.width / 2;
+    const ey = entrance.y + entrance.height / 2;
+    const route = this.nav.findPath(c.x, c.y, ex, ey);
+    c.walkAway([...(route.length ? route : [{ x: ex, y: ey }]), { x: ex, y: -POLICE_MODE.offMapMargin }], POLICE_MODE.ARRESTED_WALK_SPEED);
+    this.leaving.push({ c, cuffs: job.cuffs });
     this.waveArrests++;
     this.earn(POLICE_MODE.ARREST_REWARD, c.x, c.y);
   }
@@ -767,12 +824,13 @@ export class PoliceScene extends Phaser.Scene {
     c.getUp();
   }
 
-  /** Clears an arrest's bar, cuffs and arrester state. */
-  private endJob(c: Crowd, job: ArrestJob): void {
+  /** Clears an arrest's bar, cuffs (unless keepCuffs: they go with the protestor) and arrester state. */
+  private endJob(c: Crowd, job: ArrestJob, keepCuffs = false): void {
     this.arrests.delete(c);
     for (const o of job.bar.objects) o.destroy();
     this.tweens.killTweensOf(job.cuffs);
-    job.cuffs.destroy();
+    if (keepCuffs) job.cuffs.setAlpha(1).setScale(1);
+    else job.cuffs.destroy();
     for (const o of this.officers) o.unreachable.delete(c);
     if (job.by) {
       job.by.kneel(false);

@@ -81,6 +81,8 @@ export class Crowd {
   done = false;
   /** Police mode: held for an arrest (set by knockDown, cleared by getUp). The group does not move at all. */
   frozen = false;
+  /** A `once` group that walked its exit (or walkAway) out of the map and was destroyed. */
+  gone = false;
 
   private members: Member[] = [];
   /** Crowds with an entry or exit: a second set of the same members, so a group can walk in while the last one still fades out or walks out at the end. */
@@ -187,7 +189,15 @@ export class Crowd {
   }
 
   update(deltaMs: number): void {
-    if (this.done || this.frozen) return;
+    if (this.frozen) return;
+    if (this.done) {
+      // A finished `once` group may still be walking out (its exit, or walkAway): drawn only.
+      if (this.leaver) {
+        this.time += deltaMs;
+        this.updateLeaver(deltaMs);
+      }
+      return;
+    }
     this.time += deltaMs;
     if (this.leaver) this.updateLeaver(deltaMs);
     if (this.data.type === 'marching') this.updateMarch(deltaMs);
@@ -270,8 +280,13 @@ export class Crowd {
         if (r.right > 0 && r.x < b.width && r.bottom > 0 && r.y < b.height) return;
       }
     }
-    for (const m of l.members) m.character.setAlpha(0);
     this.leaver = null;
+    if (this.options.once) {
+      this.destroy();
+      this.gone = true;
+      return;
+    }
+    for (const m of l.members) m.character.setAlpha(0);
   }
 
   /** World position a member is heading for at time t (seconds), around a centre and formation heading (this group's by default). */
@@ -318,7 +333,12 @@ export class Crowd {
       this.y = goal.y;
       step -= dist;
       if (this.leg === path.length - 1) {
-        if (this.options.once) this.finish();
+        if (this.options.once && this.exitLen > 0) {
+          // Police mode's breach: done now (the scene counts it), but the member walks on out of the map.
+          this.done = true;
+          this.active = false;
+          this.startLeaver();
+        } else if (this.options.once) this.finish();
         else if (this.exitLen > 0) this.leave();
         else this.despawn(this.data.intervalMs, true);
         return;
@@ -377,9 +397,42 @@ export class Crowd {
     this.active = false;
     this.waitLeft = this.data.type === 'marching' ? this.data.intervalMs : 0;
     this.scene.tweens.add({ targets: this.ground, alpha: 0, duration: FADE_MS });
-    this.leaver = { members: this.members, d: 0, x: this.x, y: this.y, dirX: this.dirX, dirY: this.dirY, formX: this.formX, formY: this.formY };
+    this.startLeaver();
     // With no entry, the next group still appears at path[0]: give it the other set now, so the leaving one is not moved.
     if (this.entryLen <= 0) [this.members, this.spare] = [this.spare, this.members];
+  }
+
+  /** Hand the current members to the leaver, which walks them along exitPath from the centre. */
+  private startLeaver(): void {
+    this.leaver = { members: this.members, d: 0, x: this.x, y: this.y, dirX: this.dirX, dirY: this.dirY, formX: this.formX, formY: this.formY };
+  }
+
+  /**
+   * Police mode: an arrested `once` group stands up and walks `points` (from where it is) at `speed`, drawn only,
+   * then on until every member is outside `bounds`, and is destroyed (`gone`). It is `done` from now on.
+   */
+  walkAway(points: Point[], speed: number): void {
+    this.scene.tweens.killTweensOf(this.members.map((m) => m.character));
+    this.frozen = false;
+    this.halted = false;
+    this.done = true;
+    this.active = false;
+    this.pathSpeed = speed;
+    this.exitPath = [{ x: this.x, y: this.y }, ...points];
+    this.exitLen = polyLength(this.exitPath);
+    const [nx, ny] = [this.exitPath[1].x - this.x, this.exitPath[1].y - this.y];
+    const len = Math.hypot(nx, ny) || 1;
+    this.dirX = nx / len;
+    this.dirY = ny / len;
+    this.formX = this.dirX;
+    this.formY = this.dirY;
+    this.startLeaver();
+  }
+
+  /** Where the first member is drawn (Police mode's cuffs follow it), or the centre when there is none. */
+  get lead(): Point {
+    const m = (this.leaver?.members ?? this.members)[0];
+    return m ? { x: m.character.x, y: m.character.y } : { x: this.x, y: this.y };
   }
 
   /** Start walking the entry: take the other set of members (the last set may still be fading at the end), fully opaque and off screen. */
