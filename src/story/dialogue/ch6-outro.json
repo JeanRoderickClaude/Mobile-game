@@ -1,9 +1,147 @@
 {
  "stage": "street",
  "tone": "gray",
- "cast": [{ "id": "pip", "x": 110 }],
+ "cast": [
+  {
+   "id": "pip",
+   "x": 100
+  },
+  {
+   "id": "teun",
+   "x": 215,
+   "offstage": true
+  },
+  {
+   "id": "ledger",
+   "x": 345,
+   "offstage": true
+  }
+ ],
  "lines": [
-  { "text": "PLACEHOLDER. Chapter 6 outro to come. Behind Pip the last barricade slides shut, and above the rooftops the glass towers of Velvet Heights catch the light." },
-  { "speaker": "pip", "text": "[Uptown. Where nobody hums in the lifts. This should be fun.]" }
+  {
+   "text": "Past the last plaza the street ends at one final barricade. Beyond it, the gray towers of Velvet Heights rise over the rooftops."
+  },
+  {
+   "speaker": "pip",
+   "text": "[Through. All of them. I did not know my legs could do that.]"
+  },
+  {
+   "text": "A long black car glides up and stops without a sound. The rear door opens, and a woman in a gray suit steps out, clipboard first.",
+   "enter": [
+    "ledger"
+   ]
+  },
+  {
+   "speaker": "ledger",
+   "text": "Good morning, Pip. My name is Ms. Ledger. I work for the Mayor's office, which means I work for everyone. Including you."
+  },
+  {
+   "speaker": "pip",
+   "text": "Um. How do you know my name?"
+  },
+  {
+   "speaker": "ledger",
+   "text": "We keep careful records. Your route this morning was very efficient. It would be a pity to see that spent on noise."
+  },
+  {
+   "speaker": "quill",
+   "text": "Good morning, Port Murmur! The new barricades are there for your comfort. A quiet street is a happy street!"
+  },
+  {
+   "speaker": "ledger",
+   "text": "Your friend Teun is with us. He is comfortable. He is also very loud, which makes for a very long file."
+  },
+  {
+   "speaker": "ledger",
+   "text": "The march on city hall has organizers. Give me their names, and Teun goes home this afternoon. Nothing more will be asked of you."
+  },
+  {
+   "speaker": "pip",
+   "text": "[She says it like a receipt. One drummer, paid in full.]"
+  },
+  {
+   "speaker": "ledger",
+   "text": "Take a moment. Most people find the sensible choice quite easy once it is written down for them."
+  },
+  {
+   "speaker": "pip",
+   "text": "[Teun is in there because of me. If I talk, the people out here pay for it instead.]",
+   "choices": [
+    {
+     "text": "Give the names",
+     "set": {
+      "gaveNames": true
+     }
+    },
+    {
+     "text": "Keep quiet",
+     "set": {
+      "gaveNames": false
+     }
+    }
+   ]
+  },
+  {
+   "text": "Pip says the names quietly, one at a time. Ms. Ledger writes each one down and thanks him for every single one.",
+   "if": {
+    "gaveNames": true
+   }
+  },
+  {
+   "text": "The car's other door opens. Teun climbs out, blinking at the daylight, his snare under one arm. The car glides away.",
+   "enter": [
+    "teun"
+   ],
+   "exit": [
+    "ledger"
+   ],
+   "if": {
+    "gaveNames": true
+   }
+  },
+  {
+   "speaker": "teun",
+   "text": "Pip! They let me out! I'm going straight home, I promise. Very quietly. What did you tell them?",
+   "if": {
+    "gaveNames": true
+   }
+  },
+  {
+   "speaker": "pip",
+   "text": "[Teun is free. And after today, fewer people will dare to march. I did that too.]",
+   "if": {
+    "gaveNames": true
+   }
+  },
+  {
+   "speaker": "pip",
+   "text": "No. Um. I don't know any names. And if I did, I would keep them.",
+   "if": {
+    "gaveNames": false
+   }
+  },
+  {
+   "speaker": "ledger",
+   "text": "A pity. Teun's file stays open, then. Do enjoy Velvet Heights, Pip. It is very calm this time of year.",
+   "if": {
+    "gaveNames": false
+   }
+  },
+  {
+   "text": "The rear door closes without a sound, and the black car glides away toward the towers.",
+   "exit": [
+    "ledger"
+   ],
+   "if": {
+    "gaveNames": false
+   }
+  },
+  {
+   "speaker": "pip",
+   "text": "[Teun is still inside. I kept quiet, and he pays for it. I will have to be loud enough for both of us.]",
+   "if": {
+    "gaveNames": false
+   }
+  }
  ]
 }

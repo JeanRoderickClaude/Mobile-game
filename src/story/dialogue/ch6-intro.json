@@ -1,9 +1,98 @@
 {
- "stage": "street",
- "tone": "gray",
- "cast": [{ "id": "pip", "x": 110 }],
+ "stage": "harbor",
+ "tone": "color",
+ "cast": [
+  {
+   "id": "pip",
+   "x": 110
+  },
+  {
+   "id": "jonas",
+   "x": 260
+  },
+  {
+   "id": "ruby",
+   "x": 400,
+   "offstage": true
+  }
+ ],
  "lines": [
-  { "text": "PLACEHOLDER. Chapter 6 intro to come: the mayor's aide, an offer for Teun, and the choice about the organizers' names. Overnight the Quiet Squad has put barricades across the streets." },
-  { "speaker": "pip", "text": "[Barricades that open and shut. Of course. Nothing says safety like a bar that decides when to move.]" }
+  {
+   "text": "Morning in Old Jonas's upturned boat. The stove ticks, the kettle mutters, and Pip has not slept at all."
+  },
+  {
+   "speaker": "jonas",
+   "text": "Drink that, son. The Squad spent the night building. There are barricades across every street between this quay and uptown."
+  },
+  {
+   "speaker": "pip",
+   "text": "Um. Barricades. Like walls?"
+  },
+  {
+   "speaker": "jonas",
+   "text": "Walls that move. Some slide shut on a clock. The heavy ones only give when a crowd leans on them. Nobody gets through those alone."
+  },
+  {
+   "speaker": "pip",
+   "text": "[Walls with a schedule. Walls with opinions. Lovely.]"
+  },
+  {
+   "text": "The hatch creaks open. Ma Ruby climbs down out of the drizzle, shakes out her red coat and lifts her horn case off the shelf.",
+   "enter": [
+    "ruby"
+   ],
+   "if": {
+    "helpedRuby": true
+   }
+  },
+  {
+   "speaker": "ruby",
+   "text": "You carried this all the way here, kid. Thirty years nobody else touched it. I owe you a song, and I pay my debts.",
+   "if": {
+    "helpedRuby": true
+   }
+  },
+  {
+   "speaker": "jonas",
+   "text": "They have Teun. They won't keep him for his drumming. Soon somebody polite will come with an offer, and they will want names."
+  },
+  {
+   "speaker": "jonas",
+   "text": "The people planning the march on city hall. You know some of them, son. You are drinking out of one of their cups."
+  },
+  {
+   "speaker": "pip",
+   "text": "I wouldn't tell. I... I don't think I would."
+  },
+  {
+   "speaker": "ruby",
+   "text": "Don't decide it at the kitchen table. You'll know when it's in front of you. That's when it counts.",
+   "if": {
+    "helpedRuby": true
+   }
+  },
+  {
+   "speaker": "jonas",
+   "text": "Don't decide it at the kitchen table. You'll know when it's in front of you. That's when it counts.",
+   "if": {
+    "helpedRuby": false
+   }
+  },
+  {
+   "speaker": "pip",
+   "text": "[Teun drummed so I could walk away. The least I can do is keep walking.]"
+  },
+  {
+   "speaker": "pip",
+   "text": "The complaints came from Velvet Heights. The orders come from somewhere above the Mayor. I want to see who lives up there."
+  },
+  {
+   "speaker": "jonas",
+   "text": "Through every barricade in town? Then walk with the crowds, not against them. Where they push, you slip through."
+  },
+  {
+   "text": "Pip steps out onto the quay. Down the street a steel bar slides across the road with a clang, and the morning goes gray.",
+   "tone": "gray"
+  }
  ]
 }

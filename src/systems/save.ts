@@ -42,6 +42,9 @@ export interface PoliceSave {
 /** Story flags that were renamed: old name to new name. Saves are migrated when they load. */
 const RENAMED_FLAGS: Record<string, string> = { van_tagged: 'vanTagged' };
 
+/** Flags added after saves existed: a loaded save without one gets this value and is written back. */
+const ADDED_FLAGS: Flags = { gaveNames: false };
+
 function fresh(): SaveData {
   return { coins: 0, owned: [], equipped: { ...DEFAULT_ITEMS }, difficulty: DEFAULT_DIFFICULTY, completed: [], flags: {}, showFps: false, hintsSeen: [], police: { coins: 0, bestWave: 0 } };
 }
@@ -71,8 +74,10 @@ function load(): SaveData {
     return fresh();
   }
   const noPolice = typeof parsed === 'object' && parsed !== null && !('police' in parsed);
-  // A renamed story flag, an older key or a save from before Police mode: write the migrated save back.
-  if (migrated || noPolice || raw.includes('"van_tagged"')) {
+  const rawFlags = typeof parsed === 'object' && parsed !== null ? (parsed as { flags?: unknown }).flags : undefined;
+  const missingFlag = Object.keys(ADDED_FLAGS).some((name) => !(typeof rawFlags === 'object' && rawFlags !== null && name in rawFlags));
+  // A renamed or added story flag, an older key or a save from before Police mode: write the migrated save back.
+  if (migrated || noPolice || missingFlag || raw.includes('"van_tagged"')) {
     try {
       window.localStorage.setItem(SAVE_KEY, JSON.stringify(data));
     } catch {
@@ -105,6 +110,8 @@ function sanitize(input: unknown): SaveData {
       if (oldName in data.flags && isFlagValue(value)) out.flags[newName] = value;
     }
   }
+  // Flags added later (chapter 6's gaveNames): a save without one gets its starting value.
+  for (const [name, value] of Object.entries(ADDED_FLAGS)) if (!(name in out.flags)) out.flags[name] = value;
   out.showFps = data.showFps === true;
   // Added after the first saves: a missing or malformed list means no hint has been shown.
   if (Array.isArray(data.hintsSeen)) out.hintsSeen = [...new Set(data.hintsSeen.filter((id) => typeof id === 'string'))];

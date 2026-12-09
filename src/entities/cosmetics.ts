@@ -472,9 +472,38 @@ const CAST_OUTFITS: Record<string, OutfitStyle> = {
       g.fillStyle(0x3a3d42, 1).fillRoundedRect(10, -26, 8, 6, 1.5); // briefcase handle side
     },
   },
+  // Ms. Ledger, the Mayor's aide: a darker gray suit and a clipboard held at her left hand.
+  'ledger-suit': {
+    draw: (g) => {
+      shirt(0x4a4e55, 0x2e3136).draw(g);
+      g.fillStyle(0xe8e8e8, 1).fillTriangle(-3, -7, 3, -7, 0, -1); // collar
+    },
+    front: (g) => {
+      g.fillStyle(0x4a4e55, 1).fillRoundedRect(-12, -44, 24, 30, 5); // jacket to the hips
+      shirtFront(g, 0x4a4e55, 0x2e3136);
+      g.fillStyle(0xe8e8e8, 1).fillTriangle(-5, -44, 5, -44, 0, -32);
+      g.fillStyle(0x2e3136, 1).fillTriangle(-1.5, -42, 1.5, -42, 0, -32); // tie
+      // Clipboard against the jacket, gripped at its lower edge by the left hand.
+      g.fillStyle(0x8a6a45, 1).fillRoundedRect(-21, -41, 14, 17, 1.5);
+      g.fillStyle(0xf4f1e8, 1).fillRect(-19.5, -38.5, 11, 13);
+      g.fillStyle(0x9aa0a8, 1).fillRect(-18.5, -35.5, 9, 1).fillRect(-18.5, -32.5, 9, 1).fillRect(-18.5, -29.5, 6, 1);
+      g.fillStyle(0xb8bcc2, 1).fillRect(-16.5, -42.5, 5, 3); // clip
+    },
+  },
 };
 
 const CAST_HATS: Record<string, HatStyle> = {
+  // Not a hat: Ms. Ledger's round glasses, drawn on the hat layer so they sit over the face. Hides no hair.
+  'round-glasses': {
+    draw: () => {},
+    front: (g) => {
+      const y = FRONT.headY + 0.2;
+      g.fillStyle(0xdfe8f0, 0.3).fillCircle(-3.6, y, 3).fillCircle(3.6, y, 3);
+      g.lineStyle(1.1, 0x1d1f2b, 1).strokeCircle(-3.6, y, 3).strokeCircle(3.6, y, 3);
+      g.lineBetween(-0.6, y - 0.4, 0.6, y - 0.4);
+      g.lineBetween(-6.6, y - 0.6, -9, y - 1.4).lineBetween(6.6, y - 0.6, 9, y - 1.4);
+    },
+  },
   'police-cap': {
     draw: (g) => {
       cap(0x152649).draw(g);
