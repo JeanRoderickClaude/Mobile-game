@@ -484,6 +484,18 @@ Level 8 ("The Big Noise", chapter 8's first section, `level-08.json`): a harbor-
 
 Level 8 measured with `tools/march.mjs` (8 start phases 2.5 s apart; the bot recruits all three groups with four short presses each, walks at crowd pace on Pip's grid, waits for cones ahead and for the march, and calls the DRUM when an officer on patrol is within 260; flag sets as in `tools/README.md`; "at the end" is the median count on the result screen over finished runs; "cuffed" is the median number cuffed over all runs):
 
+With Pip hiding in the march (the blob; the bot walks at crowd pace, 102, so the march stays a blob round him except while it catches up):
+
+| Flags (start count) | Normal: finished, at the end, cuffed | Relaxed: finished, at the end, cuffed |
+|---|---|---|
+| all false (30) | 7 of 8, 38 (34 to 39), 6 | 8 of 8, 40 (36 to 43), 4 |
+| all true (28, Teun, Ruby) | 6 of 8, 40 (36 to 41), 2 | 8 of 8, 40 (39 to 42), 2 |
+| only vanTagged (28) | 7 of 8, 34 (32 to 39), 7 | 8 of 8, 38 (34 to 41), 4 |
+| only gaveNames false (30) | 7 of 8, 38 (34 to 39), 6 | 8 of 8, 40 (36 to 43), 4 |
+| none (20) | 6 of 8, 30 (23 to 32), 4 | 8 of 8, 30 (27 to 33), 4 |
+
+Before hiding (the march in rows only, Pip detected as usual inside it), same bot and phases:
+
 | Flags (start count) | Normal: finished, at the end, cuffed | Relaxed: finished, at the end, cuffed |
 |---|---|---|
 | all false (30) | 5 of 8, 41 (29 to 41), 3 | 7 of 8, 42 (39 to 43), 2 |
@@ -492,9 +504,9 @@ Level 8 measured with `tools/march.mjs` (8 start phases 2.5 s apart; the bot rec
 | only gaveNames false (30) | 5 of 8, 41 (29 to 41), 3 | 7 of 8, 42 (39 to 43), 2 |
 | none (20) | 5 of 8, 30 (29 to 32), 3 | 7 of 8, 33 (30 to 33), 1 |
 
-Every finished run joined all 14 bystanders. Most failures on Normal are Pip caught while he stands 3 s at the fish market pocket (127,655): officer 1 walks to a marcher in the lane, sees Pip from there and starts a chase. A player who watches the officer and stands deeper in the pocket does better; the bot stands in the same place every time. The remaining failures are at the harbor street's pocket (officer 0's turn). "All false" and "only gaveNames false" are the same game state (a flag set to false reads like an unset one, except for the march bonus, which both get), so their rows are identical. "All true" cuffed a median of 1 against 3 on Normal, with one or two DRUM calls per run; the bot recruits from next to each group, so Ruby's longer reach is not measured here. Teun and Ruby are never counted.
+Every finished run joined all 14 bystanders. With hiding, more runs finish and more marchers are cuffed: Pip survives the fish market pocket (127,655), where most Normal runs were lost before (now 2 of 40 Normal runs end there), and the wider blob is in more cones for longer, so officers who see marchers and not Pip take more of them. Of the 7 Normal failures, 5 are at the harbor street's pocket (392,1350), where officer 0 starts a chase while the bot stands 3 s recruiting at the pocket's mouth. "All false" and "only gaveNames false" are the same game state (a flag set to false reads like an unset one, except for the march bonus, which both get). In the hiding run the two rows were first run in a second tool process at the same time as the Relaxed run, and 2 of 8 runs differed; run alone, twice, "only gaveNames false" matched "all false" exactly, so the table shows that. Something in the run depends on wall-clock time under load (likely the knock-down tween, which runs between stepped frames); it was not tracked down. "All true" cuffed a median of 2 against 6 on Normal, with one or two DRUM calls per run; the bot recruits from next to each group, so Ruby's longer reach is not measured here. Teun and Ruby are never counted.
 
-Frame rate (emulated iPhone 13, software WebGL, median of four 4 s windows, a fresh page each): chapter 8 with 52 marchers on screen (38 at the start plus all 14 bystanders, officers made blind) standing 22.8 and 23.6 fps in two runs (JS render 2.44 to 2.65 ms), walking up and down 24.6 fps (2.31 ms), the same scene with the marchers hidden 27.8 fps (2.05 ms); chapter 6 standing at the start on the same machine 28.3 and 29.0 fps (2.61 to 2.69 ms). The march's own update costs 0.05 ms a frame; the drop is the drawing of 52 baked figures (fill in software WebGL). Re-measure on a real phone.
+Frame rate (emulated iPhone 13, software WebGL, median of four 4 s windows, a fresh page each): chapter 8 with 52 marchers on screen (38 at the start plus all 14 bystanders, officers made blind) standing 22.8 and 23.6 fps in two runs (JS render 2.44 to 2.65 ms), walking up and down 24.6 fps (2.31 ms), the same scene with the marchers hidden 27.8 fps (2.05 ms); chapter 6 standing at the start on the same machine 28.3 and 29.0 fps (2.61 to 2.69 ms). The march's own update costs 0.05 ms a frame; the drop is the drawing of 52 baked figures (fill in software WebGL). Re-measure on a real phone. With the blob (the 52 marchers standing round Pip, Pip hidden): 22.6 and 22.0 fps (render 2.87 and 3.17 ms), against chapter 6 at the start in the same session 26.3 and 26.4 fps (2.89 and 2.92 ms); this machine ran about 2 fps slower than in the measurements above.
 
 ## Story data
 
