@@ -5,6 +5,7 @@ import {
 } from '../config';
 import type { LightData, OfficerData, Point, Rect } from '../levels/types';
 import { inkify } from './ink';
+import { addFigure } from '../systems/motion';
 import { angleDiff, castRay, hasLineOfSight } from '../systems/geometry';
 import type { NavGrid } from '../systems/nav';
 
@@ -105,6 +106,20 @@ export class PoliceOfficer {
       .setDepth(42)
       .setVisible(false);
     this.syncSprite();
+    // Shared figure motion (systems/motion.ts): bob, sway, lean and breath on the sprite, on top of the facing
+    // set here, so the look-around sweep still turns him. Visual only.
+    const sprite = this.sprite;
+    const base = sprite.scaleX;
+    const off = addFigure(scene, {
+      motionX: () => this.x,
+      motionY: () => this.y,
+      motionActive: () => sprite.active && sprite.visible,
+      applyPose: (p) => {
+        sprite.rotation = this.facing + Math.PI / 2 + p.rot;
+        sprite.setScale(base * p.sx, base * p.sy);
+      },
+    });
+    sprite.once(Phaser.GameObjects.Events.DESTROY, off);
   }
 
   /** True when off the patrol route for any reason: noise, chase, search or walking back. */

@@ -56,8 +56,9 @@ await run(args._[0], async (page) => {
     const restart = async (flags, checkpoint) => {
       const s = window.game.scene.getScene('game');
       const old = s.player;
+      s.events.once('create', () => s.scene.pause()); // no real-time frame before the tool steps it (see lib.mjs)
       s.scene.restart({ levelIndex, difficulty, flags, checkpoint });
-      while (s.player === old || !s.sys.isActive()) await new Promise((r) => setTimeout(r, 10));
+      while (s.player === old || !(s.sys.isActive() || s.sys.isPaused())) await new Promise((r) => setTimeout(r, 10));
       s.scene.pause();
       return s;
     };

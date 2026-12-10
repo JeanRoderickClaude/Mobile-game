@@ -7,6 +7,47 @@ export const GAME_HEIGHT = 960;
 // art size. Collision and the suspicion meter offset scale with it.
 export const CHARACTER_SCALE = 1.25;
 
+// Top-down figure motion (src/systems/motion.ts): visual only, never positions, hit boxes or timing.
+// Every top-down figure (crowds, marchers, bystanders, Pip, Tom, officers) steps on one clock: its stride
+// phase advances with the distance it really walks, so slow walkers step slowly and runners fast.
+export const MOTION = {
+  /** Off: figures are drawn exactly as before (no bob, sway, lean, squash, breath or trumpet pose). */
+  enabled: true,
+  /** Stride length in units = strideBase + strideGain times speed; one stride is two steps (two bobs). */
+  strideBase: 30,
+  strideGain: 0.25,
+  /** Bob: a scale pulse on every step, bobMin at bobSlowSpeed and below, bobMax at bobFastSpeed and above. */
+  bobMin: 0.02,
+  bobMax: 0.04,
+  bobSlowSpeed: 30,
+  bobFastSpeed: 170,
+  /** Sway left and right in step with the bob, in degrees. */
+  swayDeg: 3,
+  /** Lean into turns: degrees of lean per degree per second of turning, at most leanMaxDeg. */
+  leanFactor: 0.035,
+  leanMaxDeg: 8,
+  leanSmoothMs: 120,
+  /** A short squash (wider, shorter along the facing) on starting and on stopping. */
+  squashMs: 120,
+  squashAmount: 0.06,
+  /** Standing: a slow breath, the scale rising this share and back over breathMs. */
+  breathAmount: 0.015,
+  breathMs: 3000,
+  /** Measured speed (units/s) above which a figure starts walking and below which it stops. */
+  startSpeed: 8,
+  stopSpeed: 4,
+  /** Smoothing of the measured velocity and of the walk / stand blend. */
+  velSmoothMs: 100,
+  moveBlendMs: 150,
+  /** A move larger than this in one frame is a teleport (spawn, restart) and is not walking. */
+  teleport: 60,
+  /** Pip's and Tom's hands swing this far (units) along the facing, once per stride. */
+  handSwing: 4,
+  /** Pip's trumpet: a pulse of this share on each held note (each sound ring), over pulseMs. */
+  trumpetPulse: 0.18,
+  trumpetPulseMs: 160,
+};
+
 export const PLAYER_SPEED = 170; // units per second
 export const PLAYER_RADIUS = 13 * CHARACTER_SCALE; // collision half-size of the player box
 

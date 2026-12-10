@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { CHARACTER_SCALE } from '../config';
+import { CHARACTER_SCALE, MOTION } from '../config';
+import { addFigure, type Figure, type Pose } from '../systems/motion';
 import { BODIES, DEFAULT_LOOK, FRONT, HAIR_COLORS, HAIRSTYLES, HATS, OUTFITS, SIGNS, type PlayerLook } from './cosmetics';
 import { INK, inkify } from './ink';
 
@@ -19,7 +20,9 @@ import { INK, inkify } from './ink';
  * by every character with the same look, and shown as one image. That keeps
  * 30+ protestors cheap to draw, at the cost of the hand swing animation.
  * Movement lives in GameScene (player) and Crowd (others); this class only
- * handles looks and facing.
+ * handles looks and facing. Baked and animated top-down characters are also figures of the shared motion
+ * driver (systems/motion.ts): it poses the inner images (bob, sway, lean, squash, breath, the hands' swing on the
+ * step clock), never the container, whose rotation and scale belong to facing, falls and kneeling.
  *
  * The front view (dialogue stage, locker preview) has the same layers drawn
  * full body facing the viewer, with the feet at (0, 0). Its layer order puts
@@ -47,8 +50,9 @@ const NECK_Y = -46;
 
 const BAKE_RES = 2; // baked textures are drawn at this multiple for sharpness
 const BAKE_SIZE = 64 * BAKE_RES; // covers local space -32..32, enough for a sign
+const TRUMPET_SHIFT = 14; // the trumpet's texture covers local -46..18, so the bell (y -42) fits
 
-export class Character extends Phaser.GameObjects.Container {
+export class Character extends Phaser.GameObjects.Container implements Figure {
   private bodyLayer: Phaser.GameObjects.Graphics;
   private outfitLayer: Phaser.GameObjects.Graphics;
   private signLayer: Phaser.GameObjects.Graphics;
@@ -62,6 +66,12 @@ export class Character extends Phaser.GameObjects.Container {
   private image: Phaser.GameObjects.Image | null = null;
   private hands: Phaser.GameObjects.Image[] = [];
   private animated: boolean;
+  /** Takes the character off the motion driver; null when it is not a figure (front view, live layers). */
+  private motionOff: (() => void) | null = null;
+  private trumpet: Phaser.GameObjects.Image | null = null;
+  private trumpetOn = false;
+  private pulseAt = -Infinity;
+  private tint: number | null = null;
 
   constructor(scene: Phaser.Scene, x: number, y: number, look: PlayerLook = DEFAULT_LOOK, options: CharacterOptions = {}) {
     super(scene, x, y);
@@ -110,6 +120,80 @@ export class Character extends Phaser.GameObjects.Container {
     }
     this.setScale(CHARACTER_SCALE);
     scene.add.existing(this);
+    if (this.image) {
+      this.motionOff = addFigure(scene, this);
+      this.once(Phaser.GameObjects.Events.DESTROY, () => this.motionOff?.());
+    }
+  }
+
+  motionX(): number {
+    return this.x;
+  }
+
+  motionY(): number {
+    return this.y;
+  }
+
+  motionActive(): boolean {
+    return this.active && this.visible && this.alpha > 0;
+  }
+
+  /** Poses the inner images (never the container): see systems/motion.ts. */
+  applyPose(p: Pose): void {
+    const image = this.image;
+    if (!image) return;
+    const b = 1 / BAKE_RES;
+    image.setScale(b * p.sx, b * p.sy).setRotation(p.rot);
+    if (!this.animated) return;
+    const cos = Math.cos(p.rot);
+    const sin = Math.sin(p.rot);
+    const place = (o: Phaser.GameObjects.Image, bx: number, by: number, k = 1) => {
+      const x = bx * p.sx;
+      const y = by * p.sy;
+      o.setPosition(x * cos - y * sin, x * sin + y * cos).setScale(b * p.sx * k, b * p.sy * k).setRotation(p.rot);
+    };
+    if (this.trumpetOn && this.trumpet) {
+      // Hands forward on the horn: the left one under the lead pipe, the right one on the valves.
+      place(this.hands[0], -6.5, -17);
+      place(this.hands[1], 8.5, -21);
+      const t = (this.scene.time.now - this.pulseAt) / MOTION.trumpetPulseMs;
+      const pulse = t >= 0 && t < 1 ? Math.sin(Math.PI * t) * MOTION.trumpetPulse : 0;
+      place(this.trumpet, 0, 0, 1 + pulse);
+    } else {
+      place(this.hands[0], -15, 2 - p.swing);
+      place(this.hands[1], 15, 2 + p.swing);
+    }
+  }
+
+  /**
+   * Pip's trumpet pose: a small inked trumpet in his hands, pointing the way he faces, hands drawn forward.
+   * Only with MOTION on; off it is never shown, so the game looks as before.
+   */
+  setTrumpet(on: boolean): this {
+    on = on && MOTION.enabled && this.animated;
+    if (on === this.trumpetOn) return this;
+    this.trumpetOn = on;
+    if (on && !this.trumpet) {
+      this.trumpet = new Phaser.GameObjects.Image(this.scene, 0, 0, trumpetTexture(this.scene))
+        .setOrigin(0.5, 0.5 + (TRUMPET_SHIFT * BAKE_RES) / BAKE_SIZE)
+        .setScale(1 / BAKE_RES);
+      if (this.tint !== null) this.trumpet.setTint(this.tint);
+      this.add(this.trumpet);
+    }
+    this.trumpet?.setVisible(on);
+    if (on) {
+      if (this.trumpet) this.bringToTop(this.trumpet);
+      for (const h of this.hands) this.bringToTop(h);
+    } else if (this.image) {
+      for (const h of this.hands) this.moveBelow(h, this.image);
+      this.drawHands(0);
+    }
+    return this;
+  }
+
+  /** A small pulse of the trumpet on a held note. */
+  trumpetPulse(): void {
+    if (this.trumpetOn) this.pulseAt = this.scene.time.now;
   }
 
   getLook(): PlayerLook {
@@ -167,6 +251,8 @@ export class Character extends Phaser.GameObjects.Container {
       this.walkTime = 0;
     }
     if ((this.image && !this.animated) || this.front) return;
+    // With motion on the driver swings the hands on the step clock (see applyPose).
+    if (MOTION.enabled && this.motionOff) return;
     const swing = moving ? Math.sin(this.walkTime / 90) * 4 : 0;
     this.drawHands(swing);
   }
@@ -251,6 +337,7 @@ export class Character extends Phaser.GameObjects.Container {
 
   /** Tints every image of an animated character (the night darkens Pip like the world). */
   setImageTint(color: number): this {
+    this.tint = color;
     for (const o of this.list) if (o instanceof Phaser.GameObjects.Image) o.setTint(color);
     return this;
   }
@@ -299,6 +386,26 @@ function handTexture(scene: Phaser.Scene, skin: number): string {
   g.setScale(BAKE_RES);
   const dt = scene.textures.addDynamicTexture(key, BAKE_SIZE / 2, BAKE_SIZE / 2)!;
   dt.draw(g, BAKE_SIZE / 4, BAKE_SIZE / 4).render();
+  g.destroy();
+  return key;
+}
+
+/** Pip's trumpet, top-down and pointing up (forward) from his mouth, inked like the characters, as a cached texture. */
+function trumpetTexture(scene: Phaser.Scene): string {
+  const key = 'trumpet-held';
+  if (scene.textures.exists(key)) return key;
+  const g = inkify(scene.make.graphics({}, false), OUTLINE_TOP);
+  const brass = 0xf2b632;
+  g.fillStyle(brass, 1).fillRect(-1.7, -34, 3.4, 23); // lead pipe from the mouthpiece forward
+  g.fillStyle(0xd99a1e, 1).fillRect(1.7, -25, 4.8, 9); // valve casing on the right
+  g.fillStyle(0xfff1b8, 1).fillCircle(4.1, -23, 1.1).fillCircle(4.1, -20.5, 1.1).fillCircle(4.1, -18, 1.1); // valve caps
+  g.fillStyle(brass, 1).fillTriangle(-1.7, -33, 1.7, -33, 7, -42); // the bell flares out
+  g.fillStyle(brass, 1).fillTriangle(-1.7, -33, -7, -42, 7, -42);
+  g.fillStyle(0xffe08a, 1).fillEllipse(0, -42, 14, 3.6); // the bell's rim
+  g.fillStyle(0x8a5a12, 1).fillCircle(0, -11, 1.7); // mouthpiece
+  g.setScale(BAKE_RES);
+  const dt = scene.textures.addDynamicTexture(key, BAKE_SIZE, BAKE_SIZE)!;
+  dt.draw(g, BAKE_SIZE / 2, BAKE_SIZE / 2 + TRUMPET_SHIFT * BAKE_RES).render();
   g.destroy();
   return key;
 }

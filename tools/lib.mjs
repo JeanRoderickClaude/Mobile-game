@@ -67,9 +67,12 @@ export async function run(levelFile, fn) {
       window.__restart = async () => {
         const s = window.game.scene.getScene('game');
         const old = s.player;
+        // Pause the moment create() has run, so no real-time frame moves anything before the tool steps it
+        // (otherwise a varying number of frames run first and runs do not repeat exactly).
+        s.events.once('create', () => s.scene.pause());
         s.scene.restart({ levelIndex, difficulty, flags });
         // create() has run once a new player object exists.
-        while (s.player === old || !s.sys.isActive()) await new Promise((r) => setTimeout(r, 10));
+        while (s.player === old || !(s.sys.isActive() || s.sys.isPaused())) await new Promise((r) => setTimeout(r, 10));
         s.scene.pause();
         window.__scene = s;
         return s;

@@ -939,6 +939,7 @@ export class GameScene extends Phaser.Scene {
     const drum = drummer !== null && drummer.drumming;
     const source = drum ? drummer!.body : this.player;
     this.soundOn = this.playing || drum;
+    this.player.setTrumpet(this.playing);
     this.soundSrc.x = source.x;
     this.soundSrc.y = source.y;
     const rise = (this.playing ? cfg.noiseRisePerSec : 0) + (drum ? cfg.noiseRisePerSec * TEUN.noiseStrength : 0);
@@ -963,6 +964,7 @@ export class GameScene extends Phaser.Scene {
     this.ringClock -= dt;
     if (this.soundOn && this.ringClock <= 0) {
       this.rings.push({ x: source.x, y: source.y, age: 0 });
+      if (this.playing) this.player.trumpetPulse();
       this.ringClock = RING_INTERVAL_MS;
     }
     this.rings = this.rings.filter((r) => (r.age += dt) < RING_LIFE_MS);
