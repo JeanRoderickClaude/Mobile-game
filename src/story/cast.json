@@ -8,5 +8,6 @@
   "ruby": {"name": "Ma Ruby", "color": "#ff8a7a", "look": {"body": "dark", "outfit": "ruby-coat", "hat": "none", "hair": "bun", "hairColor": "darkbrown"}},
   "jonas": {"name": "Old Jonas", "color": "#e9c46a", "look": {"body": "medium", "outfit": "hoodie-brown", "hat": "bucket-olive", "hair": "buzz", "hairColor": "white"}},
   "teun": {"name": "Teun", "color": "#7be08f", "look": {"body": "medium", "outfit": "hoodie-navy", "hat": "none", "hair": "curly", "hairColor": "orange"}},
-  "ledger": {"name": "Ms. Ledger", "color": "#d3d7de", "look": {"body": "light", "outfit": "ledger-suit", "hat": "round-glasses", "hair": "bob", "hairColor": "black"}}
+  "ledger": {"name": "Ms. Ledger", "color": "#d3d7de", "look": {"body": "light", "outfit": "ledger-suit", "hat": "round-glasses", "hair": "bob", "hairColor": "black"}},
+  "drone": {"name": "Victor Drone", "color": "#b9c3cf", "look": {"body": "light", "outfit": "drone-coat", "hat": "none", "hair": "buzz", "hairColor": "white"}}
 }

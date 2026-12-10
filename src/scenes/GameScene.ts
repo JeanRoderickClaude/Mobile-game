@@ -21,7 +21,8 @@ import { LEVELS } from '../levels';
 import { resolveLevel } from '../levels/resolve';
 import type { Obstacle, Point, Rect, ResolvedLevel } from '../levels/types';
 import type { Flags } from '../story/flags';
-import { CHAPTERS, castLook, isPlayable, pickScene } from '../story/story';
+import { CHAPTERS, castLook, endingScene, isPlayable, pickScene, type Ending } from '../story/story';
+import type { NextScene } from './DialogueScene';
 import { finishBonus } from '../systems/economy';
 import { slideAxis } from '../systems/geometry';
 import { drawObstacle, paintStreet } from '../systems/street';
@@ -51,8 +52,7 @@ const CITY_HALL_URL = `${import.meta.env.BASE_URL}backdrops/city-hall.webp`;
 /** The part of the 1080 by 960 painting laid over the building: the facade from the cornice to the top steps. */
 const CITY_HALL_CROP = { x: 300, y: 330, width: 780, height: 318 };
 
-/** Chapter 8's endings, by the marchers at the finish (END_THRESHOLDS). Placeholder names until the ending scenes exist. */
-export type Ending = 'Silenced' | 'Standoff' | 'Big Noise';
+/** Chapter 8's ending, by the marchers at the finish (END_THRESHOLDS); chapters.json's "endings" names the scene each plays. */
 export function endingFor(marchers: number): Ending {
   return marchers >= END_THRESHOLDS.bigNoise ? 'Big Noise' : marchers >= END_THRESHOLDS.standoff ? 'Standoff' : 'Silenced';
 }
@@ -1511,9 +1511,11 @@ export class GameScene extends Phaser.Scene {
       ending: this.march && outcome === 'complete' ? endingFor(this.marchersAtEnd) : undefined,
       checkpoint: outcome === 'caught' ? this.checkpoint ?? undefined : undefined,
     };
-    const outro = chapter && outcome === 'complete' ? pickScene(chapter.outro) : undefined;
-    if (outro) this.scene.launch('dialogue', { dialogueId: outro.id, overlay: true, then: { key: 'result', data, launch: true } });
-    else this.scene.launch('result', data);
+    // Finishing a chapter plays its outro, then (chapter 8) the ending scene the march's count picks, then the result.
+    const scenes = chapter && outcome === 'complete' ? [pickScene(chapter.outro), endingScene(chapter, data.ending as Ending | undefined)] : [];
+    let next: NextScene = { key: 'result', data, launch: true };
+    for (const d of scenes.reverse()) if (d) next = { key: 'dialogue', data: { dialogueId: d.id, overlay: true, then: next }, launch: true };
+    this.scene.launch(next.key, next.data);
   }
 
   private drawStreet(): void {

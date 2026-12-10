@@ -1,15 +1,17 @@
 {
- "stage": "street",
+ "stage": "cityhall",
  "tone": "gray",
  "cast": [
-  {
-   "id": "pip",
-   "x": 120
-  }
+  { "id": "pip", "x": 120 }
  ],
  "lines": [
-  {
-   "text": "The march reaches the steps of city hall."
-  }
+  { "text": "The march spills out of the last street into the square before city hall. However many are left, they walk until the steps stop them." },
+  { "speaker": "pip", "text": "[I counted them on the quay. I'm not counting now. I'm only looking up.]" },
+  { "text": "Pip climbs three steps alone, the folders held against his chest. Behind him the square goes quiet, the way the city likes it." },
+  { "speaker": "pip", "text": "Mayor Quill. We, um. We have something to read to you. Out loud." },
+  { "text": "High on the facade a loudspeaker crackles and clears its throat." },
+  { "speaker": "quill", "text": "Good day, marchers! You are standing on a public step. Public steps are for walking up quietly, and down again even more quietly." },
+  { "speaker": "pip", "text": "[That's an answer. Just not to anything I asked.]" },
+  { "speaker": "pip", "text": "Then we'll stand here until somebody answers properly." }
  ]
 }

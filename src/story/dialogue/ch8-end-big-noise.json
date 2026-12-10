@@ -1,0 +1,27 @@
+{
+ "stage": "cityhall",
+ "tone": "gray",
+ "cast": [
+  { "id": "pip", "x": 100 },
+  { "id": "teun", "x": 215, "offstage": true },
+  { "id": "ruby", "x": 330, "offstage": true },
+  { "id": "quill", "x": 445, "offstage": true }
+ ],
+ "lines": [
+  { "text": "Pip opens the first folder and reads it out. The march answers every line, louder each time, until the square is one big noise." },
+  { "speaker": "teun", "text": "Pip! Now? Can I? I've been quiet so long my hands forgot how!", "enter": ["teun"], "if": { "gaveNames": true } },
+  { "text": "Pip nods. Teun hits the snare once, hard, and then he does not stop.", "if": { "gaveNames": true } },
+  { "speaker": "ruby", "text": "Now that's what I call polite. Go on, kid. Give them the tune.", "enter": ["ruby"], "if": { "helpedRuby": true } },
+  { "text": "Pip lifts Grandad's trumpet and plays the tune from his old busking corner. The whole square takes it up and sings it back.", "tone": "color" },
+  { "text": "On the facade the loudspeaker crackles, tries a word, and cuts out. In the towers behind the square, windows open one by one." },
+  { "speaker": "pip", "text": "[Gray suits, leaning out of windows. One of them is tapping a pen on the sill. In time.]" },
+  { "text": "The great doors open. Mayor Quill steps out onto the steps without a microphone. Her hands are not quite steady.", "enter": ["quill"] },
+  { "speaker": "quill", "text": "Port Murmur. It seems this city is not as quiet as I was told it wanted to be." },
+  { "speaker": "quill", "text": "The Silence Act is withdrawn. All of it. Every section, and every subsection." },
+  { "speaker": "pip", "text": "Thank you. Could you say that into the loudspeaker, please? The people at the back couldn't hear you." },
+  { "speaker": "pip", "text": "And, um. Mr. Drone?" },
+  { "speaker": "quill", "text": "My brother-in-law will read about it in the papers. Like everyone else." },
+  { "speaker": "pip", "text": "[Focus pays, his banners say. Maybe it does. But noise pays more.]" },
+  { "text": "Nobody goes home. The march stays on the steps and plays, and every stone in the square comes up warm and loud." }
+ ]
+}

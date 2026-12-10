@@ -316,7 +316,8 @@ export class DialogueScene extends Phaser.Scene {
 
   private finish(): void {
     const { key, data, launch } = this.then;
-    if (launch) {
+    // A dialogue followed by another (chapter 8's outro, then its ending) restarts this scene with the next one.
+    if (launch && key !== this.scene.key) {
       this.scene.launch(key, data);
       this.scene.stop();
     } else {
@@ -431,6 +432,17 @@ function drawStage(scene: Phaser.Scene, stage: StageName): Phaser.GameObjects.Co
     g.fillStyle(0x5a4230, 1);
     for (let x = 0; x < w; x += 36) g.fillRect(x, 392, 3, STAGE_H - 392);
     g.fillStyle(0x2a2a2a, 1).fillRoundedRect(28, 372, 22, 26, 6).fillRoundedRect(498, 372, 22, 26, 6); // bollards
+  } else if (stage === 'cityhall') {
+    g.fillStyle(0x9aa6b8, 1).fillRect(0, 0, w, STAGE_H); // sky
+    // City hall's stone facade: a pediment, columns, a balcony over the doors, then wide steps down to the square.
+    g.fillStyle(0xc9bda4, 1).fillRect(60, 120, 420, 210).fillTriangle(40, 120, 500, 120, 270, 50);
+    g.fillStyle(0xb0a48b, 1);
+    for (let x = 85; x < 470; x += 64) g.fillRect(x, 150, 16, 180);
+    g.fillStyle(0x6e6656, 1).fillRect(215, 240, 110, 90).fillRect(200, 186, 140, 8); // doors and balcony
+    for (let x = 206; x < 340; x += 12) g.fillRect(x, 194, 3, 18);
+    g.fillStyle(0xd8ceb8, 1);
+    for (let i = 0; i < 5; i++) g.fillRect(40 - i * 10, 330 + i * 12, 460 + i * 20, 12);
+    g.fillStyle(0x8d8f99, 1).fillRect(0, 392, w, STAGE_H - 392); // square
   } else {
     g.fillStyle(0x3a1f1a, 1).fillRect(0, 0, w, STAGE_H); // brick wall
     g.fillStyle(0x4a2a22, 1);

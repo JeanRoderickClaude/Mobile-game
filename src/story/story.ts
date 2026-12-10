@@ -23,7 +23,7 @@ export const PLAYER_CAST_ID = 'pip';
 export const CAST_LOOK_DEFAULTS: PlayerLook = { body: 'light', outfit: 'tee-grey', hat: 'none', sign: 'none', hair: 'buzz', hairColor: 'brown' };
 
 /** Background strips for the stage. */
-export const STAGES = ['street', 'night', 'harbor', 'cellar', 'velvet'] as const;
+export const STAGES = ['street', 'night', 'harbor', 'cellar', 'velvet', 'cityhall'] as const;
 export type StageName = (typeof STAGES)[number];
 
 /** A character in a scene and where they stand. */
@@ -82,7 +82,13 @@ export interface Chapter {
   level?: string;
   intro?: SceneRef;
   outro?: SceneRef;
+  /** Chapter 8: an ending scene per ending label, played after the outro. The label comes from the march's count at the finish. */
+  endings?: Partial<Record<Ending, string>>;
 }
+
+/** Chapter 8's endings, by the marchers at the finish (endingFor in GameScene, END_THRESHOLDS in config.ts). */
+export const ENDINGS = ['Silenced', 'Standoff', 'Big Noise'] as const;
+export type Ending = (typeof ENDINGS)[number];
 
 export const CAST = validateCast(castJson as Record<string, CastMember>);
 
@@ -157,6 +163,13 @@ function validateChapters(chapters: Chapter[]): Chapter[] {
         if ('if' in v && v.if !== undefined) checkFlagMap(v.if, fail, `chapter "${c.id}" ${key} "if"`);
       }
     }
+    if (c.endings !== undefined) {
+      if (typeof c.endings !== 'object' || c.endings === null) fail(`chapter "${c.id}" "endings" must map ending names to dialogue ids`);
+      for (const [name, scene] of Object.entries(c.endings)) {
+        if (!(ENDINGS as readonly string[]).includes(name)) fail(`chapter "${c.id}" ending "${name}" must be one of ${ENDINGS.join(', ')}`);
+        if (typeof scene !== 'string' || !Object.hasOwn(DIALOGUES, scene)) fail(`chapter "${c.id}" ending "${name}" scene "${scene}" is not in src/story/dialogue/`);
+      }
+    }
   });
   return chapters;
 }
@@ -194,6 +207,12 @@ export function pickScene(ref: SceneRef | undefined): Dialogue | undefined {
 }
 
 export type ChapterState = 'done' | 'open' | 'locked';
+
+/** The ending scene a chapter plays for an ending label, or undefined. */
+export function endingScene(chapter: Chapter, ending: Ending | undefined): Dialogue | undefined {
+  const id = ending && chapter.endings?.[ending];
+  return id ? DIALOGUES[id] : undefined;
+}
 
 /** Chapter 1 is always open; each later one opens when the one before it is done. */
 export function chapterState(index: number): ChapterState {

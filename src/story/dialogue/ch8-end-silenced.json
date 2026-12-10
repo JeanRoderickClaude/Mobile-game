@@ -1,0 +1,28 @@
+{
+ "stage": "cityhall",
+ "tone": "gray",
+ "cast": [
+  { "id": "pip", "x": 100 },
+  { "id": "teun", "x": 220, "offstage": true },
+  { "id": "ruby", "x": 330, "offstage": true },
+  { "id": "ledger", "x": 440, "offstage": true }
+ ],
+ "lines": [
+  { "text": "Only a handful reach the steps. The square is wide and empty around them, and officers are already walking in from both sides." },
+  { "speaker": "pip", "text": "[Fewer than I hoped. Fewer than stood on the quay. I keep counting anyway.]" },
+  { "speaker": "teun", "text": "I'll drum, Pip. Just say it. One word and I'll be so loud.", "enter": ["teun"], "if": { "gaveNames": true } },
+  { "speaker": "pip", "text": "No. Not again. Not for me.", "if": { "gaveNames": true } },
+  { "speaker": "ruby", "text": "Stand up straight, kid. If they're taking us, they're taking us with our chins up.", "enter": ["ruby"], "if": { "helpedRuby": true } },
+  { "text": "The officers work along the steps, calm and polite. Click. Click. One by one the marchers are led away, and the steps empty around Pip.", "exit": ["teun", "ruby"] },
+  { "text": "A black car glides up at the foot of the steps. Ms. Ledger steps out, clipboard first.", "enter": ["ledger"] },
+  { "speaker": "ledger", "text": "Good day, Pip. You have carried those a long way. Allow me." },
+  { "text": "She takes the three folders from under his arm, one at a time, and squares their edges against her clipboard." },
+  { "speaker": "ledger", "text": "Thank you. These will be filed properly. Everything is, in the end." },
+  { "speaker": "pip", "text": "[I had all three. Now they're a record in somebody else's drawer.]" },
+  { "speaker": "ledger", "text": "The Silence Act remains in force. Do go home quietly, Pip. The city appreciates your cooperation." },
+  { "text": "The car glides away. The square is gray and silent, and Pip is still holding Grandad's trumpet.", "exit": ["ledger"] },
+  { "speaker": "pip", "text": "[Nobody filed this one.]" },
+  { "text": "He lifts it and plays a single note. It rings across the empty stones, and nobody answers." },
+  { "text": "Then, in a window high above the square, someone starts to hum." }
+ ]
+}

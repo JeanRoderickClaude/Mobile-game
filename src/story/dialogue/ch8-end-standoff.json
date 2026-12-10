@@ -1,0 +1,28 @@
+{
+ "stage": "cityhall",
+ "tone": "gray",
+ "cast": [
+  { "id": "pip", "x": 100 },
+  { "id": "ruby", "x": 230, "offstage": true },
+  { "id": "drone", "x": 300, "offstage": true },
+  { "id": "teun", "x": 360, "offstage": true },
+  { "id": "quill", "x": 430, "offstage": true }
+ ],
+ "lines": [
+  { "text": "Officers file out of the side streets and form a line across the foot of the steps. The march stays where it is, packed shoulder to shoulder." },
+  { "speaker": "pip", "text": "[Nobody's leaving. Nobody's pushing either. It's the quietest loud thing I have ever seen.]" },
+  { "speaker": "teun", "text": "I'm not drumming, Pip. I'm just holding the sticks where they can see them.", "enter": ["teun"], "if": { "gaveNames": true } },
+  { "speaker": "ruby", "text": "Steady, kid. A line of uniforms is just a queue that forgot what it's waiting for.", "enter": ["ruby"], "if": { "helpedRuby": true } },
+  { "text": "High above the doors, the balcony opens. Mayor Quill steps out, and beside her a tall man in a long dark coat that costs more than the Cellar.", "exit": ["ruby", "teun"], "enter": ["quill", "drone"] },
+  { "speaker": "pip", "text": "[I've never seen him. I know him anyway. Every folder under my arm has his name in it.]" },
+  { "speaker": "drone", "text": "Good day. Victor Drone. I understand there has been some confusion about a few papers." },
+  { "speaker": "drone", "text": "We take the city's mood seriously. We measure it carefully. Today's reading is high, and that has been noted." },
+  { "speaker": "drone", "text": "The Silence Act is suspended, pending review. A committee will be formed. You may all go back to work." },
+  { "speaker": "quill", "text": "Suspended! Isn't that wonderful? Please disperse quietly and enjoy the review!" },
+  { "text": "Nobody moves. The officers look at the march, the march looks at the balcony, and the Mayor looks at her brother-in-law." },
+  { "speaker": "pip", "text": "Mr. Drone. A review isn't an answer. We'll stay until we get one." },
+  { "speaker": "drone", "text": "Of course. Take all the time you need. We will be measuring." },
+  { "text": "The balcony doors close behind them. The line of officers does not move, and neither does anyone else.", "exit": ["quill", "drone"] },
+  { "speaker": "pip", "text": "We'll be back. And next time there will be more of us." }
+ ]
+}

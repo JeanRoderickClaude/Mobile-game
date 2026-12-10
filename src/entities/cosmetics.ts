@@ -490,6 +490,21 @@ const CAST_OUTFITS: Record<string, OutfitStyle> = {
       g.fillStyle(0xb8bcc2, 1).fillRect(-16.5, -42.5, 5, 3); // clip
     },
   },
+  // Victor Drone: a long, expensive dark coat to the knees, open over a black suit, a silver tie and a pocket square.
+  'drone-coat': {
+    draw: (g) => {
+      shirt(0x2b2a33, 0x16151b).draw(g);
+      g.fillStyle(0xe8e8e8, 1).fillTriangle(-3, -7, 3, -7, 0, -1); // collar
+    },
+    front: (g) => {
+      g.fillStyle(0x2b2a33, 1).fillRoundedRect(-14, -44, 28, 36, 5); // coat to the knees
+      shirtFront(g, 0x1a1a20, 0x0e0e12);
+      g.fillStyle(0xf4f4f6, 1).fillTriangle(-5, -44, 5, -44, 0, -31); // shirt
+      g.fillStyle(0xb8c0cc, 1).fillTriangle(-1.5, -42, 1.5, -42, 0, -31); // silver tie
+      g.fillStyle(0x2b2a33, 1).fillTriangle(-11, -44, -4, -44, -9, -22).fillTriangle(11, -44, 4, -44, 9, -22); // coat lapels
+      g.fillStyle(0xdfe3e8, 1).fillTriangle(5, -36, 9, -36, 7, -33); // pocket square
+    },
+  },
 };
 
 const CAST_HATS: Record<string, HatStyle> = {
