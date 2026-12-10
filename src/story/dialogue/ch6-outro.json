@@ -33,7 +33,7 @@
   },
   {
    "speaker": "ledger",
-   "text": "Good morning, Pip. My name is Ms. Ledger. I work for the Mayor's office, which means I work for everyone. Including you."
+   "text": "Good day, Pip. My name is Ms. Ledger. I work for the Mayor's office, which means I work for everyone. Including you."
   },
   {
    "speaker": "pip",
@@ -41,11 +41,11 @@
   },
   {
    "speaker": "ledger",
-   "text": "We keep careful records. Your route this morning was very efficient. It would be a pity to see that spent on noise."
+   "text": "We keep careful records. Your route today was very efficient. It would be a pity to see that spent on noise."
   },
   {
    "speaker": "quill",
-   "text": "Good morning, Port Murmur! The new barricades are there for your comfort. A quiet street is a happy street!"
+   "text": "Good day, Port Murmur! The new barricades are there for your comfort. A quiet street is a happy street!"
   },
   {
    "speaker": "ledger",
@@ -53,7 +53,7 @@
   },
   {
    "speaker": "ledger",
-   "text": "The march on city hall has organizers. Give me their names, and Teun goes home this afternoon. Nothing more will be asked of you."
+   "text": "The march on city hall has organizers. Give me their names, and Teun goes home tonight. Nothing more will be asked of you."
   },
   {
    "speaker": "pip",
@@ -115,7 +115,7 @@
   },
   {
    "speaker": "pip",
-   "text": "No. Um. I don't know any names. And if I did, I would keep them.",
+   "text": "No. Um. I know some names. You won't get them from me.",
    "if": {
     "gaveNames": false
    }
