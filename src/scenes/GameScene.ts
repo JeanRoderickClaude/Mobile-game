@@ -529,6 +529,8 @@ export class GameScene extends Phaser.Scene {
     if (marching > 0) return marching;
     // Gathered bystanders follow Pip in any direction, at their walking pace.
     if (this.bystanders.contains(this.player.x, this.player.y)) return this.bystanders.speed * 0.95;
+    // The march follows Pip in any direction too: the same cap at its pace.
+    if (this.march?.contains(this.player.x, this.player.y)) return this.march.speed * ASSIST_FLOOR_FACTOR;
     return standing ? HIDE_SPEED_FLOOR * ASSIST_FLOOR_FACTOR : Infinity;
   }
 
@@ -564,7 +566,8 @@ export class GameScene extends Phaser.Scene {
     // Hidden while inside a group and not outpacing it by more than the margin.
     this.hidden =
       this.crowds.some((c) => c.contains(x, y) && this.playerSpeed <= Math.max(c.speed * HIDE_SPEED_MARGIN, HIDE_SPEED_FLOOR)) ||
-      this.bystanders.hides(x, y, this.playerSpeed);
+      this.bystanders.hides(x, y, this.playerSpeed) ||
+      !!this.march?.hides(x, y, this.playerSpeed);
     // Who notices Pip this frame. Searching officers only notice a hidden player (crowd, or dark at night) at close range.
     const noticingPip = this.officers.filter((o) => o.notices(x, y, this.blockers, this.hidden));
     this.noticingPip = noticingPip;
@@ -1142,7 +1145,7 @@ export class GameScene extends Phaser.Scene {
   private updateMarch(dt: number): void {
     const march = this.march;
     if (!march) return;
-    march.update(dt, this.player.x, this.player.y);
+    march.update(dt, this.player.x, this.player.y, this.playerSpeed);
     const t = this.marchTeun;
     if (t) {
       this.drumCooldown = Math.max(0, this.drumCooldown - dt);

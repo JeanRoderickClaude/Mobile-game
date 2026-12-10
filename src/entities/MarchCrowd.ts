@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CHARACTER_SCALE, MARCH, MARCH_SPEED } from '../config';
+import { CHARACTER_SCALE, CROWD_RADIUS, GATHER_MIN, HIDE_SPEED_FLOOR, HIDE_SPEED_MARGIN, MARCH, MARCH_SPEED } from '../config';
 import type { Point, Rect } from '../levels/types';
 import { overlaps } from '../systems/geometry';
 import type { NavGrid } from '../systems/nav';
@@ -36,7 +36,8 @@ export interface Marcher {
  * spot in rows of MARCH.columns behind him along that trail (a loose formation, with a small random offset each) and
  * walks to it at up to MARCH_SPEED, straight when the line is clear and on the navigation grid when it is not, sliding
  * along walls and closed bars (the grid counts closed bars, so a marcher behind one waits). Pip at full speed (170)
- * outruns them. Marchers block nothing and hide no one.
+ * outruns them. While Pip walks at or below MARCH_SPEED (smoothed) or stands, the spots are a blob round him instead
+ * (MARCH.blob*), and the march hides him by the crowds' rule. Marchers block nothing.
  *
  * Officers are handled by GameScene: knockDown lays a marcher down while he is cuffed, getUp lets him rejoin, cuff
  * puts the cuffs on him and sends him off along the grid to the nearest edge of the level and on until he is fully
@@ -48,6 +49,14 @@ export class MarchCrowd {
   private trail: Point[] = [];
   private cuffsKey = 'march-cuffs';
   private exits: { p: Point; outX: number; outY: number }[] = [];
+  /** Pip's smoothed speed, and whether the march stands round him (blob) or trails in rows. */
+  private pipSpeed = 0;
+  blob = true;
+  /** Cover: the counting marchers within CROWD_RADIUS of Pip, their centre, and the faint hiding disc. */
+  private near = 0;
+  x = 0;
+  y = 0;
+  private ground: Phaser.GameObjects.Arc;
   /** Seeded, so the formation's loose offsets (and the balance tools) repeat exactly. */
   private seed = 7;
   private rand(): number {
@@ -67,6 +76,7 @@ export class MarchCrowd {
     private readonly bounds: { width: number; height: number },
     allies: PlayerLook[] = [],
   ) {
+    this.ground = scene.add.circle(startX, startY, CROWD_RADIUS, 0xffffff, 0.07).setDepth(4).setVisible(false);
     // The trail at the start runs straight back from Pip, long enough for every row.
     const need = this.lengthFor(count + allies.length) + MARCH.trailSpare;
     for (let d = 0; d <= need; d += MARCH.trailStep) this.trail.push({ x: startX + back.x * d, y: startY + back.y * d });
@@ -76,6 +86,25 @@ export class MarchCrowd {
     const spots = this.spots(startX, startY);
     this.marching().forEach((m, i) => m.ch.setPosition(spots[i].x, spots[i].y).setRotation(Math.atan2(-back.y, -back.x) + Math.PI / 2));
     this.buildExits();
+  }
+
+  /** True while enough marchers stand round Pip to hide him (the gathered group's rule: at least GATHER_MIN). */
+  get active(): boolean {
+    return this.near >= GATHER_MIN;
+  }
+
+  /** The march's pace: Pip is hidden in it at up to HIDE_SPEED_MARGIN times this. */
+  get speed(): number {
+    return this.active ? MARCH_SPEED : 0;
+  }
+
+  contains(px: number, py: number): boolean {
+    return this.active && Math.hypot(px - this.x, py - this.y) <= CROWD_RADIUS;
+  }
+
+  /** The crowds' test: inside the group and not outpacing it by more than the margin. */
+  hides(px: number, py: number, playerSpeed: number): boolean {
+    return this.contains(px, py) && playerSpeed <= Math.max(this.speed * HIDE_SPEED_MARGIN, HIDE_SPEED_FLOOR);
   }
 
   /** Marchers who count: following, or lying while being cuffed. Ruby does not count. */
@@ -130,8 +159,10 @@ export class MarchCrowd {
     return MARCH.firstRowBack + Math.ceil(n / MARCH.columns) * MARCH.rowGap + MARCH.jitterBack;
   }
 
-  update(dtMs: number, pipX: number, pipY: number): void {
+  update(dtMs: number, pipX: number, pipY: number, pipSpeed: number): void {
     const dt = dtMs / 1000;
+    this.pipSpeed += (pipSpeed - this.pipSpeed) * Math.min(1, dtMs / MARCH.blobSmoothMs);
+    this.blob = this.pipSpeed <= MARCH_SPEED;
     // A new trail point each time Pip has walked trailStep from the last one; old points past the last row go.
     const head = this.trail[0];
     if (!head || Math.hypot(pipX - head.x, pipY - head.y) >= MARCH.trailStep) this.trail.unshift({ x: pipX, y: pipY });
@@ -148,6 +179,21 @@ export class MarchCrowd {
     const spots = this.spots(pipX, pipY);
     marching.forEach((m, i) => this.walk(m, spots[i], dtMs, dt));
     for (const m of this.members) if (m.state === 'leaving') this.leave(m, dt, dtMs);
+    // Cover: counting marchers (not Ruby, not down or leaving) within CROWD_RADIUS of Pip.
+    let sx = 0;
+    let sy = 0;
+    this.near = 0;
+    for (const m of marching) {
+      if (m.ally || Math.hypot(m.ch.x - pipX, m.ch.y - pipY) > CROWD_RADIUS) continue;
+      sx += m.ch.x;
+      sy += m.ch.y;
+      this.near++;
+    }
+    if (this.near > 0) {
+      this.x = sx / this.near;
+      this.y = sy / this.near;
+    }
+    this.ground.setVisible(this.active).setPosition(this.x, this.y);
     // Walkers fully outside the level are removed.
     for (let i = this.members.length - 1; i >= 0; i--) {
       const m = this.members[i];
@@ -197,7 +243,17 @@ export class MarchCrowd {
       }
       out.push(spot);
     });
-    return out;
+    if (!this.blob) return out;
+    // Blob: a sunflower of spots round Pip, fixed in the world's orientation so turning does not reshuffle it. The
+    // first marchers (the front rows) take the inner spots.
+    const area = (MARCH.blobGap * MARCH.blobGap) / Math.PI;
+    return out.map((row, i) => {
+      const r = Math.sqrt(MARCH.blobHole * MARCH.blobHole + i * area);
+      const a = i * 2.39996;
+      const bx = pipX + Math.cos(a) * r;
+      const by = pipY + Math.sin(a) * r;
+      return this.nav.isFree(bx, by) && this.nav.clear(pipX, pipY, bx, by) ? { x: bx, y: by } : row;
+    });
   }
 
   /** Walks a marcher toward his spot: straight when clear, else along the grid; never faster than MARCH_SPEED. */

@@ -168,6 +168,15 @@ export const MARCH = {
   repathMs: 450,
   /** Collision half-size against walls and closed bars. */
   bodyHalf: 8,
+  /**
+   * Blob: while Pip walks at or below the march's pace (MARCH_SPEED) or stands, the marchers close up around him on
+   * a sunflower of spots this far apart, leaving a hole of blobHole round Pip. His speed is smoothed over
+   * blobSmoothMs, so one fast frame does not break the blob. A spot in a wall, or with a wall between it and Pip,
+   * falls back to the marcher's row spot behind him.
+   */
+  blobGap: 24,
+  blobHole: 30,
+  blobSmoothMs: 300,
   /** Trumpet: at most this many standing bystanders join per press. */
   joinPerPress: 4,
   /** Ma Ruby's horn: the trumpet's reach (hearing radius) times this. */
