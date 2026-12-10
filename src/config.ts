@@ -195,6 +195,23 @@ export const MARCH = {
   bystanderHintRange: 150,
 };
 
+/**
+ * Chapter 8's heavy barricades: the march is the crowd that pushes them. A bar opens after MARCH_PUSH_TIME (ms) when
+ * at least MARCH_PUSH_MIN counting marchers stand within MARCH_PUSH_REACH of it (from the bar's nearest edge). With
+ * fewer, the push takes longer in proportion (MARCH_PUSH_TIME times MARCH_PUSH_MIN over the number there), up to
+ * MARCH_PUSH_MAX_TIME. Pip alone counts as one pusher when no marcher is in reach, so he is never shut out.
+ */
+export const MARCH_PUSH_TIME = 1300;
+export const MARCH_PUSH_MIN = 12;
+export const MARCH_PUSH_MAX_TIME = 4000;
+export const MARCH_PUSH_REACH = 90;
+/**
+ * Chapter 8's ending: marchers counted at the finish (within the formation's length plus MARCH.finishSlack of Pip).
+ * At or above bigNoise: Big Noise; at or above standoff: Standoff; below: Silenced. Set from tools/march.mjs (the
+ * all-flags-false bot on Normal: standoff its 25th percentile, bigNoise its 75th).
+ */
+export const END_THRESHOLDS = { standoff: 44, bigNoise: 49 };
+
 // Moving barricades (chapter 6). Every barricade timing, warning and push value lives in this block.
 export const BARRICADES = {
   /** Depth of a barricade bar along the street, in units. */

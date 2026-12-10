@@ -3,10 +3,11 @@ import {
   ASSIST_ANGLE_DEG, ASSIST_BREAK_STRENGTH, ASSIST_FLOOR_FACTOR, ASSIST_PACE_MAX, ASSIST_PACE_MIN, ASSIST_SETTLE_DIST, CHARACTER_SCALE, COIN_PICKUP_RADIUS, DIFFICULTIES, type Difficulty, COLORS, GAME_WIDTH, HIDDEN_DETECTION_RATE, HIDE_SPEED_FLOOR, HIDE_SPEED_MARGIN,
   NOISE_WALK_FACTOR, OFFICER_RADIUS, POSTER_ZONE, PLAYER_RADIUS, PLAYER_SPEED, SUSPICION_DECAY, WALK_FACTOR, RING_INTERVAL_MS, RING_LIFE_MS, TRUMPET_SPEED_FACTOR, GAME_HEIGHT,
   CASE_DRAIN_FACTOR, CASE_REACH, CASE_SPEED_FACTOR, TEUN, CAMERAS, CUFF_TIME, MARCH, MARCH_BASE, MARCH_BONUS_NO_NAMES, MARCH_BONUS_VANTAGGED,
+  MARCH_PUSH_REACH, END_THRESHOLDS,
 } from '../config';
 import { SecurityCamera } from '../entities/SecurityCamera';
 import { Dossiers } from '../entities/Dossiers';
-import { Barricades } from '../entities/Barricades';
+import { Barricades, type MarchPush } from '../entities/Barricades';
 import { Bystanders } from '../entities/Bystanders';
 import { Character } from '../entities/Character';
 import { Coin } from '../entities/Coin';
@@ -18,7 +19,7 @@ import { PoliceOfficer } from '../entities/PoliceOfficer';
 import { Teun } from '../entities/Teun';
 import { LEVELS } from '../levels';
 import { resolveLevel } from '../levels/resolve';
-import type { Point, Rect, ResolvedLevel } from '../levels/types';
+import type { Obstacle, Point, Rect, ResolvedLevel } from '../levels/types';
 import type { Flags } from '../story/flags';
 import { CHAPTERS, castLook, isPlayable, pickScene } from '../story/story';
 import { finishBonus } from '../systems/economy';
@@ -44,6 +45,31 @@ const CAMERA_HINT = 'camera-calls';
 /** Ids in the save's hintsSeen for chapter 8's march cards: when the march first starts, and the first time Pip is near standing bystanders. */
 const MARCH_FOLLOW_HINT = 'march-follow';
 const MARCH_TRUMPET_HINT = 'march-trumpet';
+/** City hall's facade in chapter 8: the painted city-hall backdrop, loaded by preload when the level has a "cityhall" building. */
+const CITY_HALL_KEY = 'backdrop-city-hall';
+const CITY_HALL_URL = `${import.meta.env.BASE_URL}backdrops/city-hall.webp`;
+/** The part of the 1080 by 960 painting laid over the building: the facade from the cornice to the top steps. */
+const CITY_HALL_CROP = { x: 300, y: 330, width: 780, height: 318 };
+
+/** Chapter 8's endings, by the marchers at the finish (END_THRESHOLDS). Placeholder names until the ending scenes exist. */
+export type Ending = 'Silenced' | 'Standoff' | 'Big Noise';
+export function endingFor(marchers: number): Ending {
+  return marchers >= END_THRESHOLDS.bigNoise ? 'Big Noise' : marchers >= END_THRESHOLDS.standoff ? 'Standoff' : 'Silenced';
+}
+
+/**
+ * What a checkpoint keeps (chapter 8): which one, the marchers and run coins Pip had when he crossed it, the run time
+ * then, the coins already picked up and the bystanders who had already joined (indices into the level's lists), so a
+ * restart there does not place them again.
+ */
+export interface CheckpointState {
+  index: number;
+  marchers: number;
+  coins: number;
+  elapsedMs: number;
+  coinsTaken: number[];
+  joined: number[];
+}
 
 export interface GameSceneData {
   levelIndex?: number;
@@ -53,6 +79,8 @@ export interface GameSceneData {
   chapterIndex?: number;
   /** Overrides the saved story flags (for testing level variants). */
   flags?: Flags;
+  /** Chapter 8: restart at this checkpoint (Try again after a catch past it). */
+  checkpoint?: CheckpointState;
 }
 
 export class GameScene extends Phaser.Scene {
@@ -173,6 +201,14 @@ export class GameScene extends Phaser.Scene {
   /** Read by the balance tools: marchers cuffed and bystanders who joined this run. */
   marchCuffed = 0;
   marchJoined = 0;
+  /** Checkpoints: the one this run restarted at (if any), the latest reached, the level's coins by index, joined bystanders' indices, and the toast. */
+  private restore: CheckpointState | null = null;
+  checkpoint: CheckpointState | null = null;
+  private coinIndex: number[] = [];
+  private joinedIdx: number[] = [];
+  private toast: Phaser.GameObjects.Text | null = null;
+  /** Chapter 8: how the march pushes heavy bars. */
+  private marchPush: MarchPush | null = null;
 
   constructor() {
     super('game');
@@ -254,6 +290,27 @@ export class GameScene extends Phaser.Scene {
     this.suspicion = 0;
     this.elapsedMs = 0;
     this.finished = false;
+    // A restart at a checkpoint: the run's time and coins as they were when Pip crossed it.
+    const cp = data.checkpoint && this.level.checkpoints?.[data.checkpoint.index] ? data.checkpoint : null;
+    this.restore = cp;
+    this.checkpoint = cp;
+    this.coinIndex = [];
+    this.joinedIdx = cp ? [...cp.joined] : [];
+    this.toast = null;
+    this.marchPush = null;
+    if (cp) {
+      this.elapsedMs = cp.elapsedMs;
+      this.runCoins = cp.coins;
+    }
+  }
+
+  /** Where Pip starts: the level's start, or the checkpoint this run restarts at. */
+  private get startPoint(): Point {
+    return this.restore ? this.level.checkpoints![this.restore.index] : this.level.start;
+  }
+
+  preload(): void {
+    if (this.level.obstacles.some((o) => o.style === 'cityhall') && !this.textures.exists(CITY_HALL_KEY)) this.load.image(CITY_HALL_KEY, CITY_HALL_URL);
   }
 
   create(): void {
@@ -270,6 +327,7 @@ export class GameScene extends Phaser.Scene {
     }));
     for (const l of this.level.night?.lights ?? []) items.push({ x: l.x - 6, y: l.y - 6, width: 12, height: 12, draw: (g) => this.paintLampPost(g, l) });
     bakeAtlas(this, 'obstacles', 10, items);
+    for (const o of this.level.obstacles) if (o.style === 'cityhall') this.layFacade(o);
     this.spots = new StandSpots(this, this.level.posters?.spots ?? [], this.level.tags ?? []);
     if (this.level.posters || this.level.dossiers?.length) this.gate = this.buildGate();
 
@@ -280,13 +338,19 @@ export class GameScene extends Phaser.Scene {
 
     this.crowds = (this.level.crowds ?? []).map((d) => new Crowd(this, d, { bounds: this.level }));
 
-    this.coins = (this.level.coins ?? []).map((d) => new Coin(this, d));
+    // Coins already picked up before the checkpoint this run restarts at are not placed again.
+    const taken = new Set(this.restore?.coinsTaken ?? []);
+    (this.level.coins ?? []).forEach((d, i) => {
+      if (taken.has(i)) return;
+      this.coins.push(new Coin(this, d));
+      this.coinIndex.push(i);
+    });
 
-    this.bystanders = new Bystanders(this, this.level.bystanders ?? [], this.blockers, this.level.bystanderReactMs);
+    this.bystanders = new Bystanders(this, this.level.bystanders ?? [], this.blockers, this.level.bystanderReactMs, new Set(this.joinedIdx));
     if (this.level.barricades?.length) this.barricades = new Barricades(this, this.level.barricades, this.difficulty, this.blockers);
     this.ringGfx = this.add.graphics().setDepth(6);
 
-    this.player = new Character(this, this.level.start.x, this.level.start.y, equippedLook(), { marker: true, animated: true }).setDepth(30);
+    this.player = new Character(this, this.startPoint.x, this.startPoint.y, equippedLook(), { marker: true, animated: true }).setDepth(30);
     // At night Pip sits in his own hole of light in the darkness, about 80 percent as bright as in the day.
     if (this.level.night) this.player.setImageTint(0xcdcdcd);
     this.cameras.main.startFollow(this.player, true, 1, 0.15);
@@ -324,7 +388,7 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(1, 0)
       .setScrollFactor(0)
       .setDepth(90);
-    this.coinLabel = new CoinLabel(this, 16, 64, 0).setScrollFactor(0).setDepth(90);
+    this.coinLabel = new CoinLabel(this, 16, 64, this.runCoins).setScrollFactor(0).setDepth(90);
     if (this.level.trumpet || this.teun) this.buildNoiseMeter();
     if (this.level.posters) {
       this.posterText = this.add
@@ -384,12 +448,13 @@ export class GameScene extends Phaser.Scene {
     this.elapsedMs += dt;
 
     // Barricades move first; one that closes on Pip shoves him out along the street before he moves.
-    this.barricades?.update(dt, this.crowds);
+    this.barricades?.update(dt, this.crowds, this.marchPush);
     this.barricades?.shove(this.player, PLAYER_RADIUS, dt, this.level.obstacles, this.moveDirX, this.moveDirY);
     this.updateCase();
     this.updateTeun(dt);
     this.updateTrumpet(dt);
     this.movePlayer(dt);
+    this.updateCheckpoints();
     this.updateMarch(dt);
     this.collectCoins();
     this.collectDossiers();
@@ -1134,11 +1199,68 @@ export class GameScene extends Phaser.Scene {
    */
   private buildMarch(): void {
     const f = this.flags;
-    const count = MARCH_BASE + (f.vanTagged === true ? MARCH_BONUS_VANTAGGED : 0) + (f.gaveNames === false ? MARCH_BONUS_NO_NAMES : 0);
+    // The flags set the starting count only at the level's start; a checkpoint restores the count Pip had there.
+    const count = this.restore ? this.restore.marchers : MARCH_BASE + (f.vanTagged === true ? MARCH_BONUS_VANTAGGED : 0) + (f.gaveNames === false ? MARCH_BONUS_NO_NAMES : 0);
     this.marchRuby = f.helpedRuby === true;
-    const { x, y } = this.level.start;
+    const { x, y } = this.startPoint;
     this.march = new MarchCrowd(this, x, y, count, { x: 0, y: 1 }, PoliceOfficer.nav!, this.blockers, this.level, this.marchRuby ? [castLook('ruby')] : []);
     if (f.gaveNames === true) this.marchTeun = new Teun(this, x + 34, y + 30, !!this.level.night);
+    const march = this.march;
+    // Heavy bars give to the march: the counting marchers within MARCH_PUSH_REACH of a bar push it, or Pip alone (one
+    // pusher) when none is there, so he is never shut out; Pip or any marcher near an open bar keeps it open.
+    this.marchPush = {
+      pushers: (r) => {
+        const d = (px: number, py: number) => Math.hypot(px - Phaser.Math.Clamp(px, r.x, r.x + r.width), py - Phaser.Math.Clamp(py, r.y, r.y + r.height));
+        const n = march.members.filter((m) => !m.ally && m.state === 'march' && d(m.ch.x, m.ch.y) <= MARCH_PUSH_REACH).length;
+        return n > 0 ? n : d(this.player.x, this.player.y) <= MARCH_PUSH_REACH ? 1 : 0;
+      },
+      near: (px, py, r) => Math.hypot(this.player.x - px, this.player.y - py) <= r || march.members.some((m) => m.state === 'march' && Math.hypot(m.ch.x - px, m.ch.y - py) <= r),
+    };
+  }
+
+  /**
+   * Checkpoints: the first time Pip crosses one's line, remember the marchers and run coins he has, the time, the
+   * coins already picked up and the bystanders who joined; a short toast says so. One reached before (or the one this
+   * run restarted at) never shows again.
+   */
+  private updateCheckpoints(): void {
+    const list = this.level.checkpoints;
+    if (!list) return;
+    const next = (this.checkpoint?.index ?? -1) + 1;
+    for (let i = list.length - 1; i >= next; i--) {
+      if (this.player.y > list[i].lineY) continue;
+      const taken = new Set(this.restore?.coinsTaken ?? []);
+      this.coins.forEach((c, k) => c.collected && taken.add(this.coinIndex[k]));
+      this.checkpoint = {
+        index: i, marchers: this.march?.count ?? 0, coins: this.runCoins, elapsedMs: this.elapsedMs,
+        coinsTaken: [...taken].sort((a, b) => a - b), joined: [...this.joinedIdx],
+      };
+      this.showToast('Checkpoint');
+      return;
+    }
+  }
+
+  /** A short line in the middle of the screen that floats up and fades. */
+  private showToast(text: string): void {
+    this.toast?.destroy();
+    const t = this.add
+      .text(GAME_WIDTH / 2, 300, text, { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '30px', color: '#7be08f', stroke: '#000', strokeThickness: 5 })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(96);
+    this.toast = t;
+    this.tweens.add({ targets: t, y: 270, alpha: 0, delay: 1100, duration: 600, onComplete: () => t.destroy() });
+  }
+
+  /** City hall's facade: the painted backdrop's facade laid over the drawn building, when the image has loaded. */
+  private layFacade(o: Obstacle): void {
+    if (!this.textures.exists(CITY_HALL_KEY)) return;
+    const tex = this.textures.get(CITY_HALL_KEY);
+    if (!tex.has('facade')) {
+      const c = CITY_HALL_CROP;
+      tex.add('facade', 0, c.x, c.y, c.width, c.height);
+    }
+    this.add.image(o.x, o.y, CITY_HALL_KEY, 'facade').setOrigin(0).setDisplaySize(o.width, o.height).setDepth(10.2);
   }
 
   /** The march follows Pip; Teun follows and drums on call; bystanders in reach of the trumpet join, up to a limit per press. */
@@ -1163,6 +1285,7 @@ export class GameScene extends Phaser.Scene {
       for (const p of near.slice(0, MARCH.joinPerPress - this.pressJoined)) {
         people.splice(people.indexOf(p), 1);
         march.join(p.character);
+        this.joinedIdx.push(p.index);
         this.pressJoined++;
         this.marchJoined++;
       }
@@ -1229,8 +1352,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Read by the balance tools. */
-  get marchInfo(): { count: number; cuffed: number; joined: number; atEnd: number } {
-    return { count: this.march?.count ?? 0, cuffed: this.marchCuffed, joined: this.marchJoined, atEnd: this.marchersAtEnd };
+  get marchInfo(): { count: number; cuffed: number; joined: number; atEnd: number; checkpoint: number } {
+    return { count: this.march?.count ?? 0, cuffed: this.marchCuffed, joined: this.marchJoined, atEnd: this.marchersAtEnd, checkpoint: this.checkpoint?.index ?? -1 };
   }
 
   /** "Marchers n" with a three-heads icon, under the coin count. */
@@ -1385,6 +1508,8 @@ export class GameScene extends Phaser.Scene {
       chapterIndex: this.chapterIndex,
       hasNextChapter: this.chapterIndex !== undefined && isPlayable(this.chapterIndex + 1),
       marchers: this.march && outcome === 'complete' ? this.marchersAtEnd : undefined,
+      ending: this.march && outcome === 'complete' ? endingFor(this.marchersAtEnd) : undefined,
+      checkpoint: outcome === 'caught' ? this.checkpoint ?? undefined : undefined,
     };
     const outro = chapter && outcome === 'complete' ? pickScene(chapter.outro) : undefined;
     if (outro) this.scene.launch('dialogue', { dialogueId: outro.id, overlay: true, then: { key: 'result', data, launch: true } });

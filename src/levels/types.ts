@@ -21,8 +21,12 @@ export interface Obstacle extends Rect, Conditional {
   type: 'building' | 'car';
   /** Optional hex colour such as "#c96f53". A palette colour is picked when left out. */
   color?: string;
-  /** Optional drawing style. Buildings: "water" draws a harbor basin; it still blocks like a building, so keep it at the level edge. Cars: "squad-van" draws a Quiet Squad van. */
-  style?: 'water' | 'squad-van';
+  /**
+   * Optional drawing style. Buildings: "water" draws a harbor basin; it still blocks like a building, so keep it at the
+   * level edge. "cityhall" draws city hall's facade (the painted city-hall backdrop over a drawn fallback). Cars:
+   * "squad-van" draws a Quiet Squad van.
+   */
+  style?: 'water' | 'squad-van' | 'cityhall';
 }
 
 /**
@@ -39,6 +43,11 @@ export interface BarricadeData extends Rect, Conditional {
   rhythm?: string;
   /** Timed only: shifts the cycle by this many ms, so neighbouring barricades are out of step. Default 0. */
   phaseMs?: number;
+}
+
+export interface CheckpointData extends Point {
+  /** Reached when Pip's centre is above this line (smaller y). */
+  lineY: number;
 }
 
 export interface OfficerData extends Conditional {
@@ -237,6 +246,11 @@ export interface LevelData {
   march?: boolean;
   /** Optional (chapter 6). Moving barricades; see BarricadeData. */
   barricades?: BarricadeData[];
+  /**
+   * Optional (chapter 8). Checkpoints, in the order Pip reaches them: one is reached when Pip's centre crosses above
+   * lineY. Caught after it, Try again puts him at (x, y) with the marchers and coins he had when he crossed it.
+   */
+  checkpoints?: CheckpointData[];
   /** Optional (chapter 7). Security cameras; see CameraData. */
   cameras?: CameraData[];
   /** Optional (chapter 7). Files to collect; the finish stays closed until Pip holds every one. */

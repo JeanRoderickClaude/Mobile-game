@@ -104,8 +104,8 @@ function validate(level: LevelData, path: string): LevelData {
   });
   if (level.bystanders.length > 0 && !level.trumpet) fail('"bystanders" only come when Pip plays; set "trumpet": true');
   level.obstacles.forEach((o, i) => {
-    const ok = o.style === undefined || (o.style === 'water' && o.type === 'building') || (o.style === 'squad-van' && o.type === 'car');
-    if (!ok) fail(`obstacle ${i} "style" must be "water" on a building or "squad-van" on a car`);
+    const ok = o.style === undefined || ((o.style === 'water' || o.style === 'cityhall') && o.type === 'building') || (o.style === 'squad-van' && o.type === 'car');
+    if (!ok) fail(`obstacle ${i} "style" must be "water" or "cityhall" on a building, or "squad-van" on a car`);
   });
   const isPoint = (p: { x: unknown; y: unknown }) => typeof p.x === 'number' && typeof p.y === 'number';
   if (level.night !== undefined) {
@@ -152,7 +152,7 @@ function validate(level: LevelData, path: string): LevelData {
       if (!['left', 'right', 'top', 'bottom'].includes(b.from)) fail(`barricade ${i} "from" must be "left", "right", "top" or "bottom"`);
       if (b.rhythm !== undefined && (b.kind !== 'timed' || !(b.rhythm in BARRICADES.timed.rhythms))) fail(`barricade ${i} "rhythm" is for timed barricades and must be one of ${Object.keys(BARRICADES.timed.rhythms).join(', ')}`);
       if (b.phaseMs !== undefined && (b.kind !== 'timed' || typeof b.phaseMs !== 'number')) fail(`barricade ${i} "phaseMs" is a number, for timed barricades`);
-      if (b.kind === 'heavy' && !level.crowds?.some((c) => c.type === 'marching')) fail(`barricade ${i} is heavy but the level has no marching crowd to push it`);
+      if (b.kind === 'heavy' && !level.march && !level.crowds?.some((c) => c.type === 'marching')) fail(`barricade ${i} is heavy but the level has no marching crowd or march to push it`);
     });
     level.barricades.forEach((e, i) => e.if !== undefined && checkFlagMap(e.if, fail, `barricade ${i} "if"`));
   }
@@ -169,6 +169,14 @@ function validate(level: LevelData, path: string): LevelData {
       for (const k of ['range', 'angle', 'pauseMs'] as const) if (c[k] !== undefined && !(typeof c[k] === 'number' && c[k]! > 0)) fail(`camera ${i} "${k}" must be a positive number`);
       if (c.phase !== undefined && !(c.phase >= 0 && c.phase <= 1)) fail(`camera ${i} "phase" must be from 0 to 1`);
       if (c.if !== undefined) checkFlagMap(c.if, fail, `camera ${i} "if"`);
+    });
+  }
+  if (level.checkpoints !== undefined) {
+    if (!Array.isArray(level.checkpoints)) fail('"checkpoints" must be an array');
+    level.checkpoints.forEach((c, i) => {
+      if (!isPoint(c) || typeof c.lineY !== 'number') fail(`checkpoint ${i} needs "x", "y" and "lineY"`);
+      if (inside(c.x, c.y)) fail(`checkpoint ${i} (${c.x},${c.y}) is inside a building or car`);
+      if (i > 0 && !(c.lineY < level.checkpoints![i - 1].lineY)) fail(`checkpoint ${i} "lineY" must be above (smaller than) checkpoint ${i - 1}'s`);
     });
   }
   if (level.dossiers !== undefined) {

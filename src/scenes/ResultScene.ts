@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { CoinLabel, FONT, FONT_BOLD, makeButton } from '../ui/widgets';
 import { startChapter } from '../story/story';
-import { formatTime, type GameSceneData } from './GameScene';
+import { formatTime, type CheckpointState, type GameSceneData } from './GameScene';
 
 export interface ResultData {
   outcome: 'caught' | 'complete';
@@ -20,6 +20,10 @@ export interface ResultData {
   hasNextChapter: boolean;
   /** Chapter 8: marchers who reached the end with Pip (shown when set). */
   marchers?: number;
+  /** Chapter 8: the ending their number picks (Silenced, Standoff, Big Noise), shown under it when set. */
+  ending?: string;
+  /** Caught past a checkpoint: Try again restarts there. */
+  checkpoint?: CheckpointState;
 }
 
 /** Overlay shown on top of the paused GameScene. */
@@ -35,7 +39,7 @@ export class ResultScene extends Phaser.Scene {
     const story = data.chapterIndex !== undefined;
     const next = !caught && (story ? data.hasNextChapter : data.hasNextLevel);
     const buttons = 2 + (next ? 1 : 0);
-    const marchRow = !caught && data.marchers !== undefined ? 40 : 0;
+    const marchRow = !caught && data.marchers !== undefined ? (data.ending ? 80 : 40) : 0;
     const panelH = (caught ? 260 : 400) + marchRow + buttons * 70;
     const top = cy - panelH / 2;
 
@@ -47,12 +51,16 @@ export class ResultScene extends Phaser.Scene {
     let y: number;
     if (caught) {
       this.add.text(cx, top + 120, 'The police spotted you.', body).setOrigin(0.5);
-      const lost = data.coins > 0 ? `You lost ${data.coins} coin${data.coins === 1 ? '' : 's'}.` : 'You had no coins to lose.';
-      this.add.text(cx, top + 165, lost, { ...body, color: data.coins > 0 ? '#ffd0d0' : '#ffffff' }).setOrigin(0.5);
+      // Past a checkpoint only the coins picked up since it are lost: Try again restores the rest.
+      const n = data.coins - (data.checkpoint?.coins ?? 0);
+      const lost = n > 0 ? `You lost ${n} coin${n === 1 ? '' : 's'}.` : 'You had no coins to lose.';
+      this.add.text(cx, top + 165, lost, { ...body, color: n > 0 ? '#ffd0d0' : '#ffffff' }).setOrigin(0.5);
+      if (data.checkpoint) this.add.text(cx, top + 210, 'Try again starts at the checkpoint.', { ...body, fontSize: '20px', color: '#d0f5d8' }).setOrigin(0.5);
       y = top + 260;
     } else {
       this.add.text(cx, top + 115, `Time: ${formatTime(data.elapsedMs)}`, body).setOrigin(0.5);
       if (marchRow) this.add.text(cx, top + 155, `Marchers: ${data.marchers}`, { ...body, fontFamily: FONT_BOLD, color: '#ffd0ec' }).setOrigin(0.5);
+      if (data.ending) this.add.text(cx, top + 195, data.ending, { ...body, fontFamily: FONT_BOLD, fontSize: '30px', color: data.ending === 'Big Noise' ? '#ffd23f' : data.ending === 'Standoff' ? '#9fe3ff' : '#c9c9d4' }).setOrigin(0.5);
       const o = marchRow;
       const row = (ry: number, label: string, value: string, bold = false) => {
         const style = { ...body, fontFamily: bold ? FONT_BOLD : FONT };
@@ -70,7 +78,7 @@ export class ResultScene extends Phaser.Scene {
     }
 
     // Restarting a chapter skips its intro; "Next chapter" plays the next intro.
-    const restart = () => this.restart({ levelIndex: data.levelIndex, chapterIndex: data.chapterIndex });
+    const restart = () => this.restart({ levelIndex: data.levelIndex, chapterIndex: data.chapterIndex, checkpoint: caught ? data.checkpoint : undefined });
     makeButton(this, cx, y, caught ? 'Try again' : story ? 'Replay' : 'Restart', restart);
     if (next && story) makeButton(this, cx, (y += 70), 'Next chapter', () => this.nextChapter(data.chapterIndex! + 1));
     else if (next) makeButton(this, cx, (y += 70), 'Next level', () => this.restart({ levelIndex: data.levelIndex + 1 }));

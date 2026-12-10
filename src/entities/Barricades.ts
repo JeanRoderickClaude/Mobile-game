@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BARRICADES, type Difficulty } from '../config';
+import { BARRICADES, MARCH_PUSH_MAX_TIME, MARCH_PUSH_MIN, MARCH_PUSH_TIME, type Difficulty } from '../config';
 import type { BarricadeData, Rect } from '../levels/types';
 import { overlaps } from '../systems/geometry';
 import { PoliceOfficer } from './PoliceOfficer';
@@ -35,6 +35,8 @@ interface Item {
   warnLeft: number;
   /** The crowd pushing it right now, if any. */
   pusher: Crowd | null;
+  /** Chapter 8: how many of the march push it this frame (0 when none). */
+  marchPushers: number;
   inBlockers: boolean;
   image: Phaser.GameObjects.Image;
   /** The flashing warning stripes over the open gap. */
@@ -44,6 +46,22 @@ interface Item {
 }
 
 interface Point2 { x: number; y: number }
+
+/**
+ * Chapter 8: the march pushes heavy bars. `pushers(bar)` is how many push it now (the counting marchers within
+ * MARCH_PUSH_REACH of the bar, or 1 for Pip alone in reach when none is); `near(x, y, r)` is true while Pip or a
+ * marcher is within r of (x, y), which keeps an open bar open.
+ */
+export interface MarchPush {
+  pushers(bar: Rect): number;
+  near(x: number, y: number, r: number): boolean;
+}
+
+/** How long the march takes to push a heavy bar open with n pushers (Infinity with none). */
+export function marchPushMs(n: number): number {
+  if (n <= 0) return Infinity;
+  return Math.min(MARCH_PUSH_MAX_TIME, (MARCH_PUSH_TIME * Math.max(MARCH_PUSH_MIN, 1)) / Math.min(n, MARCH_PUSH_MIN));
+}
 
 /**
  * Moving barricades (chapter 6). Timed ones run a fixed cycle (open, warning, closing, closed, opening);
@@ -100,7 +118,7 @@ export class Barricades {
       : [{ x: cx, y: d.y - 9 }, { x: cx, y: d.y + d.height + 9 }];
     const item: Item = {
       data: d, rect: { ...full }, full, slidesX, span, openMs, closedMs: rhythm.closedMs, period,
-      phase: timed ? 'open' : 'closed', c: timed ? 0 : 1, holdLeft: 0, warnLeft: 0, pusher: null, inBlockers: false,
+      phase: timed ? 'open' : 'closed', c: timed ? 0 : 1, holdLeft: 0, warnLeft: 0, pusher: null, marchPushers: 0, inBlockers: false,
       image, warnImage, label: null, lamps,
     };
     // Heavy bars start shut; the timed cycle is placed by update().
@@ -168,8 +186,8 @@ export class Barricades {
   }
 
   /** Every bar's state, for the balance tools and tests. */
-  snapshot(): { kind: string; phase: Phase; closed: number; rect: Rect; full: Rect; countdown: number; openLeftMs: number }[] {
-    return this.items.map((it) => ({ kind: it.data.kind, phase: it.phase, closed: it.c, rect: { ...it.rect }, full: it.full, countdown: this.countdown(it), openLeftMs: this.openLeft(it) }));
+  snapshot(): { kind: string; phase: Phase; closed: number; rect: Rect; full: Rect; countdown: number; openLeftMs: number; marchPushers: number }[] {
+    return this.items.map((it) => ({ kind: it.data.kind, phase: it.phase, closed: it.c, rect: { ...it.rect }, full: it.full, countdown: this.countdown(it), openLeftMs: this.openLeft(it), marchPushers: it.marchPushers }));
   }
 
   /** Timed bars: ms of open time left before the warning starts (0 when not open). Heavy: ms until it starts closing, or 0. */
@@ -186,7 +204,7 @@ export class Barricades {
     return Math.ceil((it.openMs + BARRICADES.timed.warnMs - t) / 1000);
   }
 
-  update(dt: number, crowds: Crowd[]): void {
+  update(dt: number, crowds: Crowd[], march: MarchPush | null = null): void {
     this.clock += dt;
     const marching = crowds.filter((c) => c.data.type === 'marching');
     for (const c of marching) c.halted = false;
@@ -194,7 +212,7 @@ export class Barricades {
     for (const it of this.items) {
       const before = it.c;
       if (it.data.kind === 'timed') this.stepTimed(it);
-      else this.stepHeavy(it, dt, marching);
+      else this.stepHeavy(it, dt, marching, march);
       if (it.c !== before) {
         this.apply(it);
         moved = true;
@@ -225,7 +243,7 @@ export class Barricades {
     else { it.phase = 'opening'; it.c = 1 - (t - closedEnd) / T.slideMs; }
   }
 
-  private stepHeavy(it: Item, dt: number, crowds: Crowd[]): void {
+  private stepHeavy(it: Item, dt: number, crowds: Crowd[], march: MarchPush | null): void {
     const H = BARRICADES.heavy;
     const cx = it.full.x + it.full.width / 2;
     const cy = it.full.y + it.full.height / 2;
@@ -239,10 +257,14 @@ export class Barricades {
       if (d <= H.reach && (cx - c.x) * c.headingX + (cy - c.y) * c.headingY > 0) pusher = c;
     }
     it.pusher = pusher;
+    // The march: the more marchers lean on the bar, the faster it gives (marchPushMs), up to the cap.
+    it.marchPushers = march && it.phase !== 'open' && it.phase !== 'warn' ? march.pushers(it.full) : 0;
+    if (march?.near(cx, cy, H.holdRadius)) near = true;
+    const pushing = pusher !== null || it.marchPushers > 0;
     switch (it.phase) {
       case 'closed':
       case 'closing':
-        if (pusher) it.phase = 'opening';
+        if (pushing) it.phase = 'opening';
         else if (it.phase === 'closing') {
           it.c = Math.min(1, it.c + dt / H.closeMs);
           if (it.c >= 1) it.phase = 'closed';
@@ -256,7 +278,7 @@ export class Barricades {
         }
         break;
       case 'warn':
-        if (pusher || near) { it.phase = 'open'; it.holdLeft = H.holdAfterMs * this.factor; }
+        if (pushing || near) { it.phase = 'open'; it.holdLeft = H.holdAfterMs * this.factor; }
         else {
           it.warnLeft -= dt;
           if (it.warnLeft <= 0) it.phase = 'closing';
@@ -266,7 +288,11 @@ export class Barricades {
         break;
     }
     if (it.phase === 'opening') {
-      it.c = Math.max(0, it.c - dt / H.pushMs);
+      // A crowd pushes at its own pace (and, as in chapter 6, finishes the push); the march at the pace its pushers give.
+      const rate = pusher || !march ? 1 / H.pushMs : 1 / marchPushMs(it.marchPushers);
+      it.c = Math.max(0, it.c - dt * rate);
+      // In a march level a bar nobody leans on any more slides back shut (a chapter 6 crowd always finishes its push).
+      if (march && !pushing && it.c > 0) it.phase = 'closing';
       if (it.c <= 0) { it.phase = 'open'; it.holdLeft = H.holdAfterMs * this.factor; }
       // The crowd stands and pushes until the way is clear.
       if (pusher && it.c > 0.02) pusher.halted = true;

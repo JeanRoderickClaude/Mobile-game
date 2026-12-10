@@ -3,7 +3,7 @@ import type { StageName } from './story';
 /**
  * Painted backdrops for the dialogue stage: public/backdrops/<file>.webp, 1080 by 960 (twice the 540 by 480
  * stage strip). A stage without an image, or whose image fails to load, is drawn in code instead.
- * city-hall is in the folder for chapter 8 and has no stage yet.
+ * city-hall is in the folder for chapter 8 and has no stage yet; level 8 lays it over city hall's facade (GameScene).
  */
 export const BACKDROP_FILES: Record<StageName, string> = {
   street: 'street',

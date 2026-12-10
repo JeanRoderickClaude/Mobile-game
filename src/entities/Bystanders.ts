@@ -12,6 +12,8 @@ const BODY_HALF = 8; // collision half-size against obstacles
 const DEFAULT_WANDER = 25;
 
 interface Person {
+  /** Index in the level's bystanders list. */
+  index: number;
   character: Character;
   homeX: number;
   homeY: number;
@@ -62,12 +64,15 @@ export class Bystanders {
   private ground: Phaser.GameObjects.Arc;
 
   /** reactMs, when given (the level's bystanderReactMs), replaces every bystander's music-before-coming time. */
-  constructor(scene: Phaser.Scene, data: BystanderData[], private blockers: Rect[], reactMs?: number) {
+  /** skip: indices into data of bystanders left out (chapter 8: those who had joined the march before a checkpoint). */
+  constructor(scene: Phaser.Scene, data: BystanderData[], private blockers: Rect[], reactMs?: number, skip?: ReadonlySet<number>) {
     this.ground = scene.add.circle(0, 0, CROWD_RADIUS, 0xffffff, 0.07).setDepth(4).setVisible(false);
     data.forEach((d, i) => {
+      if (skip?.has(i)) return;
       const rand = seeded(i + 1);
       const commuter = d.kind === 'commuter';
       this.people.push({
+        index: i,
         character: new Character(scene, d.x, d.y, commuter ? commuterLook() : randomProtestorLook(), { baked: true }).setDepth(25),
         homeX: d.x,
         homeY: d.y,

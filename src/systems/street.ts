@@ -53,6 +53,8 @@ export function drawObstacle(g: Phaser.GameObjects.Graphics, o: Obstacle, index:
       for (let x = o.x + 8 + ((y / 46) % 2) * 18; x < o.x + o.width - 20; x += 38) g.fillRoundedRect(x, y, 16, 3, 1.5);
     }
     g.fillStyle(0x6b4f35, 1).fillRect(o.x + o.width - 5, o.y, 5, o.height); // quay edge
+  } else if (o.style === 'cityhall') {
+    drawCityHall(g, o);
   } else if (o.type === 'building') {
     g.fillStyle(color, 1).fillRect(o.x, o.y, o.width, o.height);
     // Roof inset and a couple of rooftop boxes.
@@ -85,4 +87,22 @@ export function drawObstacle(g: Phaser.GameObjects.Graphics, o: Obstacle, index:
       g.fillRoundedRect(o.x + o.width * 0.62, o.y + 5, o.width * 0.14, o.height - 10, 3);
     }
   }
+}
+
+/**
+ * City hall (chapter 8): a pale stone facade with columns, a pediment and steps at its foot. GameScene lays the
+ * painted city-hall backdrop over this when the image loads; this drawing is the fallback.
+ */
+function drawCityHall(g: Phaser.GameObjects.Graphics, o: Obstacle): void {
+  const { x, y, width: w, height: h } = o;
+  g.fillStyle(0xd8c9a8, 1).fillRect(x, y, w, h);
+  g.fillStyle(0x6f6a7c, 1).fillRect(x, y, w, h * 0.18); // roof
+  const cx = x + w / 2;
+  g.fillStyle(0xc2b18c, 1).fillTriangle(cx - w * 0.22, y + h * 0.36, cx + w * 0.22, y + h * 0.36, cx, y + h * 0.18);
+  g.fillStyle(0xeee3c8, 1);
+  for (let k = 0; k < 8; k++) g.fillRect(cx - w * 0.2 + (k * w * 0.4) / 7 - 5, y + h * 0.38, 10, h * 0.42);
+  g.fillStyle(0x8a7d62, 1).fillRect(cx - 18, y + h * 0.56, 36, h * 0.24); // door
+  g.fillStyle(0xbfb091, 1);
+  for (let k = 0; k < 3; k++) g.fillRect(x + w * 0.2 - k * 8, y + h * 0.8 + k * (h * 0.066), w * 0.6 + k * 16, h * 0.066 - 2); // steps
+  g.fillStyle(0xb32f3a, 1).fillRect(x + w * 0.12, y + h * 0.3, 10, h * 0.3).fillRect(x + w * 0.86, y + h * 0.3, 10, h * 0.3); // banners
 }
