@@ -5,10 +5,20 @@
   { "id": "pip", "x": 120 }
  ],
  "lines": [
-  { "text": "Velvet Heights. Gray towers, gray suits, and a silence so thick the pigeons walk." },
-  { "speaker": "pip", "text": "[Nobody is humming. Nobody has hummed here in years.]" },
-  { "text": "On every corner a camera turns its head, slowly, left and right, and back again." },
-  { "speaker": "pip", "text": "[Three things. The complaints, the money, and whatever Drone tells his own people. If they are written down, they are here.]" },
-  { "speaker": "pip", "text": "[Walk like a commuter. Look like a commuter. Do not, under any circumstances, whistle.]" }
+  { "text": "Past the last barricade the street climbs into Velvet Heights. Gray towers, gray glass, and gray suits walking in step." },
+  { "text": "A banner hangs across the plaza, three floors high. DRONE AND PARTNERS. FOCUS PAYS." },
+  { "speaker": "pip", "text": "[Focus pays. It doesn't say who it pays.]" },
+  { "text": "Commuters stream past in both directions. Not one of them looks at Pip, or at the trumpet case in his hand." },
+  { "speaker": "pip", "text": "Um. Excuse me. Could you tell me where..." },
+  { "text": "The man keeps walking. So does the next one. A sign on the lamppost reads: HUMMING IS A FORM OF NOT WORKING." },
+  { "speaker": "pip", "text": "[I have never been so invisible. That should be useful. Mostly it feels cold.]" },
+  { "text": "Over the lobby doors a screen glows: DAYS SINCE LAST HUM: 212. Below it, in smaller letters: THANK YOU FOR YOUR OUTPUT." },
+  { "speaker": "pip", "text": "[Somebody wrote that. And a room full of people nodded.]" },
+  { "speaker": "pip", "text": "[I told Jonas the complaints came from here. And that the orders come from somewhere above the Mayor.]" },
+  { "speaker": "pip", "text": "[So somewhere in these towers it's written down. Who wrote the complaints, who paid for it, and what Drone tells his own people.]" },
+  { "speaker": "pip", "text": "I said I wanted to see who lives up here. So. Um. Here I am." },
+  { "text": "Pip tucks the trumpet case under his arm and falls in step with the gray suits, toward the towers." },
+  { "text": "High on the first tower wall, a white camera turns its head. Slowly left, slowly right, and back again." },
+  { "speaker": "pip", "text": "[Nobody here looks at me. Except that.]" }
  ]
 }

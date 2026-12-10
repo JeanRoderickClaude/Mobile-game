@@ -2,13 +2,28 @@
  "stage": "velvet",
  "tone": "gray",
  "cast": [
-  { "id": "pip", "x": 120 }
+  { "id": "pip", "x": 120 },
+  { "id": "teun", "x": 290, "offstage": true }
  ],
  "lines": [
-  { "text": "The service door clicks shut behind Pip. Three folders, held tight against his chest." },
-  { "speaker": "pip", "text": "[The complaints were typed in Drone's own office. The campaign money came from his account. And the reports call the Silence Act a success in output.]" },
-  { "speaker": "pip", "text": "[It was never about noise. It was about us sitting still and working quietly.]" },
-  { "text": "Far off, across the river, somebody is tuning a trumpet." },
-  { "speaker": "pip", "text": "Then we will make the biggest noise this city has ever heard. At city hall." }
+  { "text": "The service door at the back of the last tower clicks shut behind Pip. Three folders are pressed flat against his chest." },
+  { "speaker": "pip", "text": "[Out. With all three. Nobody looked up. Nobody ever looks up here.]" },
+  { "text": "In the shadow of a loading bay, Pip opens the first folder. Noise complaints from Velvet Heights, a thick stack of them." },
+  { "speaker": "pip", "text": "[Every complaint in the same handwriting. Signed by a few dozen neighbors. Not one of them lives in Velvet Heights.]" },
+  { "text": "The second folder. Funding papers: donations to the campaign of Prudence Quill, every one from the same account." },
+  { "speaker": "pip", "text": "[Drone and Partners paid for the Mayor's campaign. Her brother-in-law's company. Right there in a column, neatly added up.]" },
+  { "text": "The third folder. Productivity reports. A line on a chart climbs, a little each month, from the month the streets went quiet." },
+  { "text": "Under the chart, a note in neat type: Output up four percent. Recommendation: continue. Cheerful workers remain a cost." },
+  { "speaker": "pip", "text": "[A cost. Gus singing to his haddock. The Brass Cellar. Teun's drum. Somebody wrote us all down as a cost.]" },
+  { "speaker": "pip", "text": "[Telling Jonas won't do. Telling the Squad won't do. The whole city has to hear this.]" },
+  { "speaker": "pip", "text": "Then we march on city hall. All of us. And we read it out loud." },
+  { "text": "By the loading bay gate, someone sits on an upturned crate, a snare drum on his knees and both hands flat on the skin.", "enter": ["teun"], "if": { "gaveNames": true } },
+  { "speaker": "teun", "text": "Hi, Pip. I waited. I didn't drum once. Not even a little.", "if": { "gaveNames": true } },
+  { "speaker": "teun", "text": "I went round to the people who promised to march. A lot of them aren't answering any more. Doors shut. Curtains closed.", "if": { "gaveNames": true } },
+  { "speaker": "pip", "text": "They'll come. When they hear what's in these files, they'll come.", "if": { "gaveNames": true } },
+  { "speaker": "teun", "text": "Then I'd better bring the drum.", "if": { "gaveNames": true } },
+  { "text": "Outside the service exit the street is empty. Nobody is waiting by the gate.", "if": { "gaveNames": false } },
+  { "speaker": "pip", "text": "[Teun would have been loud enough for this. Loud enough for a whole city.]", "if": { "gaveNames": false } },
+  { "speaker": "pip", "text": "[He's still inside. So I'll carry the files for both of us.]", "if": { "gaveNames": false } }
  ]
 }
