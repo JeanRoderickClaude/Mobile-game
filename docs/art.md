@@ -1,6 +1,6 @@
 # Art style guide
 
-Protest Route is a bold comic with two kinds of light: cold noir in the places Drone and Partners controls, and warm golden-hour light in the places the music has won back. Everything is drawn in code (Phaser Graphics and shapes); the painted dialogue backdrops are the only images. The values below are the ones in the code.
+Tacet is a bold comic with two kinds of light: cold noir in the places Sterling and Partners controls, and warm golden-hour light in the places the music has won back. Everything is drawn in code (Phaser Graphics and shapes); the painted dialogue backdrops are the only images. The values below are the ones in the code.
 
 ## Two zones, two palettes
 
@@ -37,6 +37,21 @@ Keep the two apart. Never use gray in a won zone or warm light in a controlled o
 - Hair goes between the head and the hat. A hat hides the hair under it, so a beanie leaves only spikes and locks showing.
 - Hairstyles: buzz, spiky, mohawk, bob, long, curly, ponytail, bun. Hair colours are bright: pink, teal, lime, violet, orange, blue, red, blonde, ginger, plus black, brown and white.
 
+## Cast names and ids
+
+The game was renamed (Tacet, the city Sordin); the internal ids stayed, so look ids and file names still carry the old names. The full table is in `docs/story.md`.
+
+| Name in the game | Cast id | Look ids that keep the old name |
+|---|---|---|
+| Gil | `gus` | `gus-apron` |
+| Officer Baffle | `mute` | `squad-uniform`, `squad-cap` (the Civic Calm Unit's uniform) |
+| Mayor Vane | `quill` | `quill-suit` |
+| Old Harmon | `jonas` | |
+| Tom | `teun` | |
+| Ms. Tally | `ledger` | `ledger-suit` |
+| Victor Sterling | `drone` | `drone-coat` |
+| Felton Heights (backdrop) | stage `velvet` | `velvet-heights.webp` |
+
 ## The crowd is cheerful
 
 Protestors are a party, not a mob: bright hair, mixed outfits (tees, stripes, hoodies, coats in pink, yellow, lime, purple, coral, sky and the classics), half of them bare-headed, no two next to each other alike. Faces smile: wide eyes with a glint, rosy cheeks, a big smile. Nobody frowns, shouts or clenches; the police are the stiff ones (dark, plain, one big cap).
@@ -47,11 +62,11 @@ The player stays findable: a magenta vest, a white ring, and the hair colour he 
 
 - Side-on and painterly, a wide street or room seen from eye level with the floor in the lower third, so characters (feet on y 452 of a 480-pixel strip) stand on it.
 - Won-back places in warm golden hour light: the harbor and the street at dusk, the cellar's amber lamps.
-- Drone's city in neon noir: rain, wet pavement, glass towers, neon in magenta and cyan.
+- Sterling's city in neon noir: rain, wet pavement, glass towers, neon in magenta and cyan.
 - 1080 by 960 WebP under 300 KB (see `public/backdrops/README.md`).
 - In a gray scene the filter is applied at 60 percent (`PAINTED_GRAY_STRENGTH` in `src/config.ts`), so the neon and golden light survive; the drawn fallback backdrops get the full filter.
 - The foot of every backdrop is darkened by a gradient (50 percent at the bottom, from y 200) so characters stay readable against bright floors.
-- Chapters 1 to 3 use street, harbor, cellar and night-street. velvet-heights (chapter 7, Drone's towers) and city-hall (chapter 8, the march's end) wait for their stages.
+- Chapters 1 to 3 use street, harbor, cellar and night-street. velvet-heights (Felton Heights, chapter 7, Sterling's towers) and city-hall (chapter 8, the march's end) wait for their stages.
 
 ## Checklist for new art
 

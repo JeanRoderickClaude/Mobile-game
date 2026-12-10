@@ -94,7 +94,7 @@ Sizes are in pixels. Tileable means the file repeats; "x only" means it repeats 
 19. `props/car-c.webp`. 64 x 128. Transparent. Same, pale gray station wagon.
     Prompt: as 17, "pale gray station wagon".
 
-20. `props/squad-van.webp`. 64 x 128. Transparent. The Quiet Squad van from above, nose up: white body, a blue stripe along the roof, a roof light bar and a small round sensor dish.
+20. `props/squad-van.webp`. 64 x 128. Transparent. The Civic Calm Unit van from above, nose up: white body, a blue stripe along the roof, a roof light bar and a small round sensor dish.
     Prompt: "Straight top-down view of a white police-style van, nose up, blue stripe along the roof, roof light bar, small round dish on the roof, no text, transparent background, painted game sprite."
 
 21. `props/lamp-head.webp`. 32 x 32. Transparent. A street lamp head seen from above, a dark round housing with a pale lens (code places one at each lamp in the data and draws its light rings).

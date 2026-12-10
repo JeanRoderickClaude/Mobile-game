@@ -18,9 +18,9 @@ export class MenuScene extends Phaser.Scene {
     const cx = GAME_WIDTH / 2;
     this.cameras.main.setBackgroundColor(COLORS.background);
 
-    this.add.text(cx, 130, 'PROTEST', { fontFamily: FONT_BOLD, fontSize: '64px', color: '#ff3fa4', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5);
-    this.add.text(cx, 198, 'ROUTE', { fontFamily: FONT_BOLD, fontSize: '64px', color: '#ffffff', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5);
-    this.add.text(cx, 254, 'Reach the finish. Avoid the police.', { fontFamily: FONT, fontSize: '22px', color: '#b5b7c0' }).setOrigin(0.5);
+    this.add.text(cx, 158, 'TACET', { fontFamily: FONT_BOLD, fontSize: '88px', color: '#ff3fa4', stroke: '#000', strokeThickness: 7 }).setLetterSpacing(6).setOrigin(0.5);
+    // One word: the title sits lower and larger than the old two-line one, with the tagline closer under it.
+    this.add.text(cx, 236, 'Reach the finish. Avoid the police.', { fontFamily: FONT, fontSize: '22px', color: '#b5b7c0' }).setOrigin(0.5);
 
     // The player as they will look in a run.
     this.add.circle(cx, 395, 92, 0xffffff, 0.06);

@@ -19,7 +19,7 @@
  ],
  "lines": [
   {
-   "text": "Past the last plaza the street ends at one final barricade. Beyond it, the gray towers of Velvet Heights rise over the rooftops."
+   "text": "Past the last plaza the street ends at one final barricade. Beyond it, the gray towers of Felton Heights rise over the rooftops."
   },
   {
    "speaker": "pip",
@@ -33,7 +33,7 @@
   },
   {
    "speaker": "ledger",
-   "text": "Good day, Pip. My name is Ms. Ledger. I work for the Mayor's office, which means I work for everyone. Including you."
+   "text": "Good day, Pip. Ms. Tally. I work for the Mayor's office, which means I work for everyone. Including you."
   },
   {
    "speaker": "pip",
@@ -41,19 +41,19 @@
   },
   {
    "speaker": "ledger",
-   "text": "We keep careful records. Your route today was very efficient. It would be a pity to see that spent on noise."
+   "text": "We keep careful records. It's most of what we do. Your route today was very efficient. It would be a pity to spend that on noise."
   },
   {
    "speaker": "quill",
-   "text": "Good day, Port Murmur! The new barricades are there for your comfort. A quiet street is a happy street!"
+   "text": "Good day, Sordin! The new barricades are there for your comfort. A quiet street is a happy street!"
   },
   {
    "speaker": "ledger",
-   "text": "Your friend Teun is with us. He is comfortable. He is also very loud, which makes for a very long file."
+   "text": "Your friend Tom is with us. He is comfortable. He is also very loud, which makes for a very long file."
   },
   {
    "speaker": "ledger",
-   "text": "The march on city hall has organizers. Give me their names, and Teun is free to go. Right now. Nothing more will be asked of you."
+   "text": "The march on city hall has organizers. Give me their names, and Tom is free to go. Right now. Nothing more will be asked of you."
   },
   {
    "speaker": "pip",
@@ -65,7 +65,7 @@
   },
   {
    "speaker": "pip",
-   "text": "[Teun is in there because of me. If I talk, the people out here pay for it instead.]",
+   "text": "[Tom is in there because of me. If I talk, the people out here pay for it instead.]",
    "choices": [
     {
      "text": "Give the names",
@@ -82,13 +82,13 @@
    ]
   },
   {
-   "text": "Pip says the names quietly, one at a time. Ms. Ledger writes each one down and thanks him for every single one.",
+   "text": "Pip says the names quietly, one at a time. Harmon is the second. Ms. Tally writes each one down and thanks him for every single one.",
    "if": {
     "gaveNames": true
    }
   },
   {
-   "text": "The car's other door opens. Teun climbs out, blinking at the daylight, his snare under one arm. The car glides away.",
+   "text": "The car's other door opens. Tom climbs out, blinking at the daylight, his snare under one arm. The car glides away.",
    "enter": [
     "teun"
    ],
@@ -108,7 +108,7 @@
   },
   {
    "speaker": "pip",
-   "text": "[Teun is free. And after today, fewer people will dare to march. I did that too.]",
+   "text": "[I tell him \"not much\". That's a lie. Tom is free, and after today fewer people will dare to march. I did that too.]",
    "if": {
     "gaveNames": true
    }
@@ -122,7 +122,7 @@
   },
   {
    "speaker": "ledger",
-   "text": "A pity. Teun's file stays open, then. Do enjoy Velvet Heights, Pip. It is very calm this time of year.",
+   "text": "A pity. Tom's file stays open, then. Files are patient, Pip. Do enjoy Felton Heights. It is very calm this time of year.",
    "if": {
     "gaveNames": false
    }
@@ -138,7 +138,7 @@
   },
   {
    "speaker": "pip",
-   "text": "[Teun is still inside. I kept quiet, and he pays for it. I will have to be loud enough for both of us.]",
+   "text": "[Tom is still inside. I kept quiet, and he pays for it. I will have to be loud enough for both of us.]",
    "if": {
     "gaveNames": false
    }

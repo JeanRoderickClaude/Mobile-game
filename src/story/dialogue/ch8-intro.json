@@ -9,20 +9,20 @@
  ],
  "lines": [
   { "text": "The harbor quay is packed and very quiet. Fishermen, stall keepers and Cellar regulars stand shoulder to shoulder, all looking at one shy trumpeter." },
-  { "text": "Behind them stands the Quiet Squad's van, borrowed for the day. The paint Pip sprayed on its side hangs over the crowd like a banner.", "if": { "vanTagged": true } },
+  { "text": "At the end of the quay, the Unit's van idles, watching. Nobody ever got the paint off. TURN IT UP faces the crowd like a banner.", "if": { "vanTagged": true } },
   { "speaker": "pip", "text": "[Three folders under my arm. A whole quay of faces. And my mouth has stopped working.]" },
   { "speaker": "jonas", "text": "Go on, son. They came to hear what's in there, not to watch you hold it." },
-  { "speaker": "pip", "text": "Um. Hello. These are from Velvet Heights. The noise complaints. They're all in one handwriting, and nobody who signed them lives there." },
+  { "speaker": "pip", "text": "Um. Hello. These are from Felton Heights. Two hundred noise complaints, all in one handwriting. Nobody at those addresses wrote them." },
   { "text": "A sheet slides out of the second folder. Pip catches it against his knee. Somebody in the front row smiles at him, kindly." },
-  { "speaker": "pip", "text": "Sorry. This one. Drone and Partners paid for the Mayor's campaign. Her brother-in-law's company. It's, um, all added up. In a column." },
+  { "speaker": "pip", "text": "Sorry. This one. Sterling and Partners paid for the Mayor's campaign. Her brother-in-law's company. It's, um, all added up. In a column." },
   { "speaker": "pip", "text": "And the last one says output went up four percent when the streets went quiet. And that cheerful workers remain a cost." },
   { "text": "Nobody laughs. A fish seller at the back repeats the word cost under her breath, and it travels along the quay from mouth to mouth." },
-  { "speaker": "ruby", "text": "Brought my horn, kid, case and all. You carried it for me once. Today it carries for you.", "enter": ["ruby"], "if": { "helpedRuby": true } },
+  { "speaker": "ruby", "text": "Brought my horn, kid. I owe you a song, and today I'm paying.", "enter": ["ruby"], "if": { "helpedRuby": true } },
   { "speaker": "jonas", "text": "Look at them, son. Nobody gave up a single name, so when the call went round, people trusted it. That's why they came.", "if": { "gaveNames": false } },
-  { "speaker": "teun", "text": "I brought the snare. I haven't hit it once. Fewer came than we hoped, Pip. A lot of doors stayed shut.", "enter": ["teun"], "if": { "gaveNames": true } },
+  { "speaker": "teun", "text": "I brought the snare. Haven't hit it once. Fewer came than we hoped, Pip. A lot of doors stayed shut, and Harmon sleeps on a different boat every night now.", "enter": ["teun"], "if": { "gaveNames": true } },
   { "speaker": "quill", "text": "Attention, harbor! This is your Mayor. Gatherings are untidy. Please disperse, in single file, and enjoy the calm!" },
   { "speaker": "pip", "text": "[The old me would have gone home. The old me would have apologized to the loudspeaker.]" },
-  { "speaker": "pip", "text": "No. We're not going home. We march to city hall, all of us, and we read this out loud on the steps." },
+  { "speaker": "pip", "text": "No. We're not dispersing. We march to city hall, like we planned, and we read every page out loud on the steps." },
   { "text": "Pip lifts Grandad's trumpet and plays one long note. Behind him, the whole quay starts to walk.", "tone": "color" }
  ]
 }

@@ -18,11 +18,11 @@
  ],
  "lines": [
   {
-   "text": "Morning in Old Jonas's upturned boat. The stove ticks, the kettle mutters, and Pip has not slept at all."
+   "text": "Morning in Old Harmon's upturned boat. The stove ticks, the kettle mutters, and Pip has not slept at all."
   },
   {
    "speaker": "jonas",
-   "text": "Drink that, son. The Squad spent the night building. There are barricades across every street between this quay and uptown."
+   "text": "Drink that, son. The Unit spent the night building. There are barricades across every street between this quay and uptown."
   },
   {
    "speaker": "pip",
@@ -30,7 +30,7 @@
   },
   {
    "speaker": "jonas",
-   "text": "Walls that move. Some slide shut on a clock. The heavy ones only give when a crowd leans on them. Nobody gets through those alone."
+   "text": "Walls that move. Some slide shut on a clock. The heavy ones only give when a crowd leans on them. So you walk in the crowd."
   },
   {
    "speaker": "pip",
@@ -47,14 +47,14 @@
   },
   {
    "speaker": "ruby",
-   "text": "You carried this all the way here, kid. Thirty years nobody else touched it. I owe you a song, and I pay my debts.",
+   "text": "You carried this through a raid, kid, with whistles behind you. I owe you a song, and I pay my debts.",
    "if": {
     "helpedRuby": true
    }
   },
   {
    "speaker": "jonas",
-   "text": "They have Teun. They won't keep him for his drumming. Soon somebody polite will come with an offer, and they will want names."
+   "text": "They have Tom. They won't keep him for the drumming. Soon somebody polite will come with an offer. They will want names."
   },
   {
    "speaker": "jonas",
@@ -80,15 +80,15 @@
   },
   {
    "speaker": "pip",
-   "text": "[Teun drummed so I could walk away. The least I can do is keep walking.]"
+   "text": "[Tom drummed so I could walk away. The least I can do is keep walking.]"
   },
   {
    "speaker": "pip",
-   "text": "The complaints came from Velvet Heights. The orders come from somewhere above the Mayor. I want to see who lives up there."
+   "text": "On day one, the Unit said Felton Heights filed the complaints. At the Cellar, Baffle said the orders came from above the Mayor. I want to see who lives up there."
   },
   {
    "speaker": "jonas",
-   "text": "Through every barricade in town? Then walk with the crowds, not against them. Where they push, you slip through."
+   "text": "I can tell you who. Victor Sterling. Sterling and Partners. The Mayor's brother-in-law. In this city, that's called a family business."
   },
   {
    "text": "Pip steps out onto the quay. Down the street a steel bar slides across the road with a clang, and the morning goes gray.",

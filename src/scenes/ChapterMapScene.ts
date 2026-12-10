@@ -24,7 +24,7 @@ export class ChapterMapScene extends Phaser.Scene {
     this.add.text(cx, 45, 'Chapters', { fontFamily: FONT_BOLD, fontSize: '32px', color: '#ffffff' }).setOrigin(0.5);
     const balance = new CoinLabel(this, 0, 45, getCoins());
     balance.x = GAME_WIDTH - 20 - balance.labelWidth;
-    this.add.text(cx, 100, 'Port Murmur', { fontFamily: FONT, fontSize: '20px', color: '#b5b7c0' }).setOrigin(0.5);
+    this.add.text(cx, 100, 'Sordin', { fontFamily: FONT, fontSize: '20px', color: '#b5b7c0' }).setOrigin(0.5);
 
     CHAPTERS.forEach((chapter, i) => {
       const y = ROW_TOP + i * ROW_H + ROW_H / 2 - 8;

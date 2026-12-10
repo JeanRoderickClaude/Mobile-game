@@ -369,7 +369,7 @@ export class GameScene extends Phaser.Scene {
       up: K.UP, down: K.DOWN, left: K.LEFT, right: K.RIGHT, w: K.W, a: K.A, s: K.S, d: K.D, shift: K.SHIFT, space: K.SPACE, x: K.X, e: K.E, t: K.T,
     }) as typeof this.keys;
     if (this.level.trumpet && this.sys.game.device.input.touch) this.buildTrumpetButton();
-    if (this.teun) this.buildTeunButton();
+    if (this.teun) this.buildTomButton();
     if (this.marchTeun) this.buildDrumButton();
     this.joystick = new VirtualJoystick(this, (p) => this.onTeunButton(p) || this.onDrumButton(p) || this.onTrumpetButton(p));
 
@@ -482,7 +482,7 @@ export class GameScene extends Phaser.Scene {
     // With Teun in the level the exit opens only when he has caught up with Pip.
     const teunHere = !this.teun || Math.hypot(this.teun.x - this.player.x, this.teun.y - this.player.y) <= TEUN.finishRange;
     const closedMsg = !this.postersUp() ? `Put up ${this.level.posters!.required} posters first` : `Find all ${this.dossiers?.total} files first`;
-    this.closedHint.setText(atFinish && !open ? closedMsg : atFinish && !teunHere ? 'Wait for Teun' : '');
+    this.closedHint.setText(atFinish && !open ? closedMsg : atFinish && !teunHere ? 'Wait for Tom' : '');
     if (atFinish && open && teunHere) {
       if (this.march) this.marchersAtEnd = this.march.countNear(this.player.x, this.player.y, this.march.length + MARCH.finishSlack);
       this.end('complete');
@@ -999,7 +999,7 @@ export class GameScene extends Phaser.Scene {
     if (this.march && !chasing) {
       if (!hasSeenHint(MARCH_FOLLOW_HINT)) {
         markHintSeen(MARCH_FOLLOW_HINT);
-        this.showHint('[They follow me. If I stop, they catch up. If an officer spots them, he cuffs one by one.]');
+        this.showHint('[They follow me. If I stop, they catch up. If an officer spots them, he picks them off one at a time.]');
         return;
       }
       const near = this.bystanders.people.find((p) => Math.hypot(p.character.x - this.player.x, p.character.y - this.player.y) <= MARCH.bystanderHintRange);
@@ -1144,11 +1144,11 @@ export class GameScene extends Phaser.Scene {
     t.forceFollow = this.officers.some((o) => o.chasing || o.searching);
     t.update(dt, this.player.x, this.player.y, PoliceOfficer.nav);
     this.teunHidden = this.crowds.some((c) => c.contains(t.x, t.y) && t.speed <= Math.max(c.speed * HIDE_SPEED_MARGIN, HIDE_SPEED_FLOOR));
-    this.drawTeunButton();
+    this.drawTomButton();
   }
 
   /** Round follow / wait button above the trumpet button on the right, out of the joystick's way. */
-  private buildTeunButton(): void {
+  private buildTomButton(): void {
     const ring = this.add.graphics();
     ring.fillStyle(0x1d1f2b, 0.6).fillCircle(0, 0, 48);
     ring.lineStyle(3, 0x62c6f0, 0.95).strokeCircle(0, 0, 48);
@@ -1163,7 +1163,7 @@ export class GameScene extends Phaser.Scene {
     this.teunButtonKey = 'follow';
     if (!this.sys.game.device.input.touch) {
       this.add
-        .text(GAME_WIDTH / 2, 90, 'T: Teun waits / follows', { fontFamily: 'Arial, sans-serif', fontSize: '15px', color: '#d0d2da', stroke: '#000', strokeThickness: 3 })
+        .text(GAME_WIDTH / 2, 90, 'T: Tom waits / follows', { fontFamily: 'Arial, sans-serif', fontSize: '15px', color: '#d0d2da', stroke: '#000', strokeThickness: 3 })
         .setOrigin(0.5, 0)
         .setScrollFactor(0)
         .setDepth(90);
@@ -1179,7 +1179,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** The button names what a press does now: WAIT while he follows, COME while he waits, CHASE (greyed) while the chase decides. */
-  private drawTeunButton(): void {
+  private drawTomButton(): void {
     const b = this.teunButton;
     const t = this.teun;
     if (!b || !t) return;
@@ -1402,7 +1402,7 @@ export class GameScene extends Phaser.Scene {
     this.drumButton = this.add.container(GAME_WIDTH - 78, GAME_HEIGHT - 222, [ring, drum, word]).setScrollFactor(0).setDepth(95);
     if (!this.sys.game.device.input.touch) {
       this.add
-        .text(GAME_WIDTH / 2, 90, 'T: Teun drums', { fontFamily: 'Arial, sans-serif', fontSize: '15px', color: '#d0d2da', stroke: '#000', strokeThickness: 3 })
+        .text(GAME_WIDTH / 2, 90, 'T: Tom drums', { fontFamily: 'Arial, sans-serif', fontSize: '15px', color: '#d0d2da', stroke: '#000', strokeThickness: 3 })
         .setOrigin(0.5, 0)
         .setScrollFactor(0)
         .setDepth(90);

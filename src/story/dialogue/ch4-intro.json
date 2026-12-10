@@ -27,7 +27,7 @@
   },
   {
    "speaker": "ruby",
-   "text": "Listen to that, kid. Thirty years I've waited for a room this full."
+   "text": "You warned me, kid. I heard you. Then I looked at this room and decided I'm too old to be scared of a van."
   },
   {
    "speaker": "pip",
@@ -37,7 +37,7 @@
    "text": "Upstairs, something heavy hits the door with no handle. It does not knock twice."
   },
   {
-   "text": "The door gives way. Flashlight-white light pours down the stairs, and the colors drain out of the room.",
+   "text": "The door gives way. White flashlight beams pour down the stairs, and the colors drain out of the room.",
    "tone": "gray",
    "enter": [
     "hush",
@@ -46,23 +46,23 @@
   },
   {
    "speaker": "hush",
-   "text": "Brass Cellar. Unlicensed amplification, Section 9, Subsection Hum. Nobody leaves. Nobody plays. Nobody hums."
+   "text": "Brass Cellar. Unlicensed amplification, Section 4, Subsection Hum. Nobody leaves. Nobody plays. Nobody hums."
   },
   {
    "speaker": "mute",
-   "text": "Sergeant, the raid order did not come from the Mayor's office. It came from above that. I do not know who is above that."
+   "text": "Sergeant, the raid order didn't come from the Mayor's office. It came from above that. I don't know who is above that."
   },
   {
    "speaker": "hush",
-   "text": "Above the Mayor is only the law, Mute. Stay calm. Stay measured."
+   "text": "Above the Mayor is only the law, Baffle. Stay calm. Stay measured."
   },
   {
    "speaker": "ruby",
-   "text": "Pip. Look at me. Behind the coat rack is a back door onto Fish Lane. Nobody's watching it yet."
+   "text": "Pip. Look at me. Behind the coat rack there's a back door onto Fish Lane. Nobody's watching it yet."
   },
   {
    "speaker": "ruby",
-   "text": "Go to the harbor. Old Jonas keeps a room by the water. My horn case is by that door. Take it if you can carry it, and leave it if you can't."
+   "text": "Go to the harbor. Old Harmon keeps a room by the water. My horn case is by that door. Take it if you can carry it. Leave it if you can't."
   },
   {
    "speaker": "pip",
@@ -70,15 +70,15 @@
   },
   {
    "speaker": "ruby",
-   "text": "They run faster than you, so don't try to outrun them. But they can't see round a corner. Break their sight, then lose yourself in a crowd."
+   "text": "I've been thrown out of better places than this. Everyone in this room knows six ways out. You know one. Use it."
   },
   {
    "speaker": "ruby",
-   "text": "The whole room is about to pour into the streets. Walk in the middle of them and nobody looks twice."
+   "text": "They run faster than you, so don't race them. But they can't see round a corner. Break their sight, then lose yourself in a crowd."
   },
   {
    "speaker": "ruby",
-   "text": "I've been thrown out of better places than this. Go."
+   "text": "The whole room is about to pour into the streets. Walk in the middle and nobody looks twice. Go."
   },
   {
    "speaker": "pip",

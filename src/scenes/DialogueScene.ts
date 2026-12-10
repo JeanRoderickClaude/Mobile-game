@@ -372,7 +372,7 @@ function drawStage(scene: Phaser.Scene, stage: StageName): Phaser.GameObjects.Co
     g.fillStyle(0x2b2f36, 1).fillRect(90, 118, 6, 40).fillRect(270, 118, 6, 40);
     g.fillStyle(0x1f2a3a, 1).fillRect(40, 48, 290, 74);
     g.lineStyle(3, 0xc9d3de, 1).strokeRect(40, 48, 290, 74);
-    backdrop.add(scene.add.text(185, 72, 'DRONE & PARTNERS', { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '22px', color: '#e8eef5' }).setOrigin(0.5));
+    backdrop.add(scene.add.text(185, 72, 'STERLING & PARTNERS', { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '22px', color: '#e8eef5' }).setOrigin(0.5));
     backdrop.add(scene.add.text(185, 102, 'Focus pays.', { fontFamily: 'Arial, sans-serif', fontSize: '18px', color: '#9fb3c8' }).setOrigin(0.5));
     g.fillStyle(0x8d8f99, 1).fillRect(0, 392, w, STAGE_H - 392); // pavement
     g.fillStyle(0x767884, 1).fillRect(0, 392, w, 6);
@@ -394,7 +394,7 @@ function drawStage(scene: Phaser.Scene, stage: StageName): Phaser.GameObjects.Co
     g.fillStyle(0x0d111c, 1).fillRect(258, 300, 5, 92).fillRoundedRect(240, 286, 42, 22, 4);
     g.fillStyle(0x2b2f36, 1).fillRect(80, 122, 5, 26).fillRect(250, 122, 5, 26);
     g.fillStyle(0x1a2230, 1).fillRect(40, 60, 250, 64);
-    backdrop.add(scene.add.text(165, 82, 'DRONE & PARTNERS', { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '19px', color: '#9fb3c8' }).setOrigin(0.5));
+    backdrop.add(scene.add.text(165, 82, 'STERLING & PARTNERS', { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '19px', color: '#9fb3c8' }).setOrigin(0.5));
     backdrop.add(scene.add.text(165, 108, 'Focus pays.', { fontFamily: 'Arial, sans-serif', fontSize: '15px', color: '#6d8199' }).setOrigin(0.5));
     backdrop.add(scene.add.text(261, 297, 'TRAM', { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '11px', color: '#e8e4c8' }).setOrigin(0.5));
     g.fillStyle(0x3a3f4a, 1).fillRect(0, 392, w, STAGE_H - 392); // pavement
@@ -410,7 +410,7 @@ function drawStage(scene: Phaser.Scene, stage: StageName): Phaser.GameObjects.Co
       g.fillStyle(0x6c7684, 1);
     }
     g.fillStyle(0x2f3642, 1).fillRect(150, 120, 200, 50);
-    backdrop.add(scene.add.text(250, 145, 'DRONE & PARTNERS', { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '17px', color: '#e8eef5' }).setOrigin(0.5));
+    backdrop.add(scene.add.text(250, 145, 'STERLING & PARTNERS', { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '17px', color: '#e8eef5' }).setOrigin(0.5));
     g.fillStyle(0x9a9ca4, 1).fillRect(0, 392, w, STAGE_H - 392); // plaza paving
     g.fillStyle(0x84868e, 1);
     for (let x = 0; x < w; x += 60) g.fillRect(x, 392, 2, STAGE_H - 392);

@@ -206,7 +206,7 @@ const FEATURES = [
   { key: 'cameras', name: 'security cameras', has: (l) => l.cameras, text: /camera/i, where: /camera/i },
   { key: 'dossiers', name: 'dossiers', has: (l) => l.dossiers, text: /\bfiles?\b/i, where: /dossier|files/i },
   { key: 'barricades', name: 'moving barricades', has: (l) => l.barricades, text: /barricade|\bCROWD\b/, where: /barricade/i },
-  { key: 'teun', name: 'Teun', has: (l) => l.teun, text: [/teun/i, /\bWAIT\b|\bCOME\b|\bRUN\b/], where: /teun/i },
+  { key: 'teun', name: 'Tom', has: (l) => l.teun, text: [/teun|\bTom\b/i, /\bWAIT\b|\bCOME\b|\bRUN\b/], where: /[Tt]eun|Tom/ },
   { key: 'case', name: "Ruby's case", has: (l) => l.instrumentCase, text: /\bcase\b|PICK UP|\bDROP\b/, where: /case/i },
   { key: 'posters', name: 'posters and tags', has: (l) => l.posters || l.tags, text: /poster|hold still|CLOSED/i, where: /poster|stand/i },
   { key: 'trumpet', name: 'the trumpet', has: (l) => l.trumpet, text: /music/i, where: /noise|trumpet/i },
@@ -274,7 +274,7 @@ function codeLine(s, note) {
 }
 
 // Header and contents.
-w('# Protest Route: game script');
+w('# Tacet: game script');
 w();
 w(`Generated ${today} from commit ${commit} by tools/export-script.mjs (npm run script). Do not edit by hand.`);
 w();
@@ -383,7 +383,7 @@ for (const [ci, ch] of chapters.entries()) {
       for (const [key, n] of g) w(`- The level places ${n} extra entr${n === 1 ? 'y' : 'ies'} only if ${key}.`);
     }
     for (const m of mods) w(`- The level's tuning changes when ${conditionWords(m.if)} (${Object.keys(m).filter((k) => k !== 'if').join(', ')}).`);
-    if (level?.march) w('- The march: its starting size reads vanTagged and gaveNames; Teun walks with it only if gaveNames is true and Ma Ruby only if helpedRuby is true. These change no text.');
+    if (level?.march) w('- The march: its starting size reads vanTagged and gaveNames; Tom walks with it only if gaveNames is true and Ma Ruby only if helpedRuby is true. These change no text.');
     if (ch.endings) w(`- The ending is picked by the marchers at the finish, not by a flag: Big Noise at ${th.bigNoise} or more, Standoff at ${th.standoff} or more, otherwise Silenced. Each ending scene also reads gaveNames and helpedRuby.`);
     w();
   }
