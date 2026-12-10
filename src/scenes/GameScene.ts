@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import {
   ASSIST_ANGLE_DEG, ASSIST_BREAK_STRENGTH, ASSIST_FLOOR_FACTOR, ASSIST_PACE_MAX, ASSIST_PACE_MIN, ASSIST_SETTLE_DIST, CHARACTER_SCALE, COIN_PICKUP_RADIUS, DIFFICULTIES, type Difficulty, COLORS, GAME_WIDTH, HIDDEN_DETECTION_RATE, HIDE_SPEED_FLOOR, HIDE_SPEED_MARGIN,
   NOISE_WALK_FACTOR, OFFICER_RADIUS, POSTER_ZONE, PLAYER_RADIUS, PLAYER_SPEED, SUSPICION_DECAY, WALK_FACTOR, RING_INTERVAL_MS, RING_LIFE_MS, TRUMPET_SPEED_FACTOR, GAME_HEIGHT,
-  CASE_DRAIN_FACTOR, CASE_REACH, CASE_SPEED_FACTOR, TEUN, CAMERAS,
+  CASE_DRAIN_FACTOR, CASE_REACH, CASE_SPEED_FACTOR, TEUN, CAMERAS, CUFF_TIME, MARCH, MARCH_BASE, MARCH_BONUS_NO_NAMES, MARCH_BONUS_VANTAGGED,
 } from '../config';
 import { SecurityCamera } from '../entities/SecurityCamera';
 import { Dossiers } from '../entities/Dossiers';
@@ -12,6 +12,7 @@ import { Character } from '../entities/Character';
 import { Coin } from '../entities/Coin';
 import { drawCase, makeCaseImage } from '../entities/CaseItem';
 import { Crowd } from '../entities/Crowd';
+import { MarchCrowd, type Marcher } from '../entities/MarchCrowd';
 import { inkify } from '../entities/ink';
 import { PoliceOfficer } from '../entities/PoliceOfficer';
 import { Teun } from '../entities/Teun';
@@ -19,7 +20,7 @@ import { LEVELS } from '../levels';
 import { resolveLevel } from '../levels/resolve';
 import type { Point, Rect, ResolvedLevel } from '../levels/types';
 import type { Flags } from '../story/flags';
-import { CHAPTERS, isPlayable, pickScene } from '../story/story';
+import { CHAPTERS, castLook, isPlayable, pickScene } from '../story/story';
 import { finishBonus } from '../systems/economy';
 import { slideAxis } from '../systems/geometry';
 import { drawObstacle, paintStreet } from '../systems/street';
@@ -40,6 +41,9 @@ import type { ResultData } from './ResultScene';
 const NOISE_HINT = 'noise-target';
 /** Id in the save's hintsSeen for the card shown the first time a security camera is on screen (chapter 7). */
 const CAMERA_HINT = 'camera-calls';
+/** Ids in the save's hintsSeen for chapter 8's march cards: when the march first starts, and the first time Pip is near standing bystanders. */
+const MARCH_FOLLOW_HINT = 'march-follow';
+const MARCH_TRUMPET_HINT = 'march-trumpet';
 
 export interface GameSceneData {
   levelIndex?: number;
@@ -151,6 +155,24 @@ export class GameScene extends Phaser.Scene {
   /** Chapter 7: the dossiers and the "Files n/3" counter. */
   private dossiers: Dossiers | null = null;
   private filesText: Phaser.GameObjects.Text | null = null;
+  /** Chapter 8: the march, its allies (Teun with his DRUM, Ruby's horn), officers busy with a marcher, and the HUD counter. */
+  private flags: Flags = {};
+  private march: MarchCrowd | null = null;
+  private marchTeun: Teun | null = null;
+  private marchRuby = false;
+  private marchJobs = new Map<PoliceOfficer, { m: Marcher; ms: number; cuffing: boolean }>();
+  private noticingPip: PoliceOfficer[] = [];
+  private marchText: Phaser.GameObjects.Text | null = null;
+  private marchShown = -1;
+  private drumButton: Phaser.GameObjects.Container | null = null;
+  private drumKey = '';
+  private drumCooldown = 0;
+  private pressJoined = 0;
+  private wasPlaying = false;
+  private marchersAtEnd = 0;
+  /** Read by the balance tools: marchers cuffed and bystanders who joined this run. */
+  marchCuffed = 0;
+  marchJoined = 0;
 
   constructor() {
     super('game');
@@ -159,7 +181,8 @@ export class GameScene extends Phaser.Scene {
   init(data: GameSceneData): void {
     this.levelIndex = data.levelIndex ?? 0;
     this.chapterIndex = data.chapterIndex;
-    this.level = resolveLevel(LEVELS[this.levelIndex], data.flags ?? getFlags());
+    this.flags = data.flags ?? getFlags();
+    this.level = resolveLevel(LEVELS[this.levelIndex], this.flags);
     this.difficulty = data.difficulty ?? getDifficulty();
     this.catchTimeMs = DIFFICULTIES[this.difficulty].catchTimeMs * this.level.catchTimeFactor;
     this.assisting = false;
@@ -204,6 +227,21 @@ export class GameScene extends Phaser.Scene {
     this.cameraAlarms = 0;
     this.dossiers = null;
     this.filesText = null;
+    this.march = null;
+    this.marchTeun = null;
+    this.marchRuby = false;
+    this.marchJobs = new Map();
+    this.noticingPip = [];
+    this.marchText = null;
+    this.marchShown = -1;
+    this.drumButton = null;
+    this.drumKey = '';
+    this.drumCooldown = 0;
+    this.pressJoined = 0;
+    this.wasPlaying = false;
+    this.marchersAtEnd = 0;
+    this.marchCuffed = 0;
+    this.marchJoined = 0;
     const cfg = DIFFICULTIES[this.difficulty];
     this.chaseLostMs = 0;
     PoliceOfficer.nav = new NavGrid(this.level.width, this.level.height, this.level.obstacles);
@@ -254,6 +292,7 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.startFollow(this.player, true, 1, 0.15);
     if (this.level.teun) this.teun = new Teun(this, this.level.teun.x, this.level.teun.y, !!this.level.night, TEUN.restlessSec * (TEUN.restlessFactor[this.difficulty] ?? 1) * 1000);
 
+    if (this.level.march) this.buildMarch();
     if (this.level.instrumentCase) this.buildCase();
     this.meter = new Bar(this, 40);
     this.staminaBar = new Bar(this, 40);
@@ -267,7 +306,8 @@ export class GameScene extends Phaser.Scene {
     }) as typeof this.keys;
     if (this.level.trumpet && this.sys.game.device.input.touch) this.buildTrumpetButton();
     if (this.teun) this.buildTeunButton();
-    this.joystick = new VirtualJoystick(this, (p) => this.onTeunButton(p) || this.onTrumpetButton(p));
+    if (this.marchTeun) this.buildDrumButton();
+    this.joystick = new VirtualJoystick(this, (p) => this.onTeunButton(p) || this.onDrumButton(p) || this.onTrumpetButton(p));
 
     this.timerText = this.add
       .text(16, 14, '', { fontFamily: 'Arial, sans-serif', fontSize: '26px', color: COLORS.text, stroke: '#000', strokeThickness: 4 })
@@ -300,6 +340,7 @@ export class GameScene extends Phaser.Scene {
         .setDepth(90);
       this.updateFilesText();
     }
+    if (this.march) this.buildMarchCounter();
     this.closedHint = this.add
       .text(GAME_WIDTH / 2, 890, '', { fontFamily: 'Arial, sans-serif', fontSize: '20px', color: '#ffd23f', stroke: '#000', strokeThickness: 4 })
       .setOrigin(0.5)
@@ -322,7 +363,7 @@ export class GameScene extends Phaser.Scene {
     if (this.level.noir || this.level.night) {
       // Everything in the world goes into the filtered layer, except Pip, his
       // suspicion bar and hidden icon (always in colour) and the HUD (scroll factor 0).
-      const keep = new Set<Phaser.GameObjects.GameObject>([this.player, ...this.meter.objects, ...this.staminaBar.objects, this.hiddenIcon, ...this.spots.overlay, ...(this.teun?.objects ?? []), ...this.camBar.objects, ...this.secCams.flatMap((c) => c.objects), ...(this.dossiers?.objects ?? [])]);
+      const keep = new Set<Phaser.GameObjects.GameObject>([this.player, ...this.meter.objects, ...this.staminaBar.objects, this.hiddenIcon, ...this.spots.overlay, ...(this.teun?.objects ?? []), ...this.camBar.objects, ...this.secCams.flatMap((c) => c.objects), ...(this.dossiers?.objects ?? []), ...(this.march?.objects ?? []), ...(this.marchTeun?.objects ?? []), ...(this.march ? this.officers.map((o) => o.liftSprite(29.47)) : [])]);
       const world = this.children.list.filter((o) => !keep.has(o) && (o as unknown as { scrollFactorX?: number }).scrollFactorX !== 0);
       const cfg = DIFFICULTIES[this.difficulty];
       const night = this.level.night ? { lamps: this.level.night.lights, darkness: cfg.darkness, pipRadius: cfg.pipLightRadius, width: this.level.width, height: this.level.height } : null;
@@ -349,17 +390,20 @@ export class GameScene extends Phaser.Scene {
     this.updateTeun(dt);
     this.updateTrumpet(dt);
     this.movePlayer(dt);
+    this.updateMarch(dt);
     this.collectCoins();
     this.collectDossiers();
     for (const o of this.officers) o.update(dt);
     for (const c of this.crowds) c.update(dt);
     const cfg = DIFFICULTIES[this.difficulty];
-    this.bystanders.update(dt, this.player.x, this.player.y, this.playing, this.hearingRadius, cfg.lingerMs);
+    // In the march the trumpet does not gather bystanders around Pip: the ones in reach join the march instead (updateMarch).
+    this.bystanders.update(dt, this.player.x, this.player.y, this.playing && !this.march, this.hearingRadius, cfg.lingerMs);
     this.updateSpots(dt);
     this.noir?.update(dt, this.cameras.main.worldView, this.player.x, this.player.y, this.soundOn, this.hearingRadius, this.rings, RING_LIFE_MS, this.officers, this.soundSrc);
     this.atmosphere?.update(dt);
     this.updateDetection(dt);
     this.updateCameras(dt);
+    this.updateMarchOfficers(dt);
     this.updateHints(dt);
 
     this.timerText.setText(formatTime(this.elapsedMs));
@@ -374,7 +418,10 @@ export class GameScene extends Phaser.Scene {
     const teunHere = !this.teun || Math.hypot(this.teun.x - this.player.x, this.teun.y - this.player.y) <= TEUN.finishRange;
     const closedMsg = !this.postersUp() ? `Put up ${this.level.posters!.required} posters first` : `Find all ${this.dossiers?.total} files first`;
     this.closedHint.setText(atFinish && !open ? closedMsg : atFinish && !teunHere ? 'Wait for Teun' : '');
-    if (atFinish && open && teunHere) this.end('complete');
+    if (atFinish && open && teunHere) {
+      if (this.march) this.marchersAtEnd = this.march.countNear(this.player.x, this.player.y, this.march.length + MARCH.finishSlack);
+      this.end('complete');
+    }
   }
 
   private movePlayer(dt: number): void {
@@ -520,6 +567,7 @@ export class GameScene extends Phaser.Scene {
       this.bystanders.hides(x, y, this.playerSpeed);
     // Who notices Pip this frame. Searching officers only notice a hidden player (crowd, or dark at night) at close range.
     const noticingPip = this.officers.filter((o) => o.notices(x, y, this.blockers, this.hidden));
+    this.noticingPip = noticingPip;
     // Teun is seen by the same rules (cones, night range, crowds, close range for searchers).
     const teun = this.teun;
     const noticingTeun = teun ? this.officers.filter((o) => o.notices(teun.x, teun.y, this.blockers, this.teunHidden)) : [];
@@ -682,7 +730,8 @@ export class GameScene extends Phaser.Scene {
   /** Hearing radius for the trumpet: larger at night, when sound carries further. */
   private get hearingRadius(): number {
     const cfg = DIFFICULTIES[this.difficulty];
-    return cfg.hearingRadius * (this.level.night ? cfg.nightHearingFactor : 1);
+    // Ma Ruby's horn in the march carries the trumpet further.
+    return cfg.hearingRadius * (this.level.night ? cfg.nightHearingFactor : 1) * (this.marchRuby ? MARCH.rubyReachFactor : 1);
   }
 
   private get alertRadius(): number {
@@ -817,9 +866,10 @@ export class GameScene extends Phaser.Scene {
     if (!this.level.trumpet && !this.teun) return;
     const cfg = DIFFICULTIES[this.difficulty];
     this.playing = !!this.level.trumpet && !this.carrying && (this.trumpetOverride || this.keys.space.isDown || this.trumpetPointer !== null);
-    // Teun's drum is trumpet noise from where he stands, noiseStrength times as loud.
-    const drum = this.teun !== null && this.teun.drumming;
-    const source = drum ? this.teun!.body : this.player;
+    // Teun's drum is trumpet noise from where he stands, noiseStrength times as loud (chapter 5's Teun, or chapter 8's on the DRUM button).
+    const drummer = this.teun ?? this.marchTeun;
+    const drum = drummer !== null && drummer.drumming;
+    const source = drum ? drummer!.body : this.player;
     this.soundOn = this.playing || drum;
     this.soundSrc.x = source.x;
     this.soundSrc.y = source.y;
@@ -877,6 +927,20 @@ export class GameScene extends Phaser.Scene {
       }
     }
     const chasing = this.officers.some((o) => o.chasing || o.searching);
+    // The march: how it follows, then (the first time Pip is near standing bystanders) how the trumpet recruits.
+    if (this.march && !chasing) {
+      if (!hasSeenHint(MARCH_FOLLOW_HINT)) {
+        markHintSeen(MARCH_FOLLOW_HINT);
+        this.showHint('[They follow me. If I stop, they catch up. If an officer spots them, he cuffs one by one.]');
+        return;
+      }
+      const near = this.bystanders.people.find((p) => Math.hypot(p.character.x - this.player.x, p.character.y - this.player.y) <= MARCH.bystanderHintRange);
+      if (near && !hasSeenHint(MARCH_TRUMPET_HINT)) {
+        markHintSeen(MARCH_TRUMPET_HINT);
+        this.showHint("[Those people are listening. If I play the trumpet near them, they'll join the march.]", { x: near.character.x, y: near.character.y }, 'PLAY');
+        return;
+      }
+    }
     // The first camera on screen: cameras call guards, they do not catch.
     if (this.secCams.length && !chasing && !hasSeenHint(CAMERA_HINT)) {
       const view = this.cameras.main.worldView;
@@ -1060,6 +1124,185 @@ export class GameScene extends Phaser.Scene {
     b.setAlpha(key === 'forced' ? 0.5 : 1);
   }
 
+  /**
+   * Chapter 8: the march starts around and behind Pip: MARCH_BASE marchers, more with vanTagged and with gaveNames
+   * false. With gaveNames true Teun walks with it (the DRUM button); with helpedRuby true Ma Ruby does, and her horn
+   * carries the trumpet MARCH.rubyReachFactor times further.
+   */
+  private buildMarch(): void {
+    const f = this.flags;
+    const count = MARCH_BASE + (f.vanTagged === true ? MARCH_BONUS_VANTAGGED : 0) + (f.gaveNames === false ? MARCH_BONUS_NO_NAMES : 0);
+    this.marchRuby = f.helpedRuby === true;
+    const { x, y } = this.level.start;
+    this.march = new MarchCrowd(this, x, y, count, { x: 0, y: 1 }, PoliceOfficer.nav!, this.blockers, this.level, this.marchRuby ? [castLook('ruby')] : []);
+    if (f.gaveNames === true) this.marchTeun = new Teun(this, x + 34, y + 30, !!this.level.night);
+  }
+
+  /** The march follows Pip; Teun follows and drums on call; bystanders in reach of the trumpet join, up to a limit per press. */
+  private updateMarch(dt: number): void {
+    const march = this.march;
+    if (!march) return;
+    march.update(dt, this.player.x, this.player.y);
+    const t = this.marchTeun;
+    if (t) {
+      this.drumCooldown = Math.max(0, this.drumCooldown - dt);
+      if (Phaser.Input.Keyboard.JustDown(this.keys.t)) this.callDrum();
+      t.update(dt, this.player.x, this.player.y, PoliceOfficer.nav);
+      this.drawDrumButton();
+    }
+    if (this.playing && !this.wasPlaying) this.pressJoined = 0;
+    this.wasPlaying = this.playing;
+    if (this.playing && this.pressJoined < MARCH.joinPerPress) {
+      const { x, y } = this.player;
+      const reach = this.hearingRadius;
+      const people = this.bystanders.people;
+      const near = people.filter((p) => Math.hypot(p.character.x - x, p.character.y - y) <= reach).sort((a, b) => Math.hypot(a.character.x - x, a.character.y - y) - Math.hypot(b.character.x - x, b.character.y - y));
+      for (const p of near.slice(0, MARCH.joinPerPress - this.pressJoined)) {
+        people.splice(people.indexOf(p), 1);
+        march.join(p.character);
+        this.pressJoined++;
+        this.marchJoined++;
+      }
+    }
+    this.updateMarchText();
+  }
+
+  /**
+   * Officers and the march. An officer on patrol (or walking back to it) who sees a marcher, and not Pip, walks to
+   * the nearest marcher he sees and cuffs him over CUFF_TIME; the marcher then walks off the level and no longer
+   * counts, and the officer walks back. Officers on a noise, chase or search take no marcher; a chase or a noise call
+   * breaks off a cuffing, and the marcher gets up and rejoins.
+   */
+  private updateMarchOfficers(dt: number): void {
+    const march = this.march;
+    if (!march) return;
+    const cuffMs = CUFF_TIME[this.difficulty] ?? CUFF_TIME.normal;
+    for (const [o, job] of this.marchJobs) {
+      const m = job.m;
+      if (!o.onMarcher) {
+        if (job.cuffing) march.getUp(m);
+        m.claimed = false;
+        this.marchJobs.delete(o);
+        continue;
+      }
+      job.ms += dt;
+      if (!job.cuffing) {
+        if (m.state !== 'march' || job.ms > MARCH.officerGiveUpMs) {
+          m.claimed = false;
+          o.endMarcher();
+          this.marchJobs.delete(o);
+        } else if (Math.hypot(o.x - m.ch.x, o.y - m.ch.y) <= MARCH.cuffReach) {
+          o.startCuff(m.ch.x, m.ch.y);
+          march.knockDown(m);
+          job.cuffing = true;
+          job.ms = 0;
+        } else {
+          o.followMarcher(m.ch.x, m.ch.y);
+        }
+      } else if (job.ms >= cuffMs) {
+        march.cuff(m);
+        this.marchCuffed++;
+        o.endMarcher();
+        this.marchJobs.delete(o);
+      }
+    }
+    for (const o of this.officers) {
+      if (this.marchJobs.has(o) || !o.canTakeMarcher || this.noticingPip.includes(o)) continue;
+      let best: Marcher | null = null;
+      let bestD = Infinity;
+      for (const m of march.targets()) {
+        const d = Math.hypot(m.ch.x - o.x, m.ch.y - o.y);
+        if (d < bestD && o.canSee(m.ch.x, m.ch.y, this.blockers)) {
+          best = m;
+          bestD = d;
+        }
+      }
+      if (!best) continue;
+      best.claimed = true;
+      o.goToMarcher(best.ch.x, best.ch.y);
+      this.marchJobs.set(o, { m: best, ms: 0, cuffing: false });
+    }
+    this.updateMarchText();
+  }
+
+  /** Read by the balance tools. */
+  get marchInfo(): { count: number; cuffed: number; joined: number; atEnd: number } {
+    return { count: this.march?.count ?? 0, cuffed: this.marchCuffed, joined: this.marchJoined, atEnd: this.marchersAtEnd };
+  }
+
+  /** "Marchers n" with a three-heads icon, under the coin count. */
+  private buildMarchCounter(): void {
+    const g = this.add.graphics().setScrollFactor(0).setDepth(90);
+    g.fillStyle(0x1d1f2b, 0.85).fillRoundedRect(16, 92, 34, 24, 8);
+    g.lineStyle(2, 0xff8fc8, 1).strokeRoundedRect(16, 92, 34, 24, 8);
+    g.fillStyle(0xff8fc8, 1).fillCircle(24, 105, 4).fillCircle(42, 105, 4);
+    g.fillStyle(0xffffff, 1).fillCircle(33, 102, 5);
+    this.marchText = this.add
+      .text(58, 92, '', { fontFamily: 'Arial, sans-serif', fontSize: '20px', color: COLORS.text, stroke: '#000', strokeThickness: 4 })
+      .setScrollFactor(0)
+      .setDepth(90);
+    this.updateMarchText();
+  }
+
+  private updateMarchText(): void {
+    const n = this.march?.count ?? 0;
+    if (!this.marchText || n === this.marchShown) return;
+    const up = this.marchShown >= 0 && n > this.marchShown;
+    this.marchShown = n;
+    this.marchText.setText(`Marchers ${n}`).setColor(up ? '#7be08f' : COLORS.text);
+    this.tweens.killTweensOf(this.marchText);
+    this.marchText.setScale(1);
+    this.tweens.add({ targets: this.marchText, scale: 1.2, duration: 110, yoyo: true, onComplete: () => this.marchText?.setColor(COLORS.text) });
+  }
+
+  /** Teun drums now, if the DRUM button has cooled down. */
+  private callDrum(): void {
+    if (!this.marchTeun || this.drumCooldown > 0) return;
+    this.marchTeun.drumOnCall(TEUN.drumSec * 1000);
+    this.drumCooldown = MARCH.drumCooldownMs;
+  }
+
+  /** Round DRUM button where chapter 5's follow / wait button sits, above the trumpet button. */
+  private buildDrumButton(): void {
+    const ring = this.add.graphics();
+    ring.fillStyle(0x1d1f2b, 0.6).fillCircle(0, 0, 48);
+    ring.lineStyle(3, 0x62c6f0, 0.95).strokeCircle(0, 0, 48);
+    const drum = inkify(this.add.graphics(), 1.5);
+    drum.fillStyle(0xc0392b, 1).fillRoundedRect(-14, -12, 28, 17, 4);
+    drum.fillStyle(0xf4f4f4, 1).fillEllipse(0, -12, 28, 10);
+    drum.fillStyle(0xd9b36c, 1).fillRect(-14, -22, 10, 4).fillRect(4, -22, 10, 4);
+    drum.setPosition(0, -6);
+    const word = this.add.text(0, 24, 'DRUM', { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '16px', color: '#62c6f0', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
+    this.drumButton = this.add.container(GAME_WIDTH - 78, GAME_HEIGHT - 222, [ring, drum, word]).setScrollFactor(0).setDepth(95);
+    if (!this.sys.game.device.input.touch) {
+      this.add
+        .text(GAME_WIDTH / 2, 90, 'T: Teun drums', { fontFamily: 'Arial, sans-serif', fontSize: '15px', color: '#d0d2da', stroke: '#000', strokeThickness: 3 })
+        .setOrigin(0.5, 0)
+        .setScrollFactor(0)
+        .setDepth(90);
+    }
+  }
+
+  private onDrumButton(p: Phaser.Input.Pointer): boolean {
+    const b = this.drumButton;
+    if (!b || Math.hypot(p.x - b.x, p.y - b.y) > 54) return false;
+    this.callDrum();
+    this.tweens.add({ targets: b, scale: 0.9, duration: 70, yoyo: true });
+    return true;
+  }
+
+  /** DRUM when ready; while cooling down, greyed with the seconds left. */
+  private drawDrumButton(): void {
+    const b = this.drumButton;
+    if (!b) return;
+    const left = Math.ceil(this.drumCooldown / 1000);
+    const key = left > 0 ? `${left}` : 'ready';
+    if (key === this.drumKey) return;
+    this.drumKey = key;
+    (b.list[2] as Phaser.GameObjects.Text).setText(left > 0 ? `${left}s` : 'DRUM');
+    b.setAlpha(left > 0 ? 0.5 : 1);
+  }
+
   /** Ruby's case: the image on the ground, the one Pip carries, and the hint. */
   private buildCase(): void {
     const c = this.level.instrumentCase!;
@@ -1138,6 +1381,7 @@ export class GameScene extends Phaser.Scene {
       hasNextLevel: this.levelIndex + 1 < LEVELS.length,
       chapterIndex: this.chapterIndex,
       hasNextChapter: this.chapterIndex !== undefined && isPlayable(this.chapterIndex + 1),
+      marchers: this.march && outcome === 'complete' ? this.marchersAtEnd : undefined,
     };
     const outro = chapter && outcome === 'complete' ? pickScene(chapter.outro) : undefined;
     if (outro) this.scene.launch('dialogue', { dialogueId: outro.id, overlay: true, then: { key: 'result', data, launch: true } });

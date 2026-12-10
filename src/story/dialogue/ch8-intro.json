@@ -1,0 +1,15 @@
+{
+ "stage": "harbor",
+ "tone": "gray",
+ "cast": [
+  {
+   "id": "pip",
+   "x": 120
+  }
+ ],
+ "lines": [
+  {
+   "text": "On the harbor quay people gather behind Pip and the files. The march on city hall starts here."
+  }
+ ]
+}

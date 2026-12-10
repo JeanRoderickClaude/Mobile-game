@@ -198,3 +198,17 @@ Crowd test: with officers removed, Pip stands 20 s at the centre of every standi
 Bystander reaction: Pip plays the trumpet next to the bystander nearest the start; it prints when the first one walks over and when the gathered group hides him. It also runs on levels without cameras (chapter 2 gives 0.02 s and 1.22 s, chapter 7 2.51 s and 3.02 s).
 
 Whole level: three bots walk to the dossiers (nearest first) and then the exit on Pip's navigation grid at full speed, from `--starts` start phases `--every` ms apart. careful stops while the next 40 units of its path lie in a camera or officer cone (at most 6 s), hasty waits at most 1.5 s, blind never stops. None uses crowds or the trumpet. Each line gives finished runs (all files held and at the exit), the median time, caught and timed-out runs, camera alarms (total, median, maximum, runs with none) and the median number of chases, then one entry per run (`done`, or the outcome and where, and `aN` for its alarms). Level 7 on Normal: careful 10 of 12 with no alarm, hasty 9 of 12 with 5 alarms, blind 2 of 12 with 6; on Relaxed 12 of 12 for all three.
+
+## march.mjs: chapter 8's march
+
+How many marchers reach the end of a level with `march` with Pip, for several flag sets.
+
+```
+node tools/march.mjs src/levels/level-08.json
+node tools/march.mjs src/levels/level-08.json --difficulty easy --starts 8 --every 2500 --sets "all false;all true;only vanTagged;only gaveNames false;none" --trace
+```
+
+Flag sets: `all false` (vanTagged, gaveNames and helpedRuby set to false), `all true` (all three true: Teun with the DRUM and Ruby's horn), `only vanTagged` (vanTagged true, the others unset), `only gaveNames false` (gaveNames false, the others unset) and `none` (no flags). An unset flag reads as false everywhere, but the march bonus for `gaveNames` false needs the flag set, so `none` starts with 20 and `all false` with 30; `all false` and `only gaveNames false` are the same game state.
+
+The bot leads the march from `--starts` start phases `--every` ms apart (Pip and the march stand at the start while the officers walk on). It walks a fixed route at crowd pace on Pip's navigation grid, recruits each bystander group with four short trumpet presses, stops while the next 40 units of its path lie in an officer's cone (at most 6 s), waits for the march when its last marcher falls more than 100 units behind the formation (at most 8 s), calls the DRUM when Teun is there and an officer on patrol is within 260, and waits before the finish for the march to close up (at most 10 s). It runs at full speed during a chase. Each line gives the start count (and Teun, Ruby), finished runs, the median count on the result screen with its range and the median time, the median joined and cuffed, and caught and timed-out runs; then one entry per run (`done N` or the outcome and where, `(+joined -cuffed dDrums)`). `--trace` adds who started the first chase and where. The march's formation offsets are seeded, so runs repeat exactly. The route is written for level 8; another march level needs its own.
+

@@ -1,0 +1,343 @@
+{
+ "id": "level-08",
+ "name": "The Big Noise",
+ "width": 540,
+ "height": 1920,
+ "start": {
+  "x": 270,
+  "y": 1600
+ },
+ "finish": {
+  "x": 0,
+  "y": 0,
+  "width": 540,
+  "height": 90
+ },
+ "finishLabel": "MARKET",
+ "trumpet": true,
+ "chaseMode": true,
+ "march": true,
+ "parTimeSec": 70,
+ "obstacles": [
+  {
+   "type": "building",
+   "x": 0,
+   "y": 1440,
+   "width": 90,
+   "height": 480,
+   "style": "water"
+  },
+  {
+   "type": "building",
+   "x": 450,
+   "y": 1440,
+   "width": 90,
+   "height": 480,
+   "color": "#7f9c96"
+  },
+  {
+   "type": "car",
+   "x": 380,
+   "y": 1470,
+   "width": 44,
+   "height": 60
+  },
+  {
+   "type": "building",
+   "x": 0,
+   "y": 1000,
+   "width": 130,
+   "height": 440,
+   "color": "#c96f53"
+  },
+  {
+   "type": "building",
+   "x": 410,
+   "y": 1000,
+   "width": 130,
+   "height": 300,
+   "color": "#d9a05b"
+  },
+  {
+   "type": "car",
+   "x": 150,
+   "y": 1300,
+   "width": 40,
+   "height": 70
+  },
+  {
+   "type": "building",
+   "x": 0,
+   "y": 860,
+   "width": 190,
+   "height": 140,
+   "color": "#a77fb0"
+  },
+  {
+   "type": "building",
+   "x": 350,
+   "y": 860,
+   "width": 190,
+   "height": 140,
+   "color": "#6f8fc9"
+  },
+  {
+   "type": "building",
+   "x": 0,
+   "y": 720,
+   "width": 100,
+   "height": 140,
+   "color": "#d9a05b"
+  },
+  {
+   "type": "building",
+   "x": 0,
+   "y": 480,
+   "width": 100,
+   "height": 80,
+   "color": "#7f9c96"
+  },
+  {
+   "type": "building",
+   "x": 440,
+   "y": 480,
+   "width": 100,
+   "height": 380,
+   "color": "#c96f53"
+  },
+  {
+   "type": "building",
+   "x": 0,
+   "y": 90,
+   "width": 60,
+   "height": 390,
+   "color": "#6f8fc9"
+  },
+  {
+   "type": "building",
+   "x": 480,
+   "y": 90,
+   "width": 60,
+   "height": 390,
+   "color": "#a77fb0"
+  },
+  {
+   "type": "building",
+   "x": 220,
+   "y": 200,
+   "width": 100,
+   "height": 180,
+   "color": "#d9a05b"
+  }
+ ],
+ "barricades": [
+  {
+   "kind": "timed",
+   "x": 190,
+   "y": 918,
+   "width": 160,
+   "height": 24,
+   "from": "left",
+   "rhythm": "slow"
+  }
+ ],
+ "officers": [
+  {
+   "patrol": [
+    {
+     "x": 160,
+     "y": 1150
+    },
+    {
+     "x": 380,
+     "y": 1150
+    }
+   ],
+   "mode": "pingpong",
+   "speed": 55,
+   "pauseMs": 900,
+   "visionRange": 220,
+   "visionAngle": 56
+  },
+  {
+   "patrol": [
+    {
+     "x": 360,
+     "y": 740
+    },
+    {
+     "x": 360,
+     "y": 580
+    }
+   ],
+   "mode": "pingpong",
+   "speed": 50,
+   "pauseMs": 1200,
+   "visionRange": 220,
+   "visionAngle": 52
+  },
+  {
+   "patrol": [
+    {
+     "x": 370,
+     "y": 430
+    },
+    {
+     "x": 370,
+     "y": 170
+    }
+   ],
+   "mode": "pingpong",
+   "speed": 50,
+   "pauseMs": 1200,
+   "visionRange": 220,
+   "visionAngle": 56
+  }
+ ],
+ "bystanders": [
+  {
+   "x": 130,
+   "y": 1760,
+   "wander": 15
+  },
+  {
+   "x": 165,
+   "y": 1790,
+   "wander": 15
+  },
+  {
+   "x": 120,
+   "y": 1825,
+   "wander": 15
+  },
+  {
+   "x": 180,
+   "y": 1745,
+   "wander": 15
+  },
+  {
+   "x": 470,
+   "y": 1330,
+   "wander": 15
+  },
+  {
+   "x": 500,
+   "y": 1365,
+   "wander": 15
+  },
+  {
+   "x": 455,
+   "y": 1400,
+   "wander": 15
+  },
+  {
+   "x": 505,
+   "y": 1410,
+   "wander": 15
+  },
+  {
+   "x": 480,
+   "y": 1350,
+   "wander": 15
+  },
+  {
+   "x": 40,
+   "y": 590,
+   "wander": 15
+  },
+  {
+   "x": 70,
+   "y": 615,
+   "wander": 15
+  },
+  {
+   "x": 35,
+   "y": 650,
+   "wander": 15
+  },
+  {
+   "x": 75,
+   "y": 680,
+   "wander": 15
+  },
+  {
+   "x": 55,
+   "y": 700,
+   "wander": 15
+  }
+ ],
+ "coins": [
+  {
+   "x": 270,
+   "y": 1450
+  },
+  {
+   "x": 270,
+   "y": 1100
+  },
+  {
+   "x": 270,
+   "y": 935
+  },
+  {
+   "x": 160,
+   "y": 700
+  },
+  {
+   "x": 140,
+   "y": 300
+  },
+  {
+   "x": 400,
+   "y": 300
+  }
+ ],
+ "noir": {
+  "zones": [
+   {
+    "x": 0,
+    "y": 1440,
+    "width": 540,
+    "height": 480,
+    "start": "color"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "width": 540,
+    "height": 100,
+    "start": "color"
+   }
+  ]
+ },
+ "neon": [
+  {
+   "x": 124,
+   "y": 1150,
+   "width": 6,
+   "height": 48,
+   "color": "#ff3fa4"
+  },
+  {
+   "x": 410,
+   "y": 1100,
+   "width": 6,
+   "height": 48,
+   "color": "#29e0ff"
+  },
+  {
+   "x": 94,
+   "y": 760,
+   "width": 6,
+   "height": 48,
+   "color": "#29e0ff"
+  },
+  {
+   "x": 440,
+   "y": 620,
+   "width": 6,
+   "height": 48,
+   "color": "#ffb03a"
+  }
+ ]
+}

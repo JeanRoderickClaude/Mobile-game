@@ -233,6 +233,8 @@ export interface LevelData {
   hints?: { id: string; x: number; y: number; radius: number; text: string }[];
   /** Optional (chapter 5). Teun, the drummer Pip escorts, starts at (x, y). The exit opens only when he is with Pip. Needs `chaseMode` and `trumpet`. */
   teun?: Point;
+  /** Chapter 8: Pip leads a following march (see MarchCrowd). Needs trumpet and chaseMode. */
+  march?: boolean;
   /** Optional (chapter 6). Moving barricades; see BarricadeData. */
   barricades?: BarricadeData[];
   /** Optional (chapter 7). Security cameras; see CameraData. */

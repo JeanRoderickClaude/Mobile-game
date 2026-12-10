@@ -1,0 +1,15 @@
+{
+ "stage": "street",
+ "tone": "gray",
+ "cast": [
+  {
+   "id": "pip",
+   "x": 120
+  }
+ ],
+ "lines": [
+  {
+   "text": "The march reaches the market. City hall is still two streets away."
+  }
+ ]
+}

@@ -140,6 +140,10 @@ function validate(level: LevelData, path: string): LevelData {
     if (!level.chaseMode) fail('"teun" needs "chaseMode": true (an officer who spots him starts a chase)');
     if (!level.trumpet) fail('"teun" needs "trumpet": true (his drum fills the noise meter)');
   }
+  if (level.march !== undefined) {
+    if (typeof level.march !== 'boolean') fail('"march" must be true or false');
+    if (level.march && (!level.chaseMode || !level.trumpet)) fail('"march" needs "chaseMode": true and "trumpet": true');
+  }
   if (level.barricades !== undefined) {
     if (!Array.isArray(level.barricades)) fail('"barricades" must be an array');
     level.barricades.forEach((b, i) => {

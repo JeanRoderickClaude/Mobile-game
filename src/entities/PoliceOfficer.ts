@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import {
-  ALERT_LOOK_MS, ALERT_SPEED_FACTOR, CHARACTER_SCALE, CHASE_REPATH_MS, COLORS, OFFICER_TURN_SPEED, SEARCH_PAUSE_MS, SEARCH_POINTS, SEARCH_SPEED_FACTOR, SEARCH_RADIUS,
+  ALERT_LOOK_MS, ALERT_SPEED_FACTOR, CHARACTER_SCALE, MARCH, CHASE_REPATH_MS, COLORS, OFFICER_TURN_SPEED, SEARCH_PAUSE_MS, SEARCH_POINTS, SEARCH_SPEED_FACTOR, SEARCH_RADIUS,
   VISION_RAYS,
 } from '../config';
 import type { LightData, OfficerData, Point, Rect } from '../levels/types';
@@ -8,7 +8,7 @@ import { inkify } from './ink';
 import { angleDiff, castRay, hasLineOfSight } from '../systems/geometry';
 import type { NavGrid } from '../systems/nav';
 
-type State = 'patrol' | 'going' | 'looking' | 'returning' | 'chasing' | 'searchGo' | 'searching';
+type State = 'patrol' | 'going' | 'looking' | 'returning' | 'chasing' | 'searchGo' | 'searching' | 'toMarcher' | 'cuffing';
 
 /**
  * A police officer walking a fixed patrol route with a vision cone. Every walk
@@ -133,6 +133,47 @@ export class PoliceOfficer {
   /** On patrol, called by noise, or walking back: these officers fill the seen meter. */
   get watching(): boolean {
     return !this.chasing && !this.searching;
+  }
+
+  /** Chapter 8: the officer's figure is lifted out of the gray layer to this depth, above the march (which is drawn in colour). */
+  liftSprite(depth: number): Phaser.GameObjects.GameObject {
+    return this.sprite.setDepth(depth);
+  }
+
+  /** Chapter 8: walking to a marcher (toMarcher) or cuffing one. Both still count as watching, so the chase rules come first. */
+  get onMarcher(): boolean {
+    return this.state === 'toMarcher' || this.state === 'cuffing';
+  }
+
+  /** Chapter 8: free to go for a marcher he sees: on patrol or walking back to it (not on a noise, chase or search). */
+  get canTakeMarcher(): boolean {
+    return this.state === 'patrol' || this.state === 'returning';
+  }
+
+  /** Chapter 8: leave the route and walk to a marcher at (x, y); followMarcher moves the goal as he walks. */
+  goToMarcher(x: number, y: number): void {
+    if (!this.canTakeMarcher) return;
+    this.leavePatrol();
+    this.state = 'toMarcher';
+    this.path = [];
+    this.pathGX = NaN;
+    this.setGoal(x, y);
+  }
+
+  followMarcher(x: number, y: number): void {
+    if (this.state === 'toMarcher') this.setGoal(x, y);
+  }
+
+  /** Chapter 8: reached the marcher: stand facing him while the cuffs go on. */
+  startCuff(x: number, y: number): void {
+    if (this.state !== 'toMarcher') return;
+    this.state = 'cuffing';
+    this.facing = Math.atan2(y - this.y, x - this.x);
+  }
+
+  /** Chapter 8: done with the marcher (cuffed, gone or given up): walk back to the route. */
+  endMarcher(): void {
+    if (this.onMarcher) this.beginReturn();
   }
 
   /** Length of the walk from here to (x, y) on the navigation grid, or Infinity when there is none. */
@@ -327,6 +368,11 @@ export class PoliceOfficer {
         }
         return;
       }
+      case 'toMarcher':
+        this.walkTo(this.goalX, this.goalY, MARCH.officerSpeed, dt, 3);
+        return;
+      case 'cuffing':
+        return;
       case 'returning':
         if (this.walkTo(this.homeX, this.homeY, this.data.speed, dt, 1.5)) {
           this.state = 'patrol';

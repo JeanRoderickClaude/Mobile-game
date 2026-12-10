@@ -42,6 +42,8 @@ export class Teun {
   /** Set by the scene during a chase and search: Teun always follows Pip then, whatever the button says. */
   forceFollow = false;
 
+  /** Chapter 8's DRUM: ms of drumming on call left. He stands and drums, then walks on. Always 0 in chapter 5. */
+  private callLeft = 0;
   private walking = false;
   private path: Point[] = [];
   private pathAt = 0;
@@ -80,6 +82,12 @@ export class Teun {
     return [this.body, this.glyph, ...this.bar.objects];
   }
 
+  /** Chapter 8: drum now for ms, standing where he is, then follow again. */
+  drumOnCall(ms: number): void {
+    this.callLeft = ms;
+    this.drumLeft = ms;
+  }
+
   toggle(): void {
     this.mode = this.mode === 'follow' ? 'wait' : 'follow';
   }
@@ -92,7 +100,12 @@ export class Teun {
     this.clock += dtMs;
     const fromX = this.x;
     const fromY = this.y;
-    if (this.waiting) {
+    if (this.callLeft > 0) {
+      this.callLeft = Math.max(0, this.callLeft - dtMs);
+      this.drumLeft = this.callLeft;
+      this.walking = false;
+      this.path = [];
+    } else if (this.waiting) {
       this.walking = false;
       this.path = [];
       if (this.drumLeft > 0) {
@@ -172,7 +185,7 @@ export class Teun {
   }
 
   private drawIcon(): void {
-    const show = this.waiting && (this.restless > 0 || this.drumming);
+    const show = (this.waiting && (this.restless > 0 || this.drumming)) || this.callLeft > 0;
     if (!show) {
       this.glyph.setVisible(false);
       this.bar.hide();

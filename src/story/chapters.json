@@ -6,5 +6,5 @@
   {"id": "ch5", "title": "Drummer Boy", "level": "level-05", "intro": "ch5-intro", "outro": "ch5-outro"},
   {"id": "ch6", "title": "Roadblocks", "level": "level-06", "intro": "ch6-intro", "outro": "ch6-outro"},
   {"id": "ch7", "title": "Velvet Heights", "level": "level-07", "intro": "ch7-intro", "outro": "ch7-outro"},
-  {"id": "ch8", "title": "The Big Noise"}
+  {"id": "ch8", "title": "The Big Noise", "level": "level-08", "intro": "ch8-intro", "outro": "ch8-outro"}
 ]

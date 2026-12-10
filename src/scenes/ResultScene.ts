@@ -18,6 +18,8 @@ export interface ResultData {
   /** Set when the run was a story chapter: buttons lead through chapters instead of levels. */
   chapterIndex?: number;
   hasNextChapter: boolean;
+  /** Chapter 8: marchers who reached the end with Pip (shown when set). */
+  marchers?: number;
 }
 
 /** Overlay shown on top of the paused GameScene. */
@@ -33,7 +35,8 @@ export class ResultScene extends Phaser.Scene {
     const story = data.chapterIndex !== undefined;
     const next = !caught && (story ? data.hasNextChapter : data.hasNextLevel);
     const buttons = 2 + (next ? 1 : 0);
-    const panelH = (caught ? 260 : 400) + buttons * 70;
+    const marchRow = !caught && data.marchers !== undefined ? 40 : 0;
+    const panelH = (caught ? 260 : 400) + marchRow + buttons * 70;
     const top = cy - panelH / 2;
 
     this.add.rectangle(cx, cy, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.6);
@@ -49,19 +52,21 @@ export class ResultScene extends Phaser.Scene {
       y = top + 260;
     } else {
       this.add.text(cx, top + 115, `Time: ${formatTime(data.elapsedMs)}`, body).setOrigin(0.5);
+      if (marchRow) this.add.text(cx, top + 155, `Marchers: ${data.marchers}`, { ...body, fontFamily: FONT_BOLD, color: '#ffd0ec' }).setOrigin(0.5);
+      const o = marchRow;
       const row = (ry: number, label: string, value: string, bold = false) => {
         const style = { ...body, fontFamily: bold ? FONT_BOLD : FONT };
         this.add.text(cx - 170, ry, label, style).setOrigin(0, 0.5);
         this.add.text(cx + 170, ry, value, style).setOrigin(1, 0.5);
       };
-      row(top + 175, 'Coins collected', `+${data.coins}`);
-      row(top + 215, 'Speed bonus', `+${data.bonus}`);
-      this.add.rectangle(cx, top + 243, 340, 2, 0xffffff, 0.7);
-      row(top + 272, 'Earned', `+${data.coins + data.bonus}`, true);
-      this.add.text(cx - 170, top + 330, 'Balance', body).setOrigin(0, 0.5);
-      const balance = new CoinLabel(this, 0, top + 330, data.balance);
+      row(top + o + 175, 'Coins collected', `+${data.coins}`);
+      row(top + o + 215, 'Speed bonus', `+${data.bonus}`);
+      this.add.rectangle(cx, top + o + 243, 340, 2, 0xffffff, 0.7);
+      row(top + o + 272, 'Earned', `+${data.coins + data.bonus}`, true);
+      this.add.text(cx - 170, top + o + 330, 'Balance', body).setOrigin(0, 0.5);
+      const balance = new CoinLabel(this, 0, top + o + 330, data.balance);
       balance.x = cx + 170 - balance.labelWidth;
-      y = top + 400;
+      y = top + o + 400;
     }
 
     // Restarting a chapter skips its intro; "Next chapter" plays the next intro.

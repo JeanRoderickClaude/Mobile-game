@@ -144,6 +144,48 @@ export const TEUN = {
   finishRange: 120,
 };
 
+// The march (chapter 8): a following crowd Pip leads. Every number of the march, its allies and the officers' cuffing lives here.
+export const MARCH_SPEED = 110; // the marchers' top speed: under Pip's 170, so he can outrun them and must wait
+export const MARCH_BASE = 20; // marchers at the start with no flags set
+export const MARCH_BONUS_VANTAGGED = 8; // more when the van was tagged in chapter 3
+export const MARCH_BONUS_NO_NAMES = 10; // more when Pip kept quiet in chapter 6 (gaveNames false)
+/** How long an officer takes to cuff a marcher, per difficulty, in ms. */
+export const CUFF_TIME: Record<string, number> = { normal: 2000, easy: 3000 };
+export const MARCH = {
+  /** Formation behind Pip: rows of this many, the first row this far back along his trail, rows and columns this far apart. */
+  columns: 4,
+  firstRowBack: 42,
+  rowGap: 26,
+  colGap: 26,
+  /** Random offsets per marcher, so the march looks loose. */
+  jitterBack: 7,
+  jitterSide: 5,
+  /** Pip's trail: a point every trailStep units, kept this long past the last row. */
+  trailStep: 10,
+  trailSpare: 120,
+  /** A marcher eases in over the last easeDist units to his spot, and re-plans a blocked route at most this often. */
+  easeDist: 30,
+  repathMs: 450,
+  /** Collision half-size against walls and closed bars. */
+  bodyHalf: 8,
+  /** Trumpet: at most this many standing bystanders join per press. */
+  joinPerPress: 4,
+  /** Ma Ruby's horn: the trumpet's reach (hearing radius) times this. */
+  rubyReachFactor: 1.5,
+  /** Teun's DRUM: cooldown between calls, and how long he drums (TEUN.drumSec, at TEUN.noiseStrength). */
+  drumCooldownMs: 20000,
+  /** Officers: walking speed to a marcher, the distance at which the cuffing starts, and when they give up the walk. */
+  officerSpeed: 140,
+  cuffReach: 26,
+  officerGiveUpMs: 6000,
+  /** A cuffed marcher stands up after the cuffs go on and walks off at this speed (Police mode's arrested walkers walk 70). */
+  cuffedWalkSpeed: 70,
+  /** At the finish, marchers within the formation's length plus this of Pip count. */
+  finishSlack: 80,
+  /** The march-trumpet card shows the first time Pip is this close to a standing bystander. */
+  bystanderHintRange: 150,
+};
+
 // Moving barricades (chapter 6). Every barricade timing, warning and push value lives in this block.
 export const BARRICADES = {
   /** Depth of a barricade bar along the street, in units. */
