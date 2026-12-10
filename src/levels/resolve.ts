@@ -26,6 +26,7 @@ export function resolveLevel(level: LevelData, flags: Flags): ResolvedLevel {
     coins: keep(level.coins),
     bystanders: keep(level.bystanders),
     barricades: keep(level.barricades),
+    cameras: keep(level.cameras),
     catchTimeFactor: catchTime,
   };
 }

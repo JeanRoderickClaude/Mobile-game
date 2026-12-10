@@ -152,6 +152,30 @@ function validate(level: LevelData, path: string): LevelData {
     });
     level.barricades.forEach((e, i) => e.if !== undefined && checkFlagMap(e.if, fail, `barricade ${i} "if"`));
   }
+  const inside = (x: number, y: number) => level.obstacles.some((o) => x > o.x && x < o.x + o.width && y > o.y && y < o.y + o.height);
+  if (level.cameras !== undefined) {
+    if (!Array.isArray(level.cameras)) fail('"cameras" must be an array');
+    level.cameras.forEach((c, i) => {
+      if (!isPoint(c) || typeof c.from !== 'number' || typeof c.to !== 'number') fail(`camera ${i} needs "x", "y", "from" and "to"`);
+      if (!['left', 'right', 'top', 'bottom'].includes(c.wall)) fail(`camera ${i} "wall" must be "left", "right", "top" or "bottom"`);
+      if (inside(c.x, c.y)) fail(`camera ${i} lens (${c.x},${c.y}) is inside a building or car; put it in the street a few units from its wall`);
+      // The wall it hangs on must be there: within 24 units of the lens on that side.
+      const [wx, wy] = { left: [-24, 0], right: [24, 0], top: [0, -24], bottom: [0, 24] }[c.wall];
+      if (!inside(c.x + wx, c.y + wy) && !(c.x + wx <= 0 || c.x + wx >= level.width || c.y + wy <= 0)) fail(`camera ${i} has no wall within 24 units on its "${c.wall}" side`);
+      for (const k of ['range', 'angle', 'pauseMs'] as const) if (c[k] !== undefined && !(typeof c[k] === 'number' && c[k]! > 0)) fail(`camera ${i} "${k}" must be a positive number`);
+      if (c.phase !== undefined && !(c.phase >= 0 && c.phase <= 1)) fail(`camera ${i} "phase" must be from 0 to 1`);
+      if (c.if !== undefined) checkFlagMap(c.if, fail, `camera ${i} "if"`);
+    });
+  }
+  if (level.dossiers !== undefined) {
+    if (!Array.isArray(level.dossiers)) fail('"dossiers" must be an array');
+    level.dossiers.forEach((d, i) => {
+      if (!isPoint(d) || !d.label) fail(`dossier ${i} needs "x", "y" and "label"`);
+      if (inside(d.x, d.y)) fail(`dossier ${i} (${d.x},${d.y}) is inside a building or car`);
+    });
+  }
+  if (level.bystanderReactMs !== undefined && !(typeof level.bystanderReactMs === 'number' && level.bystanderReactMs >= 0)) fail('"bystanderReactMs" must be 0 or more');
+  level.crowds.forEach((c, i) => c.kind !== undefined && c.kind !== 'protestor' && c.kind !== 'commuter' && fail(`crowd ${i} "kind" must be "protestor" or "commuter"`));
   if (level.neon !== undefined) {
     if (!Array.isArray(level.neon)) fail('"neon" must be an array');
     level.neon.forEach((n, i) => {

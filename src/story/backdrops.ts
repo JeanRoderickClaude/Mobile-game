@@ -3,13 +3,14 @@ import type { StageName } from './story';
 /**
  * Painted backdrops for the dialogue stage: public/backdrops/<file>.webp, 1080 by 960 (twice the 540 by 480
  * stage strip). A stage without an image, or whose image fails to load, is drawn in code instead.
- * velvet-heights and city-hall are in the folder for chapters 7 and 8 and have no stage yet.
+ * city-hall is in the folder for chapter 8 and has no stage yet.
  */
 export const BACKDROP_FILES: Record<StageName, string> = {
   street: 'street',
   night: 'night-street',
   harbor: 'harbor',
   cellar: 'cellar',
+  velvet: 'velvet-heights',
 };
 
 export const backdropKey = (stage: StageName): string => `backdrop-${stage}`;

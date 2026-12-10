@@ -61,7 +61,8 @@ export class Bystanders {
   private pace = 0; // slowest walking pace among the gathered
   private ground: Phaser.GameObjects.Arc;
 
-  constructor(scene: Phaser.Scene, data: BystanderData[], private blockers: Rect[]) {
+  /** reactMs, when given (the level's bystanderReactMs), replaces every bystander's music-before-coming time. */
+  constructor(scene: Phaser.Scene, data: BystanderData[], private blockers: Rect[], reactMs?: number) {
     this.ground = scene.add.circle(0, 0, CROWD_RADIUS, 0xffffff, 0.07).setDepth(4).setVisible(false);
     data.forEach((d, i) => {
       const rand = seeded(i + 1);
@@ -78,7 +79,7 @@ export class Bystanders {
         angle: i * 2.39996,
         linger: 0,
         followSpeed: commuter ? COMMUTER_FOLLOW_SPEED : BYSTANDER_FOLLOW_SPEED,
-        hearMs: commuter ? COMMUTER_HEAR_MS : 0,
+        hearMs: reactMs ?? (commuter ? COMMUTER_HEAR_MS : 0),
         heard: 0,
         rand,
       });

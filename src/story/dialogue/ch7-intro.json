@@ -1,0 +1,14 @@
+{
+ "stage": "velvet",
+ "tone": "gray",
+ "cast": [
+  { "id": "pip", "x": 120 }
+ ],
+ "lines": [
+  { "text": "Velvet Heights. Gray towers, gray suits, and a silence so thick the pigeons walk." },
+  { "speaker": "pip", "text": "[Nobody is humming. Nobody has hummed here in years.]" },
+  { "text": "On every corner a camera turns its head, slowly, left and right, and back again." },
+  { "speaker": "pip", "text": "[Three things. The complaints, the money, and whatever Drone tells his own people. If they are written down, they are here.]" },
+  { "speaker": "pip", "text": "[Walk like a commuter. Look like a commuter. Do not, under any circumstances, whistle.]" }
+ ]
+}

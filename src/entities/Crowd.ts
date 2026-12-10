@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { CHARACTER_SCALE, CROWD_RADIUS, CROWD_SPEED_FACTOR, PLAYER_RADIUS, PLAYER_SPEED } from '../config';
 import type { CrowdData, Point } from '../levels/types';
 import { Character } from './Character';
-import { randomProtestorLook, type PlayerLook } from './cosmetics';
+import { commuterLook, randomProtestorLook, type PlayerLook } from './cosmetics';
 
 interface Member {
   character: Character;
@@ -134,7 +134,7 @@ export class Crowd {
         ox = Math.cos(a) * r;
         oy = Math.sin(a) * r;
       }
-      const look = randomProtestorLook();
+      const look = data.kind === 'commuter' ? commuterLook() : randomProtestorLook();
       const character = new Character(scene, this.x, this.y, look, { baked: true }).setDepth(25);
       // Standing members face roughly toward the middle of the gathering.
       if (data.type === 'standing') character.rotation = Math.atan2(-oy, -ox) + Math.PI / 2 + Phaser.Math.FloatBetween(-0.6, 0.6);

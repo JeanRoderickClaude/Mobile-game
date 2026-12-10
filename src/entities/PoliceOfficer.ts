@@ -68,6 +68,7 @@ export class PoliceOfficer {
   private homeX = 0; // where the officer left the patrol route
   private homeY = 0;
   private lookLeft = 0;
+  private lookMs = ALERT_LOOK_MS;
   private lookBase = 0;
   private path: Point[] = [];
   private pathGX = NaN; // the goal the current path was planned for
@@ -159,10 +160,14 @@ export class PoliceOfficer {
     }
   }
 
-  /** Walk to (x, y) and look around there. A new call while alerted moves the spot. Ignored during a chase or search. */
-  investigate(x: number, y: number): void {
+  /**
+   * Walk to (x, y) and look around there for lookMs (default ALERT_LOOK_MS; a camera alarm passes a longer search).
+   * A new call while alerted moves the spot. Ignored during a chase or search.
+   */
+  investigate(x: number, y: number, lookMs = ALERT_LOOK_MS): void {
     if (this.chasing || this.searching) return;
     this.leavePatrol();
+    this.lookMs = lookMs;
     this.state = 'going';
     this.setGoal(x, y);
   }
@@ -268,15 +273,16 @@ export class PoliceOfficer {
       case 'looking': {
         // Sweep the cone left and right around the direction they arrived from.
         this.lookLeft -= deltaMs;
-        const t = 1 - this.lookLeft / ALERT_LOOK_MS;
-        this.facing = this.lookBase + Math.sin(t * Math.PI * 3) * 1.2;
+        const t = 1 - this.lookLeft / this.lookMs;
+        // Three sweeps over the usual look; a longer search sweeps at the same pace.
+        this.facing = this.lookBase + Math.sin(t * Math.PI * 3 * (this.lookMs / ALERT_LOOK_MS)) * 1.2;
         if (this.lookLeft <= 0) this.beginReturn();
         return;
       }
       case 'going':
         if (this.walkTo(this.goalX, this.goalY, this.data.speed * ALERT_SPEED_FACTOR, dt, 1.5)) {
           this.state = 'looking';
-          this.lookLeft = ALERT_LOOK_MS;
+          this.lookLeft = this.lookMs;
           this.lookBase = this.facing;
         }
         return;

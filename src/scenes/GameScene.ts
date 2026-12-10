@@ -2,8 +2,10 @@ import Phaser from 'phaser';
 import {
   ASSIST_ANGLE_DEG, ASSIST_BREAK_STRENGTH, ASSIST_FLOOR_FACTOR, ASSIST_PACE_MAX, ASSIST_PACE_MIN, ASSIST_SETTLE_DIST, CHARACTER_SCALE, COIN_PICKUP_RADIUS, DIFFICULTIES, type Difficulty, COLORS, GAME_WIDTH, HIDDEN_DETECTION_RATE, HIDE_SPEED_FLOOR, HIDE_SPEED_MARGIN,
   NOISE_WALK_FACTOR, OFFICER_RADIUS, POSTER_ZONE, PLAYER_RADIUS, PLAYER_SPEED, SUSPICION_DECAY, WALK_FACTOR, RING_INTERVAL_MS, RING_LIFE_MS, TRUMPET_SPEED_FACTOR, GAME_HEIGHT,
-  CASE_DRAIN_FACTOR, CASE_REACH, CASE_SPEED_FACTOR, TEUN,
+  CASE_DRAIN_FACTOR, CASE_REACH, CASE_SPEED_FACTOR, TEUN, CAMERAS,
 } from '../config';
+import { SecurityCamera } from '../entities/SecurityCamera';
+import { Dossiers } from '../entities/Dossiers';
 import { Barricades } from '../entities/Barricades';
 import { Bystanders } from '../entities/Bystanders';
 import { Character } from '../entities/Character';
@@ -36,6 +38,8 @@ import type { ResultData } from './ResultScene';
 
 /** Id in the save's hintsSeen for the teaching moment about where officers go when they hear the trumpet. */
 const NOISE_HINT = 'noise-target';
+/** Id in the save's hintsSeen for the card shown the first time a security camera is on screen (chapter 7). */
+const CAMERA_HINT = 'camera-calls';
 
 export interface GameSceneData {
   levelIndex?: number;
@@ -140,6 +144,13 @@ export class GameScene extends Phaser.Scene {
   private hintRing: Phaser.GameObjects.Container | null = null;
   private noiseHint: { x: number; y: number; ms: number; officers: PoliceOfficer[] } | null = null;
   private soundSrc = { x: 0, y: 0 };
+  /** Chapter 7: security cameras, the cyan bar over Pip for the fullest camera meter, and alarms raised this run (read by the balance tools). */
+  private secCams: SecurityCamera[] = [];
+  private camBar!: Bar;
+  cameraAlarms = 0;
+  /** Chapter 7: the dossiers and the "Files n/3" counter. */
+  private dossiers: Dossiers | null = null;
+  private filesText: Phaser.GameObjects.Text | null = null;
 
   constructor() {
     super('game');
@@ -189,6 +200,10 @@ export class GameScene extends Phaser.Scene {
     this.colorBar = null;
     this.posterText = null;
     this.gate = null;
+    this.secCams = [];
+    this.cameraAlarms = 0;
+    this.dossiers = null;
+    this.filesText = null;
     const cfg = DIFFICULTIES[this.difficulty];
     this.chaseLostMs = 0;
     PoliceOfficer.nav = new NavGrid(this.level.width, this.level.height, this.level.obstacles);
@@ -218,16 +233,18 @@ export class GameScene extends Phaser.Scene {
     for (const l of this.level.night?.lights ?? []) items.push({ x: l.x - 6, y: l.y - 6, width: 12, height: 12, draw: (g) => this.paintLampPost(g, l) });
     bakeAtlas(this, 'obstacles', 10, items);
     this.spots = new StandSpots(this, this.level.posters?.spots ?? [], this.level.tags ?? []);
-    if (this.level.posters) this.gate = this.buildGate();
+    if (this.level.posters || this.level.dossiers?.length) this.gate = this.buildGate();
 
     const rangeFactor = DIFFICULTIES[this.difficulty].visionRangeFactor;
     this.officers = this.level.officers.map((d) => new PoliceOfficer(this, { ...d, visionRange: d.visionRange * rangeFactor }));
+    this.secCams = (this.level.cameras ?? []).map((d) => new SecurityCamera(this, d));
+    if (this.level.dossiers?.length) this.dossiers = new Dossiers(this, this.level.dossiers);
 
     this.crowds = (this.level.crowds ?? []).map((d) => new Crowd(this, d, { bounds: this.level }));
 
     this.coins = (this.level.coins ?? []).map((d) => new Coin(this, d));
 
-    this.bystanders = new Bystanders(this, this.level.bystanders ?? [], this.blockers);
+    this.bystanders = new Bystanders(this, this.level.bystanders ?? [], this.blockers, this.level.bystanderReactMs);
     if (this.level.barricades?.length) this.barricades = new Barricades(this, this.level.barricades, this.difficulty, this.blockers);
     this.ringGfx = this.add.graphics().setDepth(6);
 
@@ -240,6 +257,7 @@ export class GameScene extends Phaser.Scene {
     if (this.level.instrumentCase) this.buildCase();
     this.meter = new Bar(this, 40);
     this.staminaBar = new Bar(this, 40);
+    this.camBar = new Bar(this, 40);
     this.hiddenIcon = this.buildHiddenIcon();
 
     const kb = this.input.keyboard!;
@@ -275,6 +293,13 @@ export class GameScene extends Phaser.Scene {
         .setDepth(90);
       this.updatePosterText();
     }
+    if (this.dossiers) {
+      this.filesText = this.add
+        .text(16, 92, '', { fontFamily: 'Arial, sans-serif', fontSize: '20px', color: COLORS.text, stroke: '#000', strokeThickness: 4 })
+        .setScrollFactor(0)
+        .setDepth(90);
+      this.updateFilesText();
+    }
     this.closedHint = this.add
       .text(GAME_WIDTH / 2, 890, '', { fontFamily: 'Arial, sans-serif', fontSize: '20px', color: '#ffd23f', stroke: '#000', strokeThickness: 4 })
       .setOrigin(0.5)
@@ -297,7 +322,7 @@ export class GameScene extends Phaser.Scene {
     if (this.level.noir || this.level.night) {
       // Everything in the world goes into the filtered layer, except Pip, his
       // suspicion bar and hidden icon (always in colour) and the HUD (scroll factor 0).
-      const keep = new Set<Phaser.GameObjects.GameObject>([this.player, ...this.meter.objects, ...this.staminaBar.objects, this.hiddenIcon, ...this.spots.overlay, ...(this.teun?.objects ?? [])]);
+      const keep = new Set<Phaser.GameObjects.GameObject>([this.player, ...this.meter.objects, ...this.staminaBar.objects, this.hiddenIcon, ...this.spots.overlay, ...(this.teun?.objects ?? []), ...this.camBar.objects, ...this.secCams.flatMap((c) => c.objects), ...(this.dossiers?.objects ?? [])]);
       const world = this.children.list.filter((o) => !keep.has(o) && (o as unknown as { scrollFactorX?: number }).scrollFactorX !== 0);
       const cfg = DIFFICULTIES[this.difficulty];
       const night = this.level.night ? { lamps: this.level.night.lights, darkness: cfg.darkness, pipRadius: cfg.pipLightRadius, width: this.level.width, height: this.level.height } : null;
@@ -325,6 +350,7 @@ export class GameScene extends Phaser.Scene {
     this.updateTrumpet(dt);
     this.movePlayer(dt);
     this.collectCoins();
+    this.collectDossiers();
     for (const o of this.officers) o.update(dt);
     for (const c of this.crowds) c.update(dt);
     const cfg = DIFFICULTIES[this.difficulty];
@@ -333,6 +359,7 @@ export class GameScene extends Phaser.Scene {
     this.noir?.update(dt, this.cameras.main.worldView, this.player.x, this.player.y, this.soundOn, this.hearingRadius, this.rings, RING_LIFE_MS, this.officers, this.soundSrc);
     this.atmosphere?.update(dt);
     this.updateDetection(dt);
+    this.updateCameras(dt);
     this.updateHints(dt);
 
     this.timerText.setText(formatTime(this.elapsedMs));
@@ -345,7 +372,8 @@ export class GameScene extends Phaser.Scene {
     const open = this.finishOpen();
     // With Teun in the level the exit opens only when he has caught up with Pip.
     const teunHere = !this.teun || Math.hypot(this.teun.x - this.player.x, this.teun.y - this.player.y) <= TEUN.finishRange;
-    this.closedHint.setText(atFinish && !open ? `Put up ${this.level.posters!.required} posters first` : atFinish && !teunHere ? 'Wait for Teun' : '');
+    const closedMsg = !this.postersUp() ? `Put up ${this.level.posters!.required} posters first` : `Find all ${this.dossiers?.total} files first`;
+    this.closedHint.setText(atFinish && !open ? closedMsg : atFinish && !teunHere ? 'Wait for Teun' : '');
     if (atFinish && open && teunHere) this.end('complete');
   }
 
@@ -662,9 +690,71 @@ export class GameScene extends Phaser.Scene {
     return cfg.alertRadius * (this.level.night ? cfg.nightAlertFactor : 1);
   }
 
-  /** The finish is closed until enough posters are up. */
+  /** The finish is closed until enough posters are up and every dossier is held. */
   private finishOpen(): boolean {
+    return this.postersUp() && (!this.dossiers || this.dossiers.held >= this.dossiers.total);
+  }
+
+  private postersUp(): boolean {
     return !this.level.posters || this.spots.postersDone >= this.level.posters.required;
+  }
+
+  /** Dossiers: pick up the one Pip walks over, count it, and open the exit once all are held. */
+  private collectDossiers(): void {
+    const d = this.dossiers;
+    if (!d) return;
+    if (d.update(this.player.x, this.player.y)) {
+      playCoin(this, true);
+      this.updateFilesText();
+      this.tweens.killTweensOf(this.filesText!);
+      this.filesText!.setScale(1);
+      this.tweens.add({ targets: this.filesText, scale: 1.3, duration: 120, yoyo: true });
+      if (this.finishOpen()) {
+        this.gate?.destroy();
+        this.gate = null;
+      }
+    }
+    d.drawGuides(this.cameras.main.worldView);
+  }
+
+  private updateFilesText(): void {
+    const d = this.dossiers;
+    if (!d || !this.filesText) return;
+    this.filesText.setText(`Files ${d.held}/${d.total}`).setColor(d.held >= d.total ? '#7be08f' : COLORS.text);
+  }
+
+  /**
+   * Security cameras: each sweeps, and its meter fills while it sees Pip (a hidden Pip, in a crowd at its pace or a
+   * gathered group, is not picked out) and drains when it does not. A full meter raises an alarm; the camera never
+   * catches him itself. The fullest meter shows as a cyan bar over Pip.
+   */
+  private updateCameras(dt: number): void {
+    if (!this.secCams.length) return;
+    const sweep = Phaser.Math.DegToRad(CAMERAS.sweepDegPerSec[this.difficulty] ?? CAMERAS.sweepDegPerSec.normal);
+    const fill = dt / (CAMERAS.fillMs[this.difficulty] ?? CAMERAS.fillMs.normal);
+    const view = this.cameras.main.worldView;
+    const { x, y } = this.player;
+    let top = 0;
+    for (const c of this.secCams) {
+      c.update(dt, sweep);
+      const sees = !this.hidden && c.sees(x, y, this.blockers);
+      c.meter = sees ? c.meter + fill : Math.max(0, c.meter - fill * CAMERAS.drainFactor);
+      if (c.meter >= 1) this.cameraAlarm(c, x, y);
+      top = Math.max(top, c.meter);
+      c.drawCone(this.blockers, view);
+    }
+    if (top > 0) this.camBar.place(x - 20, y - 32 * CHARACTER_SCALE - 9, 40, 5, 2, top, 0x39d4ff);
+    else this.camBar.hide();
+  }
+
+  /** A camera's meter is full: it blinks, and the nearest guards (by walking distance) go to look where Pip stood. */
+  private cameraAlarm(cam: SecurityCamera, x: number, y: number): void {
+    cam.alarm();
+    this.cameraAlarms++;
+    const free = this.officers.filter((o) => !o.chasing && !o.searching);
+    const near = free.map((o) => ({ o, d: o.walkDistanceTo(x, y) })).filter((e) => e.d < Infinity).sort((a, b) => a.d - b.d);
+    for (const { o } of near.slice(0, CAMERAS.alarmGuards)) o.investigate(x, y, CAMERAS.searchMs);
+    this.cameras.main.flash(160, 255, 60, 60);
   }
 
   /** Posters and tags: progress at the spot Pip stands on, and what a finished one does. */
@@ -787,6 +877,16 @@ export class GameScene extends Phaser.Scene {
       }
     }
     const chasing = this.officers.some((o) => o.chasing || o.searching);
+    // The first camera on screen: cameras call guards, they do not catch.
+    if (this.secCams.length && !chasing && !hasSeenHint(CAMERA_HINT)) {
+      const view = this.cameras.main.worldView;
+      const cam = this.secCams.find((c) => view.contains(c.x, c.y));
+      if (cam) {
+        markHintSeen(CAMERA_HINT);
+        this.showHint("[A camera. It can't chase me, but if it gets a good look it calls the nearest guards to where I stood.]", { x: cam.x, y: cam.y }, 'CAMERA');
+        return;
+      }
+    }
     for (const h of this.level.hints ?? []) {
       if (chasing || hasSeenHint(h.id) || Math.hypot(this.player.x - h.x, this.player.y - h.y) > h.radius) continue;
       if (this.teun && Math.hypot(this.player.x - this.teun.x, this.player.y - this.teun.y) > 170) continue;
@@ -797,8 +897,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Pauses the level under a Pip thought; a ring pulses on the target spot (world position) until it is closed. */
-  private showHint(text: string, target?: Point): void {
-    if (target) this.hintRing = hintRing(this, target.x, target.y, { label: 'HERE' });
+  private showHint(text: string, target?: Point, label = 'HERE'): void {
+    if (target) this.hintRing = hintRing(this, target.x, target.y, { label });
     this.hintCard = new HintCard(this, text, () => {
       this.hintCard = null;
       this.hintRing?.destroy();

@@ -182,6 +182,32 @@ export const BARRICADES = {
   flashHz: 4,
 };
 
+// Security cameras (chapter 7). Every camera timing, sight and alarm value lives in this block.
+export const CAMERAS = {
+  /** Default cone length and width (degrees) when a camera's level entry leaves them out. */
+  range: 230,
+  angle: 44,
+  /** Sweep speed between the two end angles, in degrees per second, by difficulty (Relaxed sweeps slower). */
+  sweepDegPerSec: { normal: 30, easy: 21 } as Record<string, number>,
+  /** Pause at each end of the sweep, in ms (a level entry can override it with "pauseMs"). */
+  pauseMs: 900,
+  /** Continuous sight that fills a camera's meter, in ms, by difficulty (Relaxed fills slower). */
+  fillMs: { normal: 1000, easy: 1700 } as Record<string, number>,
+  /** Out of sight the meter drains at this multiple of the fill rate. */
+  drainFactor: 1,
+  /** A full meter blinks the camera (red lamp and cone) this long; it neither sweeps nor fills meanwhile. */
+  blinkMs: 2500,
+  /** How many guards an alarm sends: the nearest by walking distance on the navigation grid. */
+  alarmGuards: 2,
+  /** The guards walk to the spot (at the noise walk speed), look around there this long, then walk back. */
+  searchMs: 5000,
+  /** Rays per cone: fewer than an officer's VISION_RAYS, since several cameras sweep at once. */
+  rays: 28,
+};
+
+// Dossiers (chapter 7): files Pip picks up by walking over them.
+export const DOSSIER_PICKUP_RADIUS = 30;
+
 // Police mode (PoliceScene): waves of protestors walk the street from the entrance to the exit. Every wave value lives in this block.
 export const POLICE_MODE = {
   /** Protestors per wave, in order; the number of entries is the number of waves. */

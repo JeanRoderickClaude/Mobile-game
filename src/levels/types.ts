@@ -57,6 +57,8 @@ export interface OfficerData extends Conditional {
 interface CrowdBase extends Conditional {
   /** Number of protestors in the group. */
   size: number;
+  /** "protestor" (default) or "commuter": Drone and Partners office workers in gray suits. Only the look differs. */
+  kind?: 'protestor' | 'commuter';
   /** The player counts as inside the group within this distance of its centre. Default CROWD_RADIUS. */
   radius?: number;
 }
@@ -101,6 +103,32 @@ export interface BystanderData extends Point, Conditional {
   wander?: number;
   /** "local" (default) or "commuter": a gray-suited office worker who needs COMMUTER_HEAR_MS of music before coming over and walks at COMMUTER_FOLLOW_SPEED. */
   kind?: 'local' | 'commuter';
+}
+
+/**
+ * A security camera on a wall (chapter 7). (x, y) is the lens, the cone's origin, in open street a few units from
+ * the wall named by "wall" (the body is drawn against it). The cone sweeps back and forth between the angles "from"
+ * and "to" (degrees, 0 east, 90 south, clockwise from "from" to "to"), pausing at each end. Walls block it as they
+ * block an officer's cone. A full meter raises an alarm: the nearest guards walk to where Pip was seen.
+ */
+export interface CameraData extends Point, Conditional {
+  wall: 'left' | 'right' | 'top' | 'bottom';
+  from: number;
+  to: number;
+  /** Cone length. Default CAMERAS.range. */
+  range?: number;
+  /** Full cone width in degrees. Default CAMERAS.angle. */
+  angle?: number;
+  /** Pause at each end of the sweep, in ms. Default CAMERAS.pauseMs. */
+  pauseMs?: number;
+  /** Where in its sweep the camera starts, 0 (at "from") to 1 (at "to"). Default 0. */
+  phase?: number;
+}
+
+/** A dossier (chapter 7) lying in the street: walking over it picks it up. */
+export interface DossierData extends Point {
+  /** Shown in the pickup popup, e.g. "Noise complaints". */
+  label: string;
 }
 
 /** A neon tube on a wall, drawn above the gray so it keeps its colour. x, y, width and height are the tube's box. */
@@ -207,6 +235,12 @@ export interface LevelData {
   teun?: Point;
   /** Optional (chapter 6). Moving barricades; see BarricadeData. */
   barricades?: BarricadeData[];
+  /** Optional (chapter 7). Security cameras; see CameraData. */
+  cameras?: CameraData[];
+  /** Optional (chapter 7). Files to collect; the finish stays closed until Pip holds every one. */
+  dossiers?: DossierData[];
+  /** Optional. Music every bystander in the level must hear before coming over, in ms, replacing the kind's default (locals 0, commuters COMMUTER_HEAR_MS). */
+  bystanderReactMs?: number;
   /** Optional. Story-flag dependent tuning, applied by resolveLevel. */
   modifiers?: LevelModifier[];
 }

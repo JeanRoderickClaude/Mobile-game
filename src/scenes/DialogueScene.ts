@@ -398,6 +398,21 @@ function drawStage(scene: Phaser.Scene, stage: StageName): Phaser.GameObjects.Co
     backdrop.add(scene.add.text(261, 297, 'TRAM', { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '11px', color: '#e8e4c8' }).setOrigin(0.5));
     g.fillStyle(0x3a3f4a, 1).fillRect(0, 392, w, STAGE_H - 392); // pavement
     g.fillStyle(0x2e323b, 1).fillRect(0, 392, w, 6);
+  } else if (stage === 'velvet') {
+    g.fillStyle(0xaab4c0, 1).fillRect(0, 0, w, STAGE_H); // flat office sky
+    // Glass towers in rows of identical windows, and a Drone and Partners sign on the nearest.
+    g.fillStyle(0x6c7684, 1);
+    for (const [x, top, bw] of [[0, 60, 120], [130, 20, 110], [250, 80, 120], [380, 40, 160]]) {
+      g.fillRect(x, top, bw, 392 - top);
+      g.fillStyle(0x8f9cad, 1);
+      for (let wy = top + 16; wy < 380; wy += 26) for (let wx = x + 10; wx < x + bw - 14; wx += 20) g.fillRect(wx, wy, 12, 16);
+      g.fillStyle(0x6c7684, 1);
+    }
+    g.fillStyle(0x2f3642, 1).fillRect(150, 120, 200, 50);
+    backdrop.add(scene.add.text(250, 145, 'DRONE & PARTNERS', { fontFamily: 'Arial Black, Arial, sans-serif', fontSize: '17px', color: '#e8eef5' }).setOrigin(0.5));
+    g.fillStyle(0x9a9ca4, 1).fillRect(0, 392, w, STAGE_H - 392); // plaza paving
+    g.fillStyle(0x84868e, 1);
+    for (let x = 0; x < w; x += 60) g.fillRect(x, 392, 2, STAGE_H - 392);
   } else if (stage === 'harbor') {
     g.fillStyle(0x5d6f86, 1).fillRect(0, 0, w, STAGE_H); // evening fog
     g.fillStyle(0x76879c, 1).fillRect(0, 170, w, 120);

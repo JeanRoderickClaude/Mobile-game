@@ -181,3 +181,20 @@ Five checks in one run. Push-out: Pip stands in each timed bar as it closes and 
 ## Balancing workflow
 
 Edit the level JSON, then run ride.mjs (crowds safe), blind.mjs (solo risky), stand.mjs (standing groups useful), solve.mjs (solo still possible) and coins.mjs (route coins safe, valuable coins risky). When a crowd ride fails, look at the officer with the longest sighting. Officers walking the same direction as a crowd, just behind it, are the usual cause; crosswise sweeps with narrow cones are kinder to crowds.
+
+## cameras.mjs: chapter 7's security cameras
+
+Four checks on a level with `cameras` (and `dossiers` for the last one).
+
+```
+node tools/cameras.mjs src/levels/level-07.json
+node tools/cameras.mjs src/levels/level-07.json --difficulty easy --starts 12 --every 2500 --only careful,hasty,blind
+```
+
+Alarm test: Pip stands 60 units out along the middle of each camera's sweep (officers patrol as usual) until the camera raises an alarm. Each line gives the time to the alarm, whether the camera blinks, which guards were sent, and every guard's walking distance to the spot, so you can check that the two nearest went. "CAUGHT" means an officer saw him first.
+
+Crowd test: with officers removed, Pip stands 20 s at the centre of every standing crowd, once in the crowd and once with it switched off. It prints how long some camera's cone covered him, the peak camera meter and the alarms. In the crowd the meter stays 0.
+
+Bystander reaction: Pip plays the trumpet next to the bystander nearest the start; it prints when the first one walks over and when the gathered group hides him. It also runs on levels without cameras (chapter 2 gives 0.02 s and 1.22 s, chapter 7 2.51 s and 3.02 s).
+
+Whole level: three bots walk to the dossiers (nearest first) and then the exit on Pip's navigation grid at full speed, from `--starts` start phases `--every` ms apart. careful stops while the next 40 units of its path lie in a camera or officer cone (at most 6 s), hasty waits at most 1.5 s, blind never stops. None uses crowds or the trumpet. Each line gives finished runs (all files held and at the exit), the median time, caught and timed-out runs, camera alarms (total, median, maximum, runs with none) and the median number of chases, then one entry per run (`done`, or the outcome and where, and `aN` for its alarms). Level 7 on Normal: careful 10 of 12 with no alarm, hasty 9 of 12 with 5 alarms, blind 2 of 12 with 6; on Relaxed 12 of 12 for all three.
