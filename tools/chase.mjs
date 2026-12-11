@@ -262,7 +262,7 @@ await run(args._[0], async (page) => {
         }
         s.update(0, STEP);
         if (trace && t % 480 === 0) lines.push(`  t=${t} pip ${Math.round(s.player.x)},${Math.round(s.player.y)} spd ${Math.round(s.playerSpeed)} st ${s.stamina.toFixed(2)}${s.tired ? "T" : ""} ${s.hidden ? 'HIDDEN' : ''}${lostThem ? ' lost-them' : ''} pocket ${dark ? Math.round(dark.x) + ',' + Math.round(dark.y) + '/' + Math.round(dark.len) : '-'} | ` + s.officers.map((k, i) => `${i}:${k.chasing ? 'C' : k.searching ? 'S' : k.alerted ? 'r' : '.'}@${Math.round(k.x)},${Math.round(k.y)} d${Math.round(Math.hypot(k.x - s.player.x, k.y - s.player.y))}`).join(' ') + ` crowd ${s.crowds[0].active ? Math.round(s.crowds[0].x) + ',' + Math.round(s.crowds[0].y) : '-'}`);
-        const chasers = s.officers.filter((k) => k.chasing).length;
+        const chasers = s.officers.filter((k) => k.chasing || k.arresting).length; // the catcher stands over Pip (arresting) in the catch frame
         peakChasers = Math.max(peakChasers, chasers);
         if (trace && !shotSpot) { shotSpot = true; await snap('1-spotted'); }
         if (trace && !shotSearch && s.officers.some((k) => k.searching)) { shotSearch = true; await snap('2-searching'); }
