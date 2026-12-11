@@ -28,7 +28,7 @@ import { slideAxis } from '../systems/geometry';
 import { drawObstacle, paintStreet } from '../systems/street';
 import { Noir } from '../systems/noir';
 import { bakeAtlas, type BakeItem } from '../systems/bake';
-import { bakeGround, loadPaintedArt, paintedArtReady, roofPainter, vehiclePainter, wantsPainted } from '../systems/painted';
+import { bakeGround, loadPaintedArt, paintedArtReady, posterTexture, roofPainter, vehiclePainter, wantsPainted } from '../systems/painted';
 import { Bar } from '../ui/bar';
 import { HintCard, hintRing } from '../ui/hintCard';
 import { Atmosphere } from '../systems/atmosphere';
@@ -356,7 +356,7 @@ export class GameScene extends Phaser.Scene {
     for (const l of this.level.night?.lights ?? []) items.push({ x: l.x - 6, y: l.y - 6, width: 12, height: 12, draw: (g) => this.paintLampPost(g, l) });
     bakeAtlas(this, 'obstacles', 10, items);
     for (const o of this.level.obstacles) if (o.style === 'cityhall') this.layFacade(o);
-    this.spots = new StandSpots(this, this.level.posters?.spots ?? [], this.level.tags ?? []);
+    this.spots = new StandSpots(this, this.level.posters?.spots ?? [], this.level.tags ?? [], painted ? posterTexture(this) : undefined);
     if (this.level.posters || this.level.dossiers?.length) this.gate = this.buildGate();
 
     const rangeFactor = DIFFICULTIES[this.difficulty].visionRangeFactor;

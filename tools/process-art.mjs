@@ -9,6 +9,8 @@
 //   props/vent.webp      64 x 64    magenta removed, trimmed
 //   props/car.webp       w x h      magenta removed, the body (mirrors left out) at least as large as the largest
 //   props/van.webp       w x h      car / squad-van rectangle in any level, aspect kept, PAD pixels round the body
+//   props/poster.webp    32 x 44    green removed (its own key, not the magenta one), trimmed, twice the planted
+//                                   poster's 16 x 22, so the game only ever draws it at half size or less
 //
 // It prints a seam report: the mean luminance step across the tile's wrap edges against the mean step between
 // neighbouring pixels inside, measured on a 2x2 tiling of the output. A seamless tile has a ratio near 1.
@@ -308,10 +310,53 @@ async function vehicle(src, rel, short, long) {
   report.push(`${rel.padEnd(22)} ${out.w}x${out.h}  ${(bytes / 1024).toFixed(1).padStart(6)} KB  body ${bw}x${bh} at ${x0},${y0} in the source, ${ow}x${oh} in the file (largest rectangle ${short}x${long}), pad ${PAD}`);
 }
 
+// --- Poster on green --------------------------------------------------------------------------------------
+/**
+ * Keys out the #00FF00: the same soft ramp as keyMagenta, on the green excess e = g - max(r, b), 255 for #00FF00,
+ * about -165 for the poster's pink, -50 to 0 for its yellow, white and dark outline (at most 14 anywhere inside the
+ * sheet, measured 3 pixels in from its edge). Alpha is 1 at e <= lo and 0 at e >= hi. hi is low enough to take out
+ * the thin darker green band along the bottom and right edges (a drop shadow in the source, e from about 90 up,
+ * g 130 to 250). The magenta key cannot be used here: the pink has min(r, b) - g near 80, so it would turn half
+ * clear. Despill: in a pixel with a green excess left, green comes down to the larger of red and blue, so the
+ * soft edge carries no green rim. Premultiplied, like keyMagenta.
+ */
+function keyGreen(im, lo, hi) {
+  const n = im.w * im.h;
+  const rgba = img(im.w, im.h, 4);
+  let minX = im.w, minY = im.h, maxX = -1, maxY = -1, pink = 0, pinkLost = 0;
+  for (let p = 0; p < n; p++) {
+    const r = im.px[p * 3], g = im.px[p * 3 + 1], b = im.px[p * 3 + 2];
+    const e = g - Math.max(r, b);
+    const a = Math.max(0, Math.min(1, 1 - (e - lo) / (hi - lo)));
+    const gg = e > 0 ? Math.max(r, b) : g;
+    rgba.px[p * 4] = r * a; rgba.px[p * 4 + 1] = gg * a; rgba.px[p * 4 + 2] = b * a; rgba.px[p * 4 + 3] = a * 255;
+    if (r - g > 100 && b - g > 40) { pink++; if (a < 1) pinkLost++; }
+    if (a > 0.04) {
+      const x = p % im.w, y = (p / im.w) | 0;
+      if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
+    }
+  }
+  return { rgba, minX, minY, maxX, maxY, pink, pinkLost };
+}
+
+/** The planted poster: keyed, trimmed to the sheet and scaled down onto w by h (the planted size times 2). */
+async function poster(src, rel, w, h) {
+  const im = await load(src);
+  const lo = 20, hi = 100;
+  const { rgba, minX, minY, maxX, maxY, pink, pinkLost } = keyGreen(im, lo, hi);
+  const out = unpremultiply(resize(crop(rgba, minX, minY, maxX - minX + 1, maxY - minY + 1), w, h));
+  // Green left in the file: the largest green excess in any pixel with some alpha.
+  let green = -255;
+  for (let p = 0; p < w * h; p++) if (out.px[p * 4 + 3] > 0) green = Math.max(green, out.px[p * 4 + 1] - Math.max(out.px[p * 4], out.px[p * 4 + 2]));
+  const bytes = await save(out, rel, { lossless: true, effort: 6, exact: false });
+  report.push(`${rel.padEnd(22)} ${w}x${h}  ${(bytes / 1024).toFixed(1).padStart(6)} KB  sheet ${maxX - minX + 1}x${maxY - minY + 1} at ${minX},${minY} in the source, key ${lo}..${hi}, pink pixels not fully opaque ${pinkLost} of ${pink}, largest green excess left ${green.toFixed(1)}`);
+}
+
 await prop('ac-unit.jpg', 'props/ac-unit.webp', 64);
 await prop('vent.jpg', 'props/vent.webp', 64);
 const sizes = largestVehicles();
 await vehicle('car.jpg', 'props/car.webp', sizes.car[0], sizes.car[1]);
 await vehicle('van.jpg', 'props/van.webp', sizes.van[0], sizes.van[1]);
+await poster('poster.jpg', 'props/poster.webp', 32, 44);
 
 console.log(report.join('\n'));

@@ -19,6 +19,7 @@ export const ART_FILES = {
   'art-vent': 'props/vent.webp',
   'art-car': 'props/car.webp',
   'art-van': 'props/van.webp',
+  'art-poster': 'props/poster.webp',
 } as const;
 
 /** Which entry of ART.levels each file takes. */
@@ -31,6 +32,7 @@ const LEVELS_OF: Record<keyof typeof ART_FILES, keyof typeof ART.levels> = {
   'art-vent': 'props',
   'art-car': 'car',
   'art-van': 'van',
+  'art-poster': 'poster',
 };
 
 /**
@@ -112,6 +114,11 @@ export function wantsPainted(level: LevelData): boolean {
 
 export function loadPaintedArt(scene: Phaser.Scene): void {
   for (const [key, file] of Object.entries(ART_FILES)) if (!scene.textures.exists(key)) scene.load.image(key, BASE + file);
+}
+
+/** The planted poster's texture (props/poster.webp with its ART.levels step), for StandSpots. */
+export function posterTexture(scene: Phaser.Scene): string {
+  return leveled(scene, 'art-poster');
 }
 
 /** Every file loaded (a failed load leaves the drawn look). */

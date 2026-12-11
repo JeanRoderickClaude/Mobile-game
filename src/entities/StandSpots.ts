@@ -42,11 +42,17 @@ export class StandSpots {
   private guides: Phaser.GameObjects.Graphics;
   private ring: Phaser.GameObjects.Graphics;
   private label: Phaser.GameObjects.Text;
+  /** Painted levels: one hidden poster image per poster spot, shown when planted (in place of the drawn sheet). */
+  private posterImages = new Map<StandTask, Phaser.GameObjects.Image>();
   /** What the guides and the ring were last drawn for; neither is redrawn while it is unchanged. */
   private guideKey = '';
   private ringKey = '';
 
-  constructor(scene: Phaser.Scene, posters: PosterSpot[], tags: TagSpot[]) {
+  /**
+   * `posterTexture` (painted levels) draws planted posters with that texture at the drawn sheet's place, size and
+   * depth. The images are made here, hidden, so they join the noir layer with everything else at create.
+   */
+  constructor(scene: Phaser.Scene, posters: PosterSpot[], tags: TagSpot[], posterTexture?: string) {
     for (const p of posters) {
       const toWall = p.wall === 'left' ? -1 : 1;
       this.tasks.push({ kind: 'poster', x: p.x, y: p.y, ms: POSTER_MS, progress: 0, done: false, label: 'Hold still to put up a poster', markX: p.x + toWall * 24, markY: p.y });
@@ -55,6 +61,12 @@ export class StandSpots {
       this.tasks.push({ kind: 'tag', x: t.x, y: t.y, ms: t.ms, progress: 0, done: false, label: `${t.label}: hold still`, markX: t.x, markY: t.y - 30, tag: t });
     }
     this.marks = scene.add.graphics().setDepth(11);
+    if (posterTexture) {
+      for (const t of this.tasks) {
+        if (t.kind !== 'poster') continue;
+        this.posterImages.set(t, scene.add.image(t.markX, t.markY, posterTexture).setDisplaySize(16, 22).setDepth(11).setVisible(false));
+      }
+    }
     // Above the night overlay (depth 35), below the suspicion bar and the HUD.
     this.markers = scene.add.graphics().setDepth(36);
     this.guides = scene.add.graphics().setScrollFactor(0).setDepth(91);
@@ -192,6 +204,11 @@ export class StandSpots {
       if (t.kind === 'poster') {
         // Unplanted spots are drawn by drawGuides, above the darkness.
         if (!t.done) continue;
+        const img = this.posterImages.get(t);
+        if (img) {
+          img.setVisible(true);
+          continue;
+        }
         g.fillStyle(0xff3fa4, 1).fillRect(t.markX - 8, t.markY - 11, 16, 22);
         g.fillStyle(0xffd23f, 1).fillCircle(t.markX, t.markY - 3, 4);
         g.fillStyle(0xffffff, 1).fillRect(t.markX - 5, t.markY + 4, 10, 2).fillRect(t.markX - 4, t.markY + 7, 8, 2);

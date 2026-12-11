@@ -451,6 +451,8 @@ export const ART = {
     /** Parked cars (the gray file, before each car's tint) and the squad van. */
     car: { lift: 86, gain: 1 },
     van: { lift: 45, gain: 1.1 },
+    /** The planted poster, drawn as delivered: its pink already sits by the drawn poster's 0xff3fa4. */
+    poster: { lift: 0, gain: 1 },
   },
   /**
    * Warm grade for colour zones, per painted surface: each pixel of the file moves by `shift` (0..255 units of red)
