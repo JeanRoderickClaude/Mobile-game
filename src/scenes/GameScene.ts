@@ -49,7 +49,7 @@ const MARCH_FOLLOW_HINT = 'march-follow';
 const MARCH_TRUMPET_HINT = 'march-trumpet';
 /** Id in the save's hintsSeen for the card shown the first time a chase starts in a story chapter (in practice chapter 4). */
 const FIRST_CHASE_HINT = 'first-chase';
-const FIRST_CHASE_TEXT = '[They chase me now instead of grabbing me on the spot. Break their sight, then hide in a crowd or the dark. Sprinting drains the bar under me; empty, I slow down.]';
+const FIRST_CHASE_TEXT = "[Now they chase me. Being seen isn't the end. Break their sight, then hide in a crowd or the dark. Sprinting drains the bar under me; empty, I slow down.]";
 /** City hall's facade in chapter 8: the painted city-hall backdrop, loaded by preload when the level has a "cityhall" building. */
 const CITY_HALL_KEY = 'backdrop-city-hall';
 const CITY_HALL_URL = `${import.meta.env.BASE_URL}backdrops/city-hall.webp`;
@@ -164,7 +164,7 @@ export class GameScene extends Phaser.Scene {
    * officer who filled the meter runs up and grabs Pip before the Caught screen. ms counts from the full meter;
    * grabMs is -1 until he has reached Pip.
    */
-  private catchRun: { officer: PoliceOfficer; ms: number; grabMs: number } | null = null;
+  private catchRun: { officer: PoliceOfficer; victim: Character; ms: number; grabMs: number } | null = null;
   /** Player input is ignored (the catch run-up). */
   private locked = false;
   /** A chase has started in a story chapter: show the first-chase card (once per save). */
@@ -494,6 +494,8 @@ export class GameScene extends Phaser.Scene {
     this.noir?.update(dt, this.cameras.main.worldView, this.player.x, this.player.y, this.soundOn, this.hearingRadius, this.rings, RING_LIFE_MS, this.officers, this.soundSrc);
     this.atmosphere?.update(dt);
     this.updateDetection(dt);
+    // A catch decided this frame: the grab plays from the next frame on (updateCatch); nothing else runs now.
+    if (this.catchRun) return;
     this.updateCameras(dt);
     this.updateMarchOfficers(dt);
     this.updateHints(dt);
@@ -700,8 +702,8 @@ export class GameScene extends Phaser.Scene {
    * stops, and the nearest officer who saw him runs up with a "!" (updateCatch), grabs him, and then the Caught
    * screen shows. Other officers go on as usual; nothing can start a second catch, since detection stops.
    */
-  private startCatch(noticing: PoliceOfficer[]): void {
-    const { x, y } = this.player;
+  private startCatch(noticing: PoliceOfficer[], victim: Character = this.player, reach = PLAYER_RADIUS + OFFICER_RADIUS): void {
+    const { x, y } = victim;
     const officer = [...noticing].sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
     this.finished = true;
     if (!officer) {
@@ -709,6 +711,9 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.locked = true;
+    this.staminaBar.hide();
+    this.camBar.hide();
+    this.caseHint?.setText('');
     this.playing = false;
     this.player.setTrumpet(false);
     this.player.updateMotion(0, 0, 0);
@@ -716,8 +721,8 @@ export class GameScene extends Phaser.Scene {
     this.hiddenIcon.setVisible(false);
     this.assistHint.setText('');
     this.closedHint.setText('');
-    officer.beginArrest(x, y, PLAYER_RADIUS + OFFICER_RADIUS, CATCH_RUN_MAX_MS);
-    this.catchRun = { officer, ms: 0, grabMs: -1 };
+    officer.beginArrest(x, y, reach, CATCH_RUN_MAX_MS);
+    this.catchRun = { officer, victim, ms: 0, grabMs: -1 };
   }
 
   /** The catch run-up: the world goes on, Pip stands; once the officer reaches him, the grab, then the Caught screen. */
@@ -732,12 +737,20 @@ export class GameScene extends Phaser.Scene {
     this.bystanders.update(dt, this.player.x, this.player.y, false, this.hearingRadius, cfg.lingerMs);
     this.noir?.update(dt, this.cameras.main.worldView, this.player.x, this.player.y, this.soundOn, this.hearingRadius, this.rings, RING_LIFE_MS, this.officers, this.soundSrc);
     this.atmosphere?.update(dt);
+    // Cameras keep sweeping, but see nothing and call nobody.
+    if (this.secCams.length) {
+      const sweep = Phaser.Math.DegToRad(CAMERAS.sweepDegPerSec[this.difficulty] ?? CAMERAS.sweepDegPerSec.normal);
+      for (const c of this.secCams) {
+        c.update(dt, sweep);
+        c.drawCone(this.blockers, this.cameras.main.worldView);
+      }
+    }
     for (const o of this.officers) o.drawCone(this.blockers, o === run.officer ? 1 : 0);
     if (run.grabMs < 0) {
       // Arrived, or (should never be needed) out of time: grab where he stands.
       if (run.officer.arrestArrived || run.ms >= CATCH_RUN_MAX_MS + 150) {
         run.grabMs = 0;
-        this.grab(run.officer);
+        this.grab(run.officer, run.victim);
       }
       return;
     }
@@ -753,8 +766,7 @@ export class GameScene extends Phaser.Scene {
    * slide, on the container like every fall, since the motion driver poses the inner images every frame), and the
    * cuffs pop up on him.
    */
-  private grab(officer: PoliceOfficer): void {
-    const p = this.player;
+  private grab(officer: PoliceOfficer, p: Character): void {
     p.rotation = Math.atan2(officer.y - p.y, officer.x - p.x) + Math.PI / 2;
     const side = p.rotation + Math.PI / 2;
     this.tweens.add({ targets: p, rotation: p.rotation + Math.PI / 2, x: p.x + Math.cos(side) * 9, y: p.y + Math.sin(side) * 9, duration: 280, ease: 'Quad.easeOut' });
@@ -825,8 +837,13 @@ export class GameScene extends Phaser.Scene {
       this.chaseLostMs = 0;
     }
     // An officer reaching either of them ends the run.
+    // The catch is decided now (finished turns true in this frame, as before), and the grab plays with the nearest
+    // chaser who touched Pip (or, when only Tom was reached, with the one who reached Tom, who falls instead).
     const t = this.teun;
-    if (chasers.some((o) => Math.hypot(o.x - x, o.y - y) <= PLAYER_RADIUS + OFFICER_RADIUS || (t && Math.hypot(o.x - t.x, o.y - t.y) <= TEUN.radius + OFFICER_RADIUS))) this.end('caught');
+    const onPip = chasers.filter((o) => Math.hypot(o.x - x, o.y - y) <= PLAYER_RADIUS + OFFICER_RADIUS);
+    const onTom = t ? chasers.filter((o) => Math.hypot(o.x - t.x, o.y - t.y) <= TEUN.radius + OFFICER_RADIUS) : [];
+    if (onPip.length) this.startCatch(onPip);
+    else if (onTom.length) this.startCatch(onTom, t!.body, TEUN.radius + OFFICER_RADIUS);
   }
 
   /** How far (up to max units, in steps of 20) the line from the last seen spot along Pip's heading stays clear of walls. */
@@ -1047,7 +1064,7 @@ export class GameScene extends Phaser.Scene {
     this.playing = !this.locked && !!this.level.trumpet && !this.carrying && (this.trumpetOverride || this.keys.space.isDown || this.trumpetPointer !== null);
     // Teun's drum is trumpet noise from where he stands, noiseStrength times as loud (chapter 5's Teun, or chapter 8's on the DRUM button).
     const drummer = this.teun ?? this.marchTeun;
-    const drum = drummer !== null && drummer.drumming;
+    const drum = !this.locked && drummer !== null && drummer.drumming;
     const source = drum ? drummer!.body : this.player;
     this.soundOn = this.playing || drum;
     this.player.setTrumpet(this.playing);
@@ -1295,6 +1312,7 @@ export class GameScene extends Phaser.Scene {
   private onTeunButton(p: Phaser.Input.Pointer): boolean {
     const b = this.teunButton;
     if (!b || Math.hypot(p.x - b.x, p.y - b.y) > 54) return false;
+    if (this.locked) return true;
     this.teun!.toggle();
     this.tweens.add({ targets: b, scale: 0.9, duration: 70, yoyo: true });
     return true;
@@ -1505,7 +1523,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Teun drums now, if the DRUM button has cooled down. */
   private callDrum(): void {
-    if (!this.marchTeun || this.drumCooldown > 0) return;
+    if (this.locked || !this.marchTeun || this.drumCooldown > 0) return;
     this.marchTeun.drumOnCall(TEUN.drumSec * 1000);
     this.drumCooldown = MARCH.drumCooldownMs;
   }
@@ -1582,6 +1600,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private toggleCase(): void {
+    if (this.locked) return;
     if (this.carrying) this.setCarrying(false);
     else if (Math.hypot(this.caseX - this.player.x, this.caseY - this.player.y) <= CASE_REACH) this.setCarrying(true);
   }
