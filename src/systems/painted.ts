@@ -19,6 +19,41 @@ export const ART_FILES = {
   'art-vent': 'props/vent.webp',
 } as const;
 
+/** Which entry of ART.levels each file takes. */
+const LEVELS_OF: Record<keyof typeof ART_FILES, keyof typeof ART.levels> = {
+  'art-road': 'road',
+  'art-sidewalk': 'sidewalk',
+  'art-roof': 'roof',
+  'art-curb': 'curb',
+  'art-ac-unit': 'props',
+  'art-vent': 'props',
+};
+
+/**
+ * The file with its ART.levels step applied (out = in * gain + lift per channel, alpha kept), made once per
+ * launch as a canvas texture under `<key>:lv` and reused by every later bake. Returns the key to draw with.
+ */
+function leveled(scene: Phaser.Scene, key: keyof typeof ART_FILES): string {
+  const out = `${key}:lv`;
+  if (scene.textures.exists(out)) return out;
+  const { lift, gain } = ART.levels[LEVELS_OF[key]];
+  const src = scene.textures.get(key).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+  const tex = scene.textures.createCanvas(out, src.width, src.height);
+  if (!tex) return key;
+  const ctx = tex.getContext();
+  ctx.drawImage(src, 0, 0);
+  const img = ctx.getImageData(0, 0, src.width, src.height);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    d[i] = d[i] * gain + lift;
+    d[i + 1] = d[i + 1] * gain + lift;
+    d[i + 2] = d[i + 2] * gain + lift;
+  }
+  ctx.putImageData(img, 0, 0);
+  tex.refresh();
+  return out;
+}
+
 /** DynamicTexture.repeat reads these from its config although Phaser's TileSpriteConfig type does not list them. */
 interface RepeatConfig {
   angle?: number;
@@ -74,17 +109,17 @@ export function bakeGround(scene: Phaser.Scene, level: StreetLevel): Phaser.Game
     if (scene.textures.exists(key)) scene.textures.remove(key);
     const tex = scene.textures.addDynamicTexture(key, width, h)!;
     // Road between the sidewalks; tilePosition is the world position, so the tiling is the same in every chunk.
-    repeat(tex, 'art-road', SIDEWALK, 0, width - 2 * SIDEWALK, h, { tilePositionX: SIDEWALK, tilePositionY: top });
+    repeat(tex, leveled(scene, 'art-road'), SIDEWALK, 0, width - 2 * SIDEWALK, h, { tilePositionX: SIDEWALK, tilePositionY: top });
     // Sidewalks, shifted half a tile against the road.
     const off = SIDEWALK_TILE / 2;
-    repeat(tex, 'art-sidewalk', 0, 0, SIDEWALK, h, { tilePositionX: off, tilePositionY: top + off });
-    repeat(tex, 'art-sidewalk', width - SIDEWALK, 0, SIDEWALK, h, { tilePositionX: width - SIDEWALK + off, tilePositionY: top + off });
+    repeat(tex, leveled(scene, 'art-sidewalk'), 0, 0, SIDEWALK, h, { tilePositionX: off, tilePositionY: top + off });
+    repeat(tex, leveled(scene, 'art-sidewalk'), width - SIDEWALK, 0, SIDEWALK, h, { tilePositionX: width - SIDEWALK + off, tilePositionY: top + off });
     // Curbs on the sidewalk side of each edge, the gutter (the strip's bottom edge) toward the road. The strip runs
     // left to right in its file, so it is laid as a horizontal strip and turned a quarter: -90 degrees puts its
     // bottom edge on the east (the west curb), +90 on the west (the east curb). Rotation is about the strip's
     // top-left corner; tilePositionX runs along the street, anchored to the world y.
-    repeat(tex, 'art-curb', SIDEWALK - CURB_H, h, h, CURB_H, { angle: -90, tilePositionX: -(top + h) });
-    repeat(tex, 'art-curb', width - SIDEWALK + CURB_H, 0, h, CURB_H, { angle: 90, tilePositionX: top });
+    repeat(tex, leveled(scene, 'art-curb'), SIDEWALK - CURB_H, h, h, CURB_H, { angle: -90, tilePositionX: -(top + h) });
+    repeat(tex, leveled(scene, 'art-curb'), width - SIDEWALK + CURB_H, 0, h, CURB_H, { angle: 90, tilePositionX: top });
     // Lane marks, start pad, finish and lamp pools: the drawn street's marks, unchanged.
     tex.draw(marks, 0, -top);
     tex.render();
@@ -126,7 +161,7 @@ export function roofPainter(o: Obstacle, index: number, props: RoofPropData[]) {
     g.fillStyle(0x000000, 0.25).fillRoundedRect(o.x + 4, o.y + 5, o.width, o.height, 2);
     // A drawn Graphics is read when the texture renders, so each use of the scratch Graphics renders at once.
     tex.draw(g, dx, dy).render();
-    repeat(tex, 'art-roof', o.x + dx, o.y + dy, o.width, o.height, {
+    repeat(tex, leveled(g.scene, 'art-roof'), o.x + dx, o.y + dy, o.width, o.height, {
       tilePositionX: shiftX, tilePositionY: shiftY, tileRotation: (turn * Math.PI) / 2, tileScaleX: flip,
     });
     g.clear();
@@ -134,7 +169,7 @@ export function roofPainter(o: Obstacle, index: number, props: RoofPropData[]) {
     g.lineStyle(1, 0x7d8799, 0.45).strokeRect(o.x + 4.5, o.y + 4.5, o.width - 9, o.height - 9);
     tex.draw(g, dx, dy).render();
     for (const p of mine) {
-      const key = p.kind === 'vent' ? 'art-vent' : 'art-ac-unit';
+      const key = leveled(g.scene, p.kind === 'vent' ? 'art-vent' : 'art-ac-unit');
       const size = p.size ?? 30;
       // A short soft shadow under the prop (the files carry none), then the prop.
       g.clear();

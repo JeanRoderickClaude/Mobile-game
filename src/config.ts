@@ -434,6 +434,21 @@ export const PAINTED_GRAY_STRENGTH = 0.6;
  */
 export const ART = {
   painted: ['level-03'] as readonly string[],
+  /**
+   * Levels for the painted art, applied once to each loaded file before it is laid: out = in * gain + lift, per
+   * colour channel in 0..255, clamped. The painted values are darker than the drawn street's flat colours, and the
+   * noir grade's contrast and the night darkness press them down further; these lifts bring the in-game gray of
+   * level 3 to the drawn look's (road, sidewalk and roofs within about 1 point of grayscale), and with it the
+   * coloured zones. Only the painted files are touched: not the grade, characters, backdrops, darkness or lamps.
+   */
+  levels: {
+    road: { lift: 24, gain: 1 },
+    sidewalk: { lift: 76, gain: 1 },
+    curb: { lift: 50, gain: 1 },
+    roof: { lift: 60, gain: 1 },
+    /** The rooftop props (AC units, vents), baked onto the roofs. */
+    props: { lift: 60, gain: 1 },
+  },
 };
 export const NOIR_AURA_FACTOR = 0.75; // the colour glow around Pip reaches this fraction of the hearing radius
 export const NOIR_AURA_GROW_MS = 500; // glow grows to full size this fast when playing starts
