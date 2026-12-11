@@ -3,7 +3,7 @@ import {
   ASSIST_ANGLE_DEG, ASSIST_BREAK_STRENGTH, ASSIST_FLOOR_FACTOR, ASSIST_PACE_MAX, ASSIST_PACE_MIN, ASSIST_SETTLE_DIST, CHARACTER_SCALE, COIN_PICKUP_RADIUS, DIFFICULTIES, type Difficulty, COLORS, GAME_WIDTH, HIDDEN_DETECTION_RATE, HIDE_SPEED_FLOOR, HIDE_SPEED_MARGIN,
   NOISE_WALK_FACTOR, OFFICER_RADIUS, POSTER_ZONE, PLAYER_RADIUS, PLAYER_SPEED, SUSPICION_DECAY, WALK_FACTOR, RING_INTERVAL_MS, RING_LIFE_MS, TRUMPET_SPEED_FACTOR, GAME_HEIGHT,
   CASE_DRAIN_FACTOR, CASE_REACH, CASE_SPEED_FACTOR, TEUN, CAMERAS, CUFF_TIME, MARCH, MARCH_BASE, MARCH_BONUS_NO_NAMES, MARCH_BONUS_VANTAGGED,
-  MARCH_PUSH_REACH, END_THRESHOLDS,
+  MARCH_PUSH_REACH, END_THRESHOLDS, CATCH_RUN_MAX_MS, CATCH_GRAB_MS,
 } from '../config';
 import { SecurityCamera } from '../entities/SecurityCamera';
 import { Dossiers } from '../entities/Dossiers';
@@ -46,6 +46,9 @@ const CAMERA_HINT = 'camera-calls';
 /** Ids in the save's hintsSeen for chapter 8's march cards: when the march first starts, and the first time Pip is near standing bystanders. */
 const MARCH_FOLLOW_HINT = 'march-follow';
 const MARCH_TRUMPET_HINT = 'march-trumpet';
+/** Id in the save's hintsSeen for the card shown the first time a chase starts in a story chapter (in practice chapter 4). */
+const FIRST_CHASE_HINT = 'first-chase';
+const FIRST_CHASE_TEXT = '[They chase me now instead of grabbing me on the spot. Break their sight, then hide in a crowd or the dark. Sprinting drains the bar under me; empty, I slow down.]';
 /** City hall's facade in chapter 8: the painted city-hall backdrop, loaded by preload when the level has a "cityhall" building. */
 const CITY_HALL_KEY = 'backdrop-city-hall';
 const CITY_HALL_URL = `${import.meta.env.BASE_URL}backdrops/city-hall.webp`;
@@ -155,6 +158,16 @@ export class GameScene extends Phaser.Scene {
   private assistHint!: Phaser.GameObjects.Text;
   private elapsedMs = 0;
   private finished = false;
+  /**
+   * Instant-catch levels: the catch is decided (finished is already true, so the balance tools stop there), and the
+   * officer who filled the meter runs up and grabs Pip before the Caught screen. ms counts from the full meter;
+   * grabMs is -1 until he has reached Pip.
+   */
+  private catchRun: { officer: PoliceOfficer; ms: number; grabMs: number } | null = null;
+  /** Player input is ignored (the catch run-up). */
+  private locked = false;
+  /** A chase has started in a story chapter: show the first-chase card (once per save). */
+  private chaseHintDue = false;
   private timerText!: Phaser.GameObjects.Text;
   private meter!: Bar;
   private hiddenIcon!: Phaser.GameObjects.Container;
@@ -290,6 +303,9 @@ export class GameScene extends Phaser.Scene {
     this.suspicion = 0;
     this.elapsedMs = 0;
     this.finished = false;
+    this.catchRun = null;
+    this.locked = false;
+    this.chaseHintDue = false;
     // A restart at a checkpoint: the run's time and coins as they were when Pip crossed it.
     const cp = data.checkpoint && this.level.checkpoints?.[data.checkpoint.index] ? data.checkpoint : null;
     this.restore = cp;
@@ -442,9 +458,14 @@ export class GameScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     // A hint card pauses everything until it is closed.
-    if (this.finished || this.hintCard) return;
+    if (this.hintCard) return;
     // Cap the step so a background tab or a hitch does not teleport anyone.
     const dt = Math.min(delta, 50);
+    // A decided instant catch plays its run-up and grab; anything else finished does nothing.
+    if (this.finished) {
+      if (this.catchRun) this.updateCatch(dt);
+      return;
+    }
     this.elapsedMs += dt;
 
     // Barricades move first; one that closes on Pip shoves him out along the street before he moves.
@@ -664,7 +685,90 @@ export class GameScene extends Phaser.Scene {
     this.hiddenIcon.setVisible(this.hidden).setPosition(x, y - 58 * CHARACTER_SCALE);
 
     if (this.level.chaseMode) this.updateChase(dt, noticing, noticingPip, noticingTeun);
-    else if (this.suspicion >= this.catchTimeMs) this.end('caught');
+    else if (this.suspicion >= this.catchTimeMs) this.startCatch(noticingPip);
+  }
+
+  /**
+   * Instant-catch levels: the meter is full, so Pip is caught now (finished turns true at once, as before, and the
+   * suspicion stays full: the balance tools count the catch here). Instead of ending at once, input locks, Pip
+   * stops, and the nearest officer who saw him runs up with a "!" (updateCatch), grabs him, and then the Caught
+   * screen shows. Other officers go on as usual; nothing can start a second catch, since detection stops.
+   */
+  private startCatch(noticing: PoliceOfficer[]): void {
+    const { x, y } = this.player;
+    const officer = [...noticing].sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+    this.finished = true;
+    if (!officer) {
+      this.end('caught');
+      return;
+    }
+    this.locked = true;
+    this.playing = false;
+    this.player.setTrumpet(false);
+    this.player.updateMotion(0, 0, 0);
+    this.playerSpeed = 0;
+    this.hiddenIcon.setVisible(false);
+    this.assistHint.setText('');
+    this.closedHint.setText('');
+    officer.beginArrest(x, y, PLAYER_RADIUS + OFFICER_RADIUS, CATCH_RUN_MAX_MS);
+    this.catchRun = { officer, ms: 0, grabMs: -1 };
+  }
+
+  /** The catch run-up: the world goes on, Pip stands; once the officer reaches him, the grab, then the Caught screen. */
+  private updateCatch(dt: number): void {
+    const run = this.catchRun!;
+    run.ms += dt;
+    this.barricades?.update(dt, this.crowds, this.marchPush);
+    this.updateTrumpet(dt);
+    for (const o of this.officers) o.update(dt);
+    for (const c of this.crowds) c.update(dt);
+    const cfg = DIFFICULTIES[this.difficulty];
+    this.bystanders.update(dt, this.player.x, this.player.y, false, this.hearingRadius, cfg.lingerMs);
+    this.noir?.update(dt, this.cameras.main.worldView, this.player.x, this.player.y, this.soundOn, this.hearingRadius, this.rings, RING_LIFE_MS, this.officers, this.soundSrc);
+    this.atmosphere?.update(dt);
+    for (const o of this.officers) o.drawCone(this.blockers, o === run.officer ? 1 : 0);
+    if (run.grabMs < 0) {
+      // Arrived, or (should never be needed) out of time: grab where he stands.
+      if (run.officer.arrestArrived || run.ms >= CATCH_RUN_MAX_MS + 150) {
+        run.grabMs = 0;
+        this.grab(run.officer);
+      }
+      return;
+    }
+    run.grabMs += dt;
+    if (run.grabMs >= CATCH_GRAB_MS) {
+      this.catchRun = null;
+      this.end('caught');
+    }
+  }
+
+  /**
+   * The grab: Pip turns to the officer and falls (the march's and Police mode's fall: a quarter turn and a 9-unit
+   * slide, on the container like every fall, since the motion driver poses the inner images every frame), and the
+   * cuffs pop up on him.
+   */
+  private grab(officer: PoliceOfficer): void {
+    const p = this.player;
+    p.rotation = Math.atan2(officer.y - p.y, officer.x - p.x) + Math.PI / 2;
+    const side = p.rotation + Math.PI / 2;
+    this.tweens.add({ targets: p, rotation: p.rotation + Math.PI / 2, x: p.x + Math.cos(side) * 9, y: p.y + Math.sin(side) * 9, duration: 280, ease: 'Quad.easeOut' });
+    const cuffs = this.add.image(0, 2, this.cuffsTexture()).setScale(0.3).setAlpha(0);
+    p.add(cuffs);
+    this.tweens.add({ targets: cuffs, alpha: 1, scale: 0.8, duration: 220, delay: 60, ease: 'Back.easeOut' });
+    this.cameras.main.shake(140, 0.004);
+  }
+
+  /** The cuffs drawn once into a texture (the march's and Police mode's drawing). */
+  private cuffsTexture(): string {
+    const key = 'catch-cuffs';
+    if (!this.textures.exists(key)) {
+      const g = this.make.graphics({}, false);
+      g.lineStyle(4, 0x1d1f2b, 1).strokeCircle(10, 10, 6).strokeCircle(22, 10, 6);
+      g.lineStyle(2.5, 0xd8dde8, 1).strokeCircle(10, 10, 6).strokeCircle(22, 10, 6);
+      g.generateTexture(key, 32, 20);
+      g.destroy();
+    }
+    return key;
   }
 
   /**
@@ -684,6 +788,7 @@ export class GameScene extends Phaser.Scene {
     if (this.suspicion >= this.catchTimeMs) {
       const first = noticing.find((o) => o.watching);
       for (const o of noticing) if (o.watching) o.beginChase(target(o).x, target(o).y, cfg.chaseReactMs);
+      if (this.chapterIndex !== undefined && !hasSeenHint(FIRST_CHASE_HINT)) this.chaseHintDue = true;
       this.markSeen(first ? target(first) : pip);
       this.suspicion = 0;
     }
@@ -933,7 +1038,7 @@ export class GameScene extends Phaser.Scene {
   private updateTrumpet(dt: number): void {
     if (!this.level.trumpet && !this.teun) return;
     const cfg = DIFFICULTIES[this.difficulty];
-    this.playing = !!this.level.trumpet && !this.carrying && (this.trumpetOverride || this.keys.space.isDown || this.trumpetPointer !== null);
+    this.playing = !this.locked && !!this.level.trumpet && !this.carrying && (this.trumpetOverride || this.keys.space.isDown || this.trumpetPointer !== null);
     // Teun's drum is trumpet noise from where he stands, noiseStrength times as loud (chapter 5's Teun, or chapter 8's on the DRUM button).
     const drummer = this.teun ?? this.marchTeun;
     const drum = drummer !== null && drummer.drumming;
@@ -993,6 +1098,15 @@ export class GameScene extends Phaser.Scene {
         // Still standing on the spot: the first thought would be wrong, so Pip says the other one.
         const onSpot = Math.hypot(this.player.x - nh.x, this.player.y - nh.y) <= 70;
         this.showHint(onSpot ? "[They're coming to where the music is. Better not be here when they arrive.]" : "[He's going where the music was. Not where I am.]", { x: nh.x, y: nh.y });
+        return;
+      }
+    }
+    // The first chase in a story chapter: how chasing, hiding and stamina work (once per save).
+    if (this.chaseHintDue) {
+      this.chaseHintDue = false;
+      if (!hasSeenHint(FIRST_CHASE_HINT)) {
+        markHintSeen(FIRST_CHASE_HINT);
+        this.showHint(FIRST_CHASE_TEXT);
         return;
       }
     }

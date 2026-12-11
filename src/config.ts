@@ -438,6 +438,11 @@ export const SEARCH_SPEED_FACTOR = 1.0; // searchers jog between their points at
 export const SEARCH_PAUSE_MS = 900; // a look around at each point
 export const NOISE_WALK_FACTOR = 1.6; // a noise only calls officers whose walk to it is at most this times the alert radius
 export const CHASE_REPATH_MS = 250; // a chasing officer re-plans its route this often
+// Instant catch (levels without chaseMode): the catch is decided when the seen meter fills; then the officer who
+// filled it runs to Pip (at chase speed, faster if needed to arrive within CATCH_RUN_MAX_MS) and grabs him
+// (CATCH_GRAB_MS) before the Caught screen. Full meter to Caught screen: at most about 1.5 s.
+export const CATCH_RUN_MAX_MS = 1200;
+export const CATCH_GRAB_MS = 300;
 export const OFFICER_RADIUS = 12; // an officer touches Pip when centres are within PLAYER_RADIUS + this
 
 // Stand-still tasks: posters (chapter 3) and tagging.

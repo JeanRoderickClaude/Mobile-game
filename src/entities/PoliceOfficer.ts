@@ -9,7 +9,7 @@ import { addFigure } from '../systems/motion';
 import { angleDiff, castRay, hasLineOfSight } from '../systems/geometry';
 import type { NavGrid } from '../systems/nav';
 
-type State = 'patrol' | 'going' | 'looking' | 'returning' | 'chasing' | 'searchGo' | 'searching' | 'toMarcher' | 'cuffing';
+type State = 'patrol' | 'going' | 'looking' | 'returning' | 'chasing' | 'searchGo' | 'searching' | 'toMarcher' | 'cuffing' | 'arresting';
 
 /**
  * A police officer walking a fixed patrol route with a vision cone. Every walk
@@ -83,6 +83,13 @@ export class PoliceOfficer {
   private searchPause = 0;
   private rand: () => number;
   private alertMark: Phaser.GameObjects.Text;
+  /** Instant-catch levels: the route the officer runs to a caught Pip, its speed, and whether he has reached him. */
+  private arrestRoute: Point[] = [];
+  private arrestSpeed = 0;
+  private arrestX = 0;
+  private arrestY = 0;
+  private arrestReach = 0;
+  private arrestDone = false;
 
   constructor(scene: Phaser.Scene, data: OfficerData) {
     this.data = data;
@@ -139,6 +146,16 @@ export class PoliceOfficer {
   /** Walking to a noise, not there yet. */
   get going(): boolean {
     return this.state === 'going';
+  }
+
+  /** Instant-catch levels: running to a caught Pip, or standing over him (see beginArrest). */
+  get arresting(): boolean {
+    return this.state === 'arresting';
+  }
+
+  /** Instant-catch levels: the arresting officer has reached Pip. */
+  get arrestArrived(): boolean {
+    return this.state === 'arresting' && this.arrestDone;
   }
 
   get searching(): boolean {
@@ -221,7 +238,7 @@ export class PoliceOfficer {
    * A new call while alerted moves the spot. Ignored during a chase or search.
    */
   investigate(x: number, y: number, lookMs = ALERT_LOOK_MS): void {
-    if (this.chasing || this.searching) return;
+    if (this.chasing || this.searching || this.arresting) return;
     this.leavePatrol();
     this.lookMs = lookMs;
     this.state = 'going';
@@ -243,6 +260,35 @@ export class PoliceOfficer {
     this.path = [];
     this.pathGX = NaN;
     this.setGoal(x, y);
+  }
+
+  /**
+   * Instant-catch levels: the catch is decided; run to Pip at (px, py) and stop within reach of him. The route is
+   * planned once on the navigation grid (Pip stands still), or is a straight line when the grid has none (he saw
+   * Pip, so the line between them is clear). He runs at chase speed, faster when that would take longer than
+   * maxMs, so he always arrives in time and never has to be moved by a jump.
+   */
+  beginArrest(px: number, py: number, reach: number, maxMs: number): void {
+    this.leavePatrol();
+    this.state = 'arresting';
+    this.arrestX = px;
+    this.arrestY = py;
+    this.arrestReach = reach;
+    this.arrestDone = false;
+    const nav = PoliceOfficer.nav;
+    const path = nav ? nav.findPath(this.x, this.y, px, py) : [];
+    this.arrestRoute = [...path, { x: px, y: py }];
+    let len = 0;
+    let lx = this.x;
+    let ly = this.y;
+    for (const p of this.arrestRoute) {
+      len += Math.hypot(p.x - lx, p.y - ly);
+      lx = p.x;
+      ly = p.y;
+    }
+    const run = Math.max(0, len - reach);
+    this.arrestSpeed = Math.max(PoliceOfficer.rules.chaseSpeed, run / (maxMs / 1000));
+    if (Math.hypot(px - this.x, py - this.y) <= reach) this.arrestDone = true;
   }
 
   /** New target for a chasing officer: where Pip was last seen. */
@@ -388,6 +434,42 @@ export class PoliceOfficer {
         return;
       case 'cuffing':
         return;
+      case 'arresting': {
+        if (this.arrestDone) {
+          this.facing = Math.atan2(this.arrestY - this.y, this.arrestX - this.x);
+          return;
+        }
+        let step = this.arrestSpeed * dt;
+        while (step > 0 && this.arrestRoute.length) {
+          const p = this.arrestRoute[0];
+          const dx = p.x - this.x;
+          const dy = p.y - this.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 0.01) this.facing = Math.atan2(dy, dx);
+          // Within reach of Pip: stop here, on the route, facing him.
+          const toPip = Math.hypot(this.arrestX - this.x, this.arrestY - this.y);
+          if (toPip <= this.arrestReach) break;
+          const s = d <= step ? d : step;
+          const nx = this.x + (d > 0 ? (dx / d) * s : 0);
+          const ny = this.y + (d > 0 ? (dy / d) * s : 0);
+          // On the last leg, stop exactly at the reach distance instead of walking into him.
+          if (this.arrestRoute.length === 1 && Math.hypot(this.arrestX - nx, this.arrestY - ny) < this.arrestReach) {
+            const back = toPip - this.arrestReach;
+            this.x += d > 0 ? (dx / d) * back : 0;
+            this.y += d > 0 ? (dy / d) * back : 0;
+            break;
+          }
+          this.x = nx;
+          this.y = ny;
+          step -= s;
+          if (d <= s + 1e-6) this.arrestRoute.shift();
+        }
+        if (Math.hypot(this.arrestX - this.x, this.arrestY - this.y) <= this.arrestReach + 0.5 || !this.arrestRoute.length) {
+          this.arrestDone = true;
+          this.facing = Math.atan2(this.arrestY - this.y, this.arrestX - this.x);
+        }
+        return;
+      }
       case 'returning':
         if (this.walkTo(this.homeX, this.homeY, this.data.speed, dt, 1.5)) {
           this.state = 'patrol';
@@ -573,7 +655,7 @@ export class PoliceOfficer {
   private syncSprite(): void {
     this.sprite.setPosition(this.x, this.y);
     this.sprite.rotation = this.facing + Math.PI / 2;
-    const chase = this.state === 'chasing';
+    const chase = this.state === 'chasing' || this.state === 'arresting';
     const question = this.state === 'going' || this.state === 'looking' || this.searching;
     this.alertMark
       .setText(chase ? '!' : '?')
