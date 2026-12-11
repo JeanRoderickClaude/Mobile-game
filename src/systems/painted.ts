@@ -17,6 +17,8 @@ export const ART_FILES = {
   'art-curb': 'edges/curb.webp',
   'art-ac-unit': 'props/ac-unit.webp',
   'art-vent': 'props/vent.webp',
+  'art-car': 'props/car.webp',
+  'art-van': 'props/van.webp',
 } as const;
 
 /** Which entry of ART.levels each file takes. */
@@ -27,6 +29,8 @@ const LEVELS_OF: Record<keyof typeof ART_FILES, keyof typeof ART.levels> = {
   'art-curb': 'curb',
   'art-ac-unit': 'props',
   'art-vent': 'props',
+  'art-car': 'car',
+  'art-van': 'van',
 };
 
 /**
@@ -177,5 +181,46 @@ export function roofPainter(o: Obstacle, index: number, props: RoofPropData[]) {
       tex.draw(g, dx, dy).render();
       tex.stamp(key, undefined, p.x + dx, p.y + dy, { scale: size / 64, angle: p.angle ?? 0 });
     }
+  };
+}
+
+/** Transparent pixels round the body in props/car.webp and props/van.webp (PAD in tools/process-art.mjs). */
+const VEHICLE_PAD = 6;
+const VEHICLE_SEED = 0xca75;
+/**
+ * Muted body colours for parked cars. The car file is neutral gray, so each car multiplies it by one of these,
+ * picked per car from a fixed seed: one file gives the street several cars.
+ */
+const CAR_TINTS = [0xb86a62, 0x6f88aa, 0x8aa38c, 0xcbb68a, 0xe8e4dc, 0x94809c, 0x7d8a96];
+
+/**
+ * Paints one car or the squad van into the obstacle atlas (bakeAtlas's `paint`) from the painted files: the drawn
+ * look's drop shadow, then the sprite with its body (the file less VEHICLE_PAD all round) stretched onto the
+ * collision rectangle, so the side mirrors overhang it by a few pixels (visual only). The source faces up; a
+ * rectangle taller than wide is a car parked along the street, nose up on the east half and down on the west (the
+ * way traffic runs on that side), and a wider one faces left, as the drawn cars and van do. Parked cars take a
+ * tint from CAR_TINTS by seed; the van keeps its own colours (white body, blue light bar). Pip's tag on the van
+ * is drawn by StandSpots on top of the atlas, as with the drawn van.
+ */
+export function vehiclePainter(o: Obstacle, index: number, levelWidth: number) {
+  const van = o.style === 'squad-van';
+  const rnd = seeded(VEHICLE_SEED + index * 7919);
+  const tint = van ? 0xffffff : CAR_TINTS[Math.floor(rnd() * CAR_TINTS.length)];
+  const vertical = o.height >= o.width;
+  const angle = vertical ? (o.x + o.width / 2 >= levelWidth / 2 ? 0 : 180) : -90;
+  return (tex: Phaser.Textures.DynamicTexture, dx: number, dy: number, g: Phaser.GameObjects.Graphics) => {
+    const key = leveled(g.scene, van ? 'art-van' : 'art-car');
+    const src = g.scene.textures.get(key).getSourceImage();
+    const bodyW = src.width - 2 * VEHICLE_PAD;
+    const bodyH = src.height - 2 * VEHICLE_PAD;
+    const across = vertical ? o.width : o.height;
+    const along = vertical ? o.height : o.width;
+    g.clear();
+    g.fillStyle(0x000000, 0.25).fillRoundedRect(o.x + 4, o.y + 5, o.width, o.height, van ? 6 : 8);
+    tex.draw(g, dx, dy).render();
+    // Before the rotation the file's x runs across the vehicle and its y along it.
+    tex.stamp(key, undefined, o.x + o.width / 2 + dx, o.y + o.height / 2 + dy, {
+      scaleX: across / bodyW, scaleY: along / bodyH, angle, tint,
+    });
   };
 }

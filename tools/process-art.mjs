@@ -7,12 +7,14 @@
 //   edges/curb.webp      w x 16     one curb stone, joint to joint, repeats left to right (road side at the bottom)
 //   props/ac-unit.webp   64 x 64    magenta removed, trimmed
 //   props/vent.webp      64 x 64    magenta removed, trimmed
+//   props/car.webp       w x h      magenta removed, the body (mirrors left out) at least as large as the largest
+//   props/van.webp       w x h      car / squad-van rectangle in any level, aspect kept, PAD pixels round the body
 //
 // It prints a seam report: the mean luminance step across the tile's wrap edges against the mean step between
 // neighbouring pixels inside, measured on a 2x2 tiling of the output. A seamless tile has a ratio near 1.
 
 import sharp from 'sharp';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -191,12 +193,16 @@ await tile('roof.jpg', 'tiles/roof-tar.webp', 512, 520);
 }
 
 // --- Props on magenta --------------------------------------------------------------------------------------
-async function prop(src, rel, size) {
-  const im = await load(src);
+/**
+ * Keys out the magenta: returns the premultiplied RGBA image and the subject's box (alpha above 0.04).
+ * "Magentaness" m = min(r, b) - g, 255 for #FF00FF, about 0 for a gray or blue-gray subject. Alpha falls from 1 to
+ * 0 as m rises from lo to hi, which gives a soft antialiased edge. Despill: the magenta excess left in a fringe pixel
+ * comes off red and blue, down to green plus the subject's own blue lean, so no pink rim remains. Colours are
+ * premultiplied so a later resize does not bleed the colour of clear pixels into the edge.
+ */
+function keyMagenta(im) {
   const n = im.w * im.h;
   const rgba = img(im.w, im.h, 4);
-  // Key: how far a pixel is from pure magenta. "Magentaness" m = min(r, b) - g, 255 for #FF00FF, about 0 for a
-  // gray or blue-gray subject. Alpha falls from 1 to 0 as m rises from lo to hi, which gives a soft antialiased edge.
   const lo = 70, hi = 190;
   let minX = im.w, minY = im.h, maxX = -1, maxY = -1;
   for (let p = 0; p < n; p++) {
@@ -204,18 +210,30 @@ async function prop(src, rel, size) {
     const m = Math.min(r, b) - g;
     let a = 1 - (m - lo) / (hi - lo);
     a = Math.max(0, Math.min(1, a));
-    // Despill: the magenta excess left in a fringe pixel comes off red and blue, down to green plus the subject's
-    // own blue lean, so no pink rim remains.
     let rr = r, bb = b;
     if (m > 0) { rr = Math.min(r, g + 6); bb = Math.min(b, g + 22); }
-    rgba.px[p * 4] = rr; rgba.px[p * 4 + 1] = g; rgba.px[p * 4 + 2] = bb; rgba.px[p * 4 + 3] = a * 255;
+    rgba.px[p * 4] = rr * a; rgba.px[p * 4 + 1] = g * a; rgba.px[p * 4 + 2] = bb * a; rgba.px[p * 4 + 3] = a * 255;
     if (a > 0.04) {
       const x = p % im.w, y = (p / im.w) | 0;
       if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
     }
   }
-  // Trim to the subject, pad to a square with a small margin, then scale down. Colours are premultiplied for the
-  // resize so transparent pixels do not bleed their colour into the edge.
+  return { rgba, minX, minY, maxX, maxY };
+}
+
+/** Undoes the premultiplication after a resize. */
+function unpremultiply(out) {
+  for (let p = 0; p < out.w * out.h; p++) {
+    const a = out.px[p * 4 + 3] / 255;
+    for (let k = 0; k < 3; k++) out.px[p * 4 + k] = a > 0 ? out.px[p * 4 + k] / a : 0;
+  }
+  return out;
+}
+
+/** Square props (rooftop units): trimmed, padded 4 percent to a square, scaled down to size by size. */
+async function prop(src, rel, size) {
+  const im = await load(src);
+  const { rgba, minX, minY, maxX, maxY } = keyMagenta(im);
   const side = Math.max(maxX - minX + 1, maxY - minY + 1);
   const pad = Math.round(side * 0.04);
   const sq = side + pad * 2;
@@ -224,20 +242,76 @@ async function prop(src, rel, size) {
   for (let y = minY; y <= maxY; y++) {
     for (let x = minX; x <= maxX; x++) {
       const s = (y * im.w + x) * 4, d = ((y - minY + oy) * sq + (x - minX + ox)) * 4;
-      const a = rgba.px[s + 3] / 255;
-      box.px[d] = rgba.px[s] * a; box.px[d + 1] = rgba.px[s + 1] * a; box.px[d + 2] = rgba.px[s + 2] * a; box.px[d + 3] = rgba.px[s + 3];
+      for (let k = 0; k < 4; k++) box.px[d + k] = rgba.px[s + k];
     }
   }
-  const out = resize(box, size, size);
-  for (let p = 0; p < size * size; p++) {
-    const a = out.px[p * 4 + 3] / 255;
-    for (let k = 0; k < 3; k++) out.px[p * 4 + k] = a > 0 ? out.px[p * 4 + k] / a : 0;
-  }
+  const out = unpremultiply(resize(box, size, size));
   const bytes = await save(out, rel, { lossless: true, effort: 6, exact: false });
   report.push(`${rel.padEnd(22)} ${size}x${size}  ${(bytes / 1024).toFixed(1).padStart(6)} KB  subject ${maxX - minX + 1}x${maxY - minY + 1} at ${minX},${minY} in the source`);
 }
 
+/** The largest car rectangle of each kind in any level: [short side, long side], each the largest found. */
+function largestVehicles() {
+  const dirs = [join(ROOT, 'src', 'levels'), join(ROOT, 'src', 'levels', 'dev')];
+  const max = { car: [0, 0], van: [0, 0] };
+  for (const dir of dirs) {
+    for (const f of readdirSync(dir).filter((x) => x.endsWith('.json')).sort()) {
+      for (const o of JSON.parse(readFileSync(join(dir, f), 'utf8')).obstacles ?? []) {
+        if (o.type !== 'car') continue;
+        const m = max[o.style === 'squad-van' ? 'van' : 'car'];
+        m[0] = Math.max(m[0], Math.min(o.width, o.height));
+        m[1] = Math.max(m[1], Math.max(o.width, o.height));
+      }
+    }
+  }
+  return max;
+}
+
+/** Pixels of transparent room round the body in the vehicle files, for the mirrors (and the van's step) to overhang. */
+const PAD = 6;
+
+/**
+ * Vehicles (top-down, nose up in the source): the body box is the columns and rows that are at least a quarter as
+ * full of subject as the fullest one, so the side mirrors (a few rows each) fall outside it. The body is scaled so
+ * that both its sides are at least the largest rectangle's (short, long), so the game only ever scales it down, with
+ * the same scale both ways (aspect kept, to within the rounding of a pixel). The file is the body plus PAD pixels on
+ * every side: the game maps the body (the file less PAD all round) onto a collision rectangle.
+ */
+async function vehicle(src, rel, short, long) {
+  const im = await load(src);
+  const { rgba } = keyMagenta(im);
+  const cols = new Float64Array(im.w), rows = new Float64Array(im.h);
+  for (let y = 0; y < im.h; y++) for (let x = 0; x < im.w; x++) { const a = rgba.px[(y * im.w + x) * 4 + 3] / 255; cols[x] += a; rows[y] += a; }
+  const span = (arr) => {
+    const t = 0.25 * Math.max(...arr);
+    let a = 0, b = arr.length - 1;
+    while (arr[a] < t) a++;
+    while (arr[b] < t) b--;
+    return [a, b + 1];
+  };
+  const [x0, x1] = span(cols), [y0, y1] = span(rows);
+  const bw = x1 - x0, bh = y1 - y0;
+  const scale = Math.max(short / bw, long / bh);
+  const ow = Math.ceil(bw * scale), oh = Math.ceil(bh * scale);
+  // The source box that maps onto the file: the body plus PAD output pixels each side, in source pixels (whole).
+  const m = Math.round(PAD / scale);
+  const box = img(bw + 2 * m, bh + 2 * m, 4);
+  for (let y = 0; y < box.h; y++) {
+    for (let x = 0; x < box.w; x++) {
+      const sx = x + x0 - m, sy = y + y0 - m;
+      if (sx < 0 || sy < 0 || sx >= im.w || sy >= im.h) continue;
+      for (let k = 0; k < 4; k++) box.px[(y * box.w + x) * 4 + k] = rgba.px[(sy * im.w + sx) * 4 + k];
+    }
+  }
+  const out = unpremultiply(resize(box, ow + 2 * PAD, oh + 2 * PAD));
+  const bytes = await save(out, rel, { lossless: true, effort: 6, exact: false });
+  report.push(`${rel.padEnd(22)} ${out.w}x${out.h}  ${(bytes / 1024).toFixed(1).padStart(6)} KB  body ${bw}x${bh} at ${x0},${y0} in the source, ${ow}x${oh} in the file (largest rectangle ${short}x${long}), pad ${PAD}`);
+}
+
 await prop('ac-unit.jpg', 'props/ac-unit.webp', 64);
 await prop('vent.jpg', 'props/vent.webp', 64);
+const sizes = largestVehicles();
+await vehicle('car.jpg', 'props/car.webp', sizes.car[0], sizes.car[1]);
+await vehicle('van.jpg', 'props/van.webp', sizes.van[0], sizes.van[1]);
 
 console.log(report.join('\n'));

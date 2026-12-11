@@ -448,6 +448,9 @@ export const ART = {
     roof: { lift: 60, gain: 1 },
     /** The rooftop props (AC units, vents), baked onto the roofs. */
     props: { lift: 60, gain: 1 },
+    /** Parked cars (the gray file, before each car's tint) and the squad van. */
+    car: { lift: 86, gain: 1 },
+    van: { lift: 45, gain: 1.1 },
   },
 };
 export const NOIR_AURA_FACTOR = 0.75; // the colour glow around Pip reaches this fraction of the hearing radius

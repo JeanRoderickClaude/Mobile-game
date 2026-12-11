@@ -2,7 +2,7 @@
 
 This brief is for generating the environment art with an AI image tool. The game keeps drawing its collision geometry in code exactly as now (buildings, cars, water and moving barricades are rectangles in the level data). The painted files only replace how those rectangles and the ground between them look. Characters, officers, cones, coins and the HUD stay drawn in code and are not part of this brief.
 
-Status: the first batch is in use in chapter 3 (Night Street) only: road, sidewalk, roof tile, curb, AC unit and vent (see "Delivered so far" below). The rest of the list is still a plan. The plan, the measurements and the reasons are in the "Painted art plan" and "Painted art pipeline" sections of `CLAUDE.md`.
+Status: the first two batches are in use in chapter 3 (Night Street) only: road, sidewalk, roof tile, curb, AC unit, vent, and one car and the squad van (see "Delivered so far" below). The rest of the list is still a plan. The plan, the measurements and the reasons are in the "Painted art plan" and "Painted art pipeline" sections of `CLAUDE.md`.
 
 ## Delivered so far (prompt to file)
 
@@ -16,6 +16,8 @@ Generated images arrive as sources in `art-source/` at the repository root (kept
 | 7, curb | `curb.jpg`, 1024 x 1024 (asphalt round a stone band) | `edges/curb.webp`, 105 x 16 | finds the stone band's rows and the dark gutter under it, crops between the two joints (x 185 to 846) so it repeats joint to joint, scales to 16 high with the width that keeps the aspect (not 256) |
 | 10, ac-unit | `ac-unit.jpg`, 1024 x 1024 on #FF00FF | `props/ac-unit.webp`, 64 x 64 | removes the magenta with a soft edge, takes the magenta out of the fringe, trims, pads to a square, lossless WebP with alpha |
 | 11, vent | `vent.jpg`, 1024 x 1024 on #FF00FF | `props/vent.webp`, 64 x 64 | the same (64, not the 32 listed; the game draws it at 18 units) |
+| 17 to 19, car (one file instead of three) | `car.jpg`, 1024 x 1024 on #FF00FF, neutral gray on purpose | `props/car.webp`, 72 x 133 | the same magenta key and despill; the body box is the rows and columns at least a quarter as full as the fullest (body 420 x 847 at 302,89 in the source, the side mirrors outside it); scaled so the body is at least the largest car rectangle in any level (60 x 110) on both sides, aspect kept: body 60 x 121, plus 6 transparent pixels all round for the mirrors; the game tints each car from a muted palette |
+| 20, squad-van | `van.jpg`, 1024 x 1024 on #FF00FF (no stripe, no dish; blue and violet light bar, roof hatch, antenna) | `props/van.webp`, 56 x 119 | the same as the car; body 352 x 856 at 336,96 (the rear step included), scaled to the largest van rectangle (44 x 100): body 44 x 107, plus 6 pixels round |
 
 The seams: each source tile showed a step across its wrap edge about 1.4 to 1.9 times the step between neighbouring pixels. The pipeline mixes the tile with a copy shifted by half its size (plus 8 pixels for road and roof, so the new wrap edge falls inside a JPEG block), the copy showing near the edges and the original in the middle. It prints a check on a 2x2 tiling of the saved file: the step across the wrap lines against the step across WebP's other 16-pixel block lines: road 4.28 against 4.03, roof 5.89 against 5.74, sidewalk 4.41 against 3.70 (its wrap line lies on a slab joint). Mean luminance: road 20.2, sidewalk 23.4, roof 37.1, inside the targets of style rule 6.
 
@@ -101,6 +103,8 @@ Sizes are in pixels. Tileable means the file repeats; "x only" means it repeats 
     Prompt: "Top-down view of a small cluster of rooftop clutter, junction boxes, a satellite dish and cables, transparent background, painted game sprite, cool night tones."
 
 ### Street objects (on the collision rectangles the data already has)
+
+Delivered: 17 to 19 as one neutral gray car (`props/car.webp`, tinted per car in the game) and 20 as `props/van.webp`, without the blue stripe and the dish (see "Delivered so far").
 
 17. `props/car-a.webp`. 64 x 128. Transparent. A compact car from above, nose up, filling about 36 x 70 of the file, dark muted blue paint, glass in dark blue.
     Prompt: "Straight top-down view of a parked compact car, nose pointing up, muted dark blue paint, dark windows, wet roof sheen, transparent background, painted game sprite, no shadow."

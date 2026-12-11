@@ -28,7 +28,7 @@ import { slideAxis } from '../systems/geometry';
 import { drawObstacle, paintStreet } from '../systems/street';
 import { Noir } from '../systems/noir';
 import { bakeAtlas, type BakeItem } from '../systems/bake';
-import { bakeGround, loadPaintedArt, paintedArtReady, roofPainter, wantsPainted } from '../systems/painted';
+import { bakeGround, loadPaintedArt, paintedArtReady, roofPainter, vehiclePainter, wantsPainted } from '../systems/painted';
 import { Bar } from '../ui/bar';
 import { HintCard, hintRing } from '../ui/hintCard';
 import { Atmosphere } from '../systems/atmosphere';
@@ -343,10 +343,16 @@ export class GameScene extends Phaser.Scene {
     this.drawStreet(painted);
     // Buildings, cars and lamp posts: baked once into one small atlas, each shown as an image where it stands.
     const roofProps = this.level.roofProps ?? [];
-    const items: BakeItem[] = this.level.obstacles.map((o, i) => ({
-      x: o.x, y: o.y, width: o.width + 5, height: o.height + 6, draw: (g) => drawObstacle(g, o, i),
-      paint: painted && o.type === 'building' && !o.style ? roofPainter(o, i, roofProps) : undefined,
-    }));
+    // A painted car or van gets 8 units of room round its rectangle in the atlas for the mirrors that overhang it.
+    const items: BakeItem[] = this.level.obstacles.map((o, i) => {
+      if (painted && o.type === 'car') {
+        return { x: o.x - 8, y: o.y - 8, width: o.width + 16, height: o.height + 16, draw: (g) => drawObstacle(g, o, i), paint: vehiclePainter(o, i, width) };
+      }
+      return {
+        x: o.x, y: o.y, width: o.width + 5, height: o.height + 6, draw: (g) => drawObstacle(g, o, i),
+        paint: painted && o.type === 'building' && !o.style ? roofPainter(o, i, roofProps) : undefined,
+      };
+    });
     for (const l of this.level.night?.lights ?? []) items.push({ x: l.x - 6, y: l.y - 6, width: 12, height: 12, draw: (g) => this.paintLampPost(g, l) });
     bakeAtlas(this, 'obstacles', 10, items);
     for (const o of this.level.obstacles) if (o.style === 'cityhall') this.layFacade(o);
