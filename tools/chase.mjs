@@ -279,7 +279,7 @@ await run(args._[0], async (page) => {
             if (was && k.chasing) noticed = true;
           }
         }
-        if (chaseEndedAt === null && t > 1000 && s.officers.every((k) => !k.chasing && !k.searching)) chaseEndedAt = t;
+        if (chaseEndedAt === null && !s.finished && t > 1000 && s.officers.every((k) => !k.chasing && !k.searching)) chaseEndedAt = t;
         if (chaseEndedAt !== null) { if (trace) await snap('4-back-on-patrol'); break; } // the chase is over with Pip free: that is the measure
       }
       const caught = s.finished;
