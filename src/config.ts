@@ -452,6 +452,73 @@ export const ART = {
     car: { lift: 86, gain: 1 },
     van: { lift: 45, gain: 1.1 },
   },
+  /**
+   * Warm grade for colour zones, per painted surface: each pixel of the file moves by `shift` (0..255 units of red)
+   * along a fixed warm direction, red up and green and blue down (1, -0.218, -0.782), which keeps both the sum of
+   * the three channels and the Rec. 709 luma of the pixel. The noir grade reads only that sum on gray ground, so
+   * the gray street is unchanged; where colour shows (music, a poster, the golden start zone) the painted ground is
+   * warmer and more saturated, so it comes alive at least as much as the drawn flat colours did. Applied after
+   * `levels`. Cars and the van are not shifted.
+   */
+  warm: {
+    road: 6,
+    sidewalk: 8,
+    curb: 8,
+    roof: 28,
+    props: 28,
+  } as Record<string, number>,
+  /**
+   * The code-drawn light over the painted ground (painted levels only; the drawn look keeps its own). Every light
+   * is a soft gradient from one small texture made in code (`paint:light`), at the positions and radii the level
+   * data gives: the lamp pools on the ground (inside the noir layer, so they gray with it), and above the layer the
+   * lamp halo, core and wet streaks, window glows and their reflections, the neon halos, spill and reflection, and
+   * the rain. Alphas are peaks: a gradient's mean is about a third of its peak. The darkness holes are not touched.
+   */
+  light: {
+    /** Sodium light: the lamp pools, lamp cores and lit windows. */
+    sodium: 0xffcf86,
+    /**
+     * Ground pool under each lamp, radius as in the data; fades as 1 - t^4 to nothing at the edge. Its mean over the
+     * pool, 0.2 * 2/3, matches the drawn look's two flat circles (0.19 inside 0.6 of the radius, 0.1 outside).
+     */
+    poolAlpha: 0.2,
+    /** Lamp halo above the layer (cold on gray ground, warm on coloured), as a share of the pool radius. */
+    haloAlpha: 0.15,
+    haloSize: 0.95,
+    coreAlpha: 0.55,
+    coreSize: 34,
+    /** Five wet streaks under each lamp, the middle one longest: length a share of the radius, fading down. */
+    streakAlpha: 0.34,
+    streakLength: 0.72,
+    streakWidth: 6,
+    /** Window glow (a soft spot round the lit window) and its reflection out across the wet road. */
+    windowGlowAlpha: 0.34,
+    windowReflectAlpha: 0.5,
+    windowReflectWidth: 9,
+    /** Neon: two soft halos round the tube, a spill on the road and a reflection streak. */
+    neonHaloAlpha: 0.32,
+    neonInnerAlpha: 0.42,
+    neonSpillAlpha: 0.2,
+    neonReflectAlpha: 0.3,
+    neonReflectLength: 96,
+    /** Rain: streaks that fade toward their tail. */
+    rainAlpha: 0.34,
+    rainWidth: 1.2,
+  },
+  /**
+   * Vehicles in painted levels: a thin dark outline round the body and a faint rim light on the side facing the
+   * nearest lamp (its alpha falls with the lamp's distance, to nothing at `rimReach`). The outline is baked into the
+   * atlas with the sprite; the rim is a light, drawn additively above the darkness by the atmosphere.
+   */
+  vehicle: {
+    outlineWidth: 1.5,
+    outlineColor: 0x07080d,
+    outlineAlpha: 0.95,
+    rimWidth: 1.5,
+    rimColor: 0xfff1d0,
+    rimAlpha: 0.5,
+    rimReach: 800,
+  },
 };
 export const NOIR_AURA_FACTOR = 0.75; // the colour glow around Pip reaches this fraction of the hearing radius
 export const NOIR_AURA_GROW_MS = 500; // glow grows to full size this fast when playing starts

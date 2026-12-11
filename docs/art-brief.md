@@ -2,7 +2,7 @@
 
 This brief is for generating the environment art with an AI image tool. The game keeps drawing its collision geometry in code exactly as now (buildings, cars, water and moving barricades are rectangles in the level data). The painted files only replace how those rectangles and the ground between them look. Characters, officers, cones, coins and the HUD stay drawn in code and are not part of this brief.
 
-Status: the first two batches are in use in chapter 3 (Night Street) only: road, sidewalk, roof tile, curb, AC unit, vent, and one car and the squad van (see "Delivered so far" below). The rest of the list is still a plan. The plan, the measurements and the reasons are in the "Painted art plan" and "Painted art pipeline" sections of `CLAUDE.md`.
+Status: the first two batches are in use in chapter 3 (Night Street) only: road, sidewalk, roof tile, curb, AC unit, vent, and one car and the squad van (see "Delivered so far" below). The lighting step is done there too: every code-drawn light over the painted ground is a gradient, colour zones get a warm grade on the painted ground, and cars and the van have an outline and a rim light (see "Painted lighting" in `CLAUDE.md`). The rest of the list is still a plan. The plan, the measurements and the reasons are in the "Painted art plan" and "Painted art pipeline" sections of `CLAUDE.md`.
 
 ## Delivered so far (prompt to file)
 

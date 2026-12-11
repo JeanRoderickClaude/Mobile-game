@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ART } from '../config';
-import type { LevelData, Obstacle, RoofPropData } from '../levels/types';
+import type { LevelData, LightData, Obstacle, RoofPropData } from '../levels/types';
 import { paintStreetMarks, type StreetLevel } from './street';
 
 // Painted ground (levels listed in ART.painted): the tiles made by tools/process-art.mjs, laid on the level's
@@ -41,6 +41,7 @@ function leveled(scene: Phaser.Scene, key: keyof typeof ART_FILES): string {
   const out = `${key}:lv`;
   if (scene.textures.exists(out)) return out;
   const { lift, gain } = ART.levels[LEVELS_OF[key]];
+  const warm = ART.warm[LEVELS_OF[key]] ?? 0;
   const src = scene.textures.get(key).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
   const tex = scene.textures.createCanvas(out, src.width, src.height);
   if (!tex) return key;
@@ -48,15 +49,35 @@ function leveled(scene: Phaser.Scene, key: keyof typeof ART_FILES): string {
   ctx.drawImage(src, 0, 0);
   const img = ctx.getImageData(0, 0, src.width, src.height);
   const d = img.data;
+  const clamp = (v: number) => Math.min(255, Math.max(0, Math.round(v)));
   for (let i = 0; i < d.length; i += 4) {
-    d[i] = d[i] * gain + lift;
-    d[i + 1] = d[i + 1] * gain + lift;
-    d[i + 2] = d[i + 2] * gain + lift;
+    const r = clamp(d[i] * gain + lift);
+    const g = clamp(d[i + 1] * gain + lift);
+    const b = clamp(d[i + 2] * gain + lift);
+    if (warm === 0) {
+      d[i] = r;
+      d[i + 1] = g;
+      d[i + 2] = b;
+      continue;
+    }
+    // The warm grade (ART.warm): red up, green and blue down, keeping the channel sum (what the gray reads) exactly
+    // and the luma nearly so; blue takes the rounding so the sum stays the same.
+    const r2 = clamp(r + warm);
+    const g2 = clamp(g - WARM_G * warm);
+    d[i] = r2;
+    d[i + 1] = g2;
+    d[i + 2] = clamp(r + g + b - r2 - g2);
   }
   ctx.putImageData(img, 0, 0);
   tex.refresh();
   return out;
 }
+
+/**
+ * The warm direction's green share: (1, -WARM_G, -(1 - WARM_G)) keeps the channel sum and the Rec. 709 luma
+ * (0.2126, 0.7152, 0.0722) of a pixel: 0.1404 = 0.643 * WARM_G.
+ */
+const WARM_G = 0.1404 / 0.643;
 
 /** DynamicTexture.repeat reads these from its config although Phaser's TileSpriteConfig type does not list them. */
 interface RepeatConfig {
@@ -105,7 +126,10 @@ export function paintedArtReady(scene: Phaser.Scene): boolean {
 export function bakeGround(scene: Phaser.Scene, level: StreetLevel): Phaser.GameObjects.Image[] {
   const { width, height } = level;
   const marks = scene.make.graphics({}, false);
-  paintStreetMarks(marks, level);
+  // The drawn flat pools are left out: the painted ground gets soft sodium gradients instead (same centre and radius).
+  paintStreetMarks(marks, level, false);
+  const light = lightTexture(scene);
+  const pools = level.night?.lights ?? [];
   const images: Phaser.GameObjects.Image[] = [];
   for (let top = 0, n = 0; top < height; top += CHUNK_H, n++) {
     const h = Math.min(CHUNK_H, height - top);
@@ -127,10 +151,59 @@ export function bakeGround(scene: Phaser.Scene, level: StreetLevel): Phaser.Game
     // Lane marks, start pad, finish and lamp pools: the drawn street's marks, unchanged.
     tex.draw(marks, 0, -top);
     tex.render();
+    for (const l of pools) {
+      if (l.y + l.radius < top || l.y - l.radius > top + h) continue;
+      tex.stamp(light, 'pool', l.x, l.y - top, { scale: (2 * l.radius) / RADIAL, tint: ART.light.sodium, alpha: ART.light.poolAlpha });
+    }
+    tex.render();
     images.push(scene.add.image(0, top, key).setOrigin(0).setDepth(0));
   }
   marks.destroy();
   return images;
+}
+
+/** Size of the radial frame in the light texture; its gradient reaches zero at the frame's inscribed circle. */
+export const RADIAL = 64;
+const STREAK_W = 128;
+const STREAK_H = 16;
+
+/**
+ * The one texture every painted light is drawn from, made in code once per launch (white, the gradient in alpha):
+ * `radial`, a round spot falling as (1 - t^2)^2 to zero at its edge; `pool`, flatter, as 1 - t^4 (the lamp pools on
+ * the ground, so the pool's outer part keeps about the light the drawn flat pool gave it); `streak`, bright at its left end and fading to
+ * nothing at its right (as (1 - x)^1.6), soft across (a Gaussian); `drop`, a rain streak, bright at its foot and
+ * fading toward its tail. One texture, so all of them batch together.
+ */
+export function lightTexture(scene: Phaser.Scene): string {
+  const key = 'paint:light';
+  if (scene.textures.exists(key)) return key;
+  const W = 2 * RADIAL + STREAK_W + 4, H = RADIAL;
+  const tex = scene.textures.createCanvas(key, W, H)!;
+  const ctx = tex.getContext();
+  const img = ctx.createImageData(W, H);
+  const put = (x: number, y: number, a: number) => {
+    const i = (y * W + x) * 4;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
+    img.data[i + 3] = Math.round(255 * Math.min(1, Math.max(0, a)));
+  };
+  for (let y = 0; y < RADIAL; y++) for (let x = 0; x < RADIAL; x++) {
+    const t2 = ((x + 0.5 - RADIAL / 2) ** 2 + (y + 0.5 - RADIAL / 2) ** 2) / (RADIAL / 2) ** 2;
+    put(x, y, t2 < 1 ? (1 - t2) ** 2 : 0);
+    put(RADIAL + x, y, t2 < 1 ? 1 - t2 * t2 : 0);
+  }
+  for (let y = 0; y < STREAK_H; y++) for (let x = 0; x < STREAK_W; x++) {
+    const across = Math.exp(-(((y + 0.5 - STREAK_H / 2) / (STREAK_H / 4.5)) ** 2));
+    put(2 * RADIAL + x, y, across * (1 - (x + 0.5) / STREAK_W) ** 1.6);
+  }
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 4; x++) put(2 * RADIAL + STREAK_W + x, y, (x === 0 || x === 3 ? 0.35 : 1) * ((y + 0.5) / 32) ** 1.3);
+  ctx.putImageData(img, 0, 0);
+  tex.refresh();
+  tex.add('radial', 0, 0, 0, RADIAL, RADIAL);
+  tex.add('pool', 0, RADIAL, 0, RADIAL, RADIAL);
+  tex.add('streak', 0, 2 * RADIAL, 0, STREAK_W, STREAK_H);
+  tex.add('drop', 0, 2 * RADIAL + STREAK_W, 0, 4, 32);
+  tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+  return key;
 }
 
 /** A small seeded random source (mulberry32), so every launch lays the roofs the same way. */
@@ -222,5 +295,53 @@ export function vehiclePainter(o: Obstacle, index: number, levelWidth: number) {
     tex.stamp(key, undefined, o.x + o.width / 2 + dx, o.y + o.height / 2 + dy, {
       scaleX: across / bodyW, scaleY: along / bodyH, angle, tint,
     });
+    outline(tex, dx, dy, g, o, van ? 6 : 8);
   };
+}
+
+/**
+ * Legibility for a painted vehicle (ART.vehicle), part one: a thin dark outline on the body's edge, baked into the
+ * atlas with the sprite. Part two, the rim light, is a light and is drawn by the atmosphere (`rimLines`).
+ */
+function outline(tex: Phaser.Textures.DynamicTexture, dx: number, dy: number, g: Phaser.GameObjects.Graphics, o: Obstacle, radius: number): void {
+  const v = ART.vehicle;
+  g.clear();
+  g.lineStyle(v.outlineWidth, v.outlineColor, v.outlineAlpha).strokeRoundedRect(o.x, o.y, o.width, o.height, radius);
+  tex.draw(g, dx, dy).render();
+}
+
+/** One rim light line: its ends and its alpha. */
+export type RimLine = [number, number, number, number, number];
+
+/**
+ * The rim light of a painted vehicle: a faint light line just inside the body's edge on each side that faces the
+ * nearest lamp, as bright as the side faces it (the dot of its outward normal with the direction to the lamp) and
+ * fading with the lamp's distance to nothing at `rimReach`. Drawn above the darkness, like every light.
+ */
+export function rimLines(o: Obstacle, lamps: LightData[]): RimLine[] {
+  const v = ART.vehicle;
+  const cx = o.x + o.width / 2, cy = o.y + o.height / 2;
+  let near: LightData | null = null;
+  let best = Infinity;
+  for (const l of lamps) {
+    const d = Math.hypot(l.x - cx, l.y - cy);
+    if (d < best) { best = d; near = l; }
+  }
+  if (!near || best >= v.rimReach) return [];
+  const ux = (near.x - cx) / (best || 1), uy = (near.y - cy) / (best || 1);
+  const fade = 1 - best / v.rimReach;
+  const k = v.outlineWidth / 2 + v.rimWidth / 2; // just inside the outline
+  const r = o.style === 'squad-van' ? 6 : 8; // keep off the rounded corners
+  const sides: [number, number, number, number, number, number][] = [
+    [0, -1, o.x + r, o.y + k, o.x + o.width - r, o.y + k],
+    [0, 1, o.x + r, o.y + o.height - k, o.x + o.width - r, o.y + o.height - k],
+    [-1, 0, o.x + k, o.y + r, o.x + k, o.y + o.height - r],
+    [1, 0, o.x + o.width - k, o.y + r, o.x + o.width - k, o.y + o.height - r],
+  ];
+  const out: RimLine[] = [];
+  for (const [nx, ny, x1, y1, x2, y2] of sides) {
+    const facing = nx * ux + ny * uy;
+    if (facing > 0) out.push([x1, y1, x2, y2, v.rimAlpha * facing * fade]);
+  }
+  return out;
 }

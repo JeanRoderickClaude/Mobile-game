@@ -462,7 +462,7 @@ export class GameScene extends Phaser.Scene {
       this.noir = new Noir(this, this.level.noir?.zones ?? [], night, !!this.level.noir);
       this.noir.adopt(world);
       this.noir.layer.setDepth(29);
-      if (this.level.noir) this.atmosphere = new Atmosphere(this, this.level, this.noir);
+      if (this.level.noir) this.atmosphere = new Atmosphere(this, this.level, this.noir, painted);
     }
     // The barricade lamps and countdown are lights: above the gray layer and the darkness.
     this.barricades?.buildOverlay();

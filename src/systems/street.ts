@@ -23,7 +23,7 @@ export function paintStreet(g: Phaser.GameObjects.Graphics, level: StreetLevel):
 }
 
 /** What lies on top of the ground: the dashed centre line, the start pad, the finish zone and the lamp pools. The painted ground draws these too. */
-export function paintStreetMarks(g: Phaser.GameObjects.Graphics, level: StreetLevel): void {
+export function paintStreetMarks(g: Phaser.GameObjects.Graphics, level: StreetLevel, pools = true): void {
   const { width, height, start, finish } = level;
   // Dashed centre line.
   g.fillStyle(COLORS.laneMark, 0.8);
@@ -38,7 +38,7 @@ export function paintStreetMarks(g: Phaser.GameObjects.Graphics, level: StreetLe
     g.fillStyle(odd ? 0x000000 : 0xffffff, 1).fillRect(x, finish.y + finish.height - sq, sq, sq / 2);
     g.fillStyle(odd ? 0xffffff : 0x000000, 1).fillRect(x, finish.y + finish.height - sq / 2, sq, sq / 2);
   }
-  if (level.night) {
+  if (level.night && pools) {
     for (const l of level.night.lights) {
       g.fillStyle(0xffe8a0, 0.1).fillCircle(l.x, l.y, l.radius);
       g.fillStyle(0xffe8a0, 0.1).fillCircle(l.x, l.y, l.radius * 0.6);
