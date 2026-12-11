@@ -1,6 +1,6 @@
 # Tacet: game script
 
-Generated 2026-12-10 from commit ec60174 by tools/export-script.mjs (npm run script). Do not edit by hand.
+Generated 2026-12-11 from commit f127f8e by tools/export-script.mjs (npm run script). Do not edit by hand.
 
 Ids: a dialogue line is scene:line, counted from 1 in the scene file. Data text is file:field. Code text is file:line in src. {…} marks a value filled in while playing.
 
@@ -135,10 +135,10 @@ Outro. Stage: cellar. Tone at the start: color. On stage at the start: Pip.
 
 From the code, first used in this chapter (the trumpet):
 
-- `GameScene.ts:993` \[They're coming to where the music is. Better not be here when they arrive.\] (in updateHints())
-- `GameScene.ts:993` \[He's going where the music was. Not where I am.\] (in updateHints())
-- `GameScene.ts:1043` NOISE (in buildNoiseMeter())
-- `GameScene.ts:1053` Hold Space to play (in buildNoiseMeter())
+- `GameScene.ts:1100` \[They're coming to where the music is. Better not be here when they arrive.\] (in updateHints())
+- `GameScene.ts:1100` \[He's going where the music was. Not where I am.\] (in updateHints())
+- `GameScene.ts:1159` NOISE (in buildNoiseMeter())
+- `GameScene.ts:1169` Hold Space to play (in buildNoiseMeter())
 
 ## Chapter 3: Night Posters
 
@@ -192,10 +192,10 @@ Outro. Stage: night. Tone at the start: gray. On stage at the start: Pip.
 
 From the code, first used in this chapter (posters and tags):
 
-- `GameScene.ts:484` Put up {this.level.posters!.required} posters first (in update())
-- `GameScene.ts:909` Posters {n}/{p.required} (in updatePosterText())
-- `GameScene.ts:909` Posters {n}/{this.spots.posterCount} (in updatePosterText())
-- `GameScene.ts:921` CLOSED (in buildGate())
+- `GameScene.ts:505` Put up {this.level.posters!.required} posters first (in update())
+- `GameScene.ts:1014` Posters {n}/{p.required} (in updatePosterText())
+- `GameScene.ts:1014` Posters {n}/{this.spots.posterCount} (in updatePosterText())
+- `GameScene.ts:1026` CLOSED (in buildGate())
 - `StandSpots.ts:52` Hold still to put up a poster (in StandSpots)
 - `StandSpots.ts:55` {t.label}: hold still (in StandSpots)
 
@@ -278,12 +278,12 @@ Outro, plays otherwise. Stage: harbor. Tone at the start: color. On stage at the
 
 From the code, first used in this chapter (Ruby's case):
 
-- `GameScene.ts:1477` Tap the button to pick up the case (in updateCase())
-- `GameScene.ts:1477` Press E to pick up the case (in updateCase())
-- `GameScene.ts:1477` Tap the button to drop the case (in updateCase())
-- `GameScene.ts:1477` Press E or Space to drop the case (in updateCase())
-- `GameScene.ts:1480` PICK UP (in updateCase())
-- `GameScene.ts:1480` DROP (in updateCase())
+- `GameScene.ts:1593` Tap the button to pick up the case (in updateCase())
+- `GameScene.ts:1593` Press E to pick up the case (in updateCase())
+- `GameScene.ts:1593` Tap the button to drop the case (in updateCase())
+- `GameScene.ts:1593` Press E or Space to drop the case (in updateCase())
+- `GameScene.ts:1596` PICK UP (in updateCase())
+- `GameScene.ts:1596` DROP (in updateCase())
 
 Also shows the texts of the trumpet (chapter 2).
 
@@ -348,13 +348,13 @@ Outro. Stage: harbor. Tone at the start: color. On stage at the start: Pip, Tom.
 
 From the code, first used in this chapter (Tom):
 
-- `GameScene.ts:485` Wait for Tom (in update())
-- `GameScene.ts:1161` WAIT (in buildTomButton())
-- `GameScene.ts:1166` T: Tom waits / follows (in buildTomButton())
-- `GameScene.ts:1190` RUN (in drawTomButton())
-- `GameScene.ts:1190` WAIT (in drawTomButton())
-- `GameScene.ts:1190` COME (in drawTomButton())
-- `GameScene.ts:1405` T: Tom drums (in buildDrumButton())
+- `GameScene.ts:506` Wait for Tom (in update())
+- `GameScene.ts:1277` WAIT (in buildTomButton())
+- `GameScene.ts:1282` T: Tom waits / follows (in buildTomButton())
+- `GameScene.ts:1306` RUN (in drawTomButton())
+- `GameScene.ts:1306` WAIT (in drawTomButton())
+- `GameScene.ts:1306` COME (in drawTomButton())
+- `GameScene.ts:1521` T: Tom drums (in buildDrumButton())
 
 Also shows the texts of the trumpet (chapter 2).
 
@@ -494,13 +494,13 @@ Outro. Stage: velvet. Tone at the start: gray. On stage at the start: Pip.
 
 From the code, first used in this chapter (security cameras):
 
-- `GameScene.ts:1018` \[A camera. It can't chase me, but if it gets a good look it calls the nearest guards to where I stood.\] (in updateHints())
-- `GameScene.ts:1018` CAMERA (in updateHints())
+- `GameScene.ts:1134` \[A camera. It can't chase me, but if it gets a good look it calls the nearest guards to where I stood.\] (in updateHints())
+- `GameScene.ts:1134` CAMERA (in updateHints())
 
 From the code, first used in this chapter (dossiers):
 
-- `GameScene.ts:484` Find all {this.dossiers?.total} files first (in update())
-- `GameScene.ts:840` Files {d.held}/{d.total} (in updateFilesText())
+- `GameScene.ts:505` Find all {this.dossiers?.total} files first (in update())
+- `GameScene.ts:945` Files {d.held}/{d.total} (in updateFilesText())
 
 Also shows the texts of the trumpet (chapter 2).
 
@@ -617,16 +617,16 @@ Ending "Silenced", after the outro, with fewer than 44 marchers. Stage: cityhall
 
 From the code, first used in this chapter (the march):
 
-- `GameScene.ts:57` Big Noise (in endingFor())
-- `GameScene.ts:57` Standoff (in endingFor())
-- `GameScene.ts:57` Silenced (in endingFor())
-- `GameScene.ts:1002` \[They follow me. If I stop, they catch up. If an officer spots them, he picks them off one at a time.\] (in updateHints())
-- `GameScene.ts:1008` \[Those people are listening. If I play the trumpet near them, they'll join the march.\] (in updateHints())
-- `GameScene.ts:1008` PLAY (in updateHints())
-- `GameScene.ts:1238` Checkpoint (in updateCheckpoints())
-- `GameScene.ts:1378` Marchers {n} (in updateMarchText())
-- `GameScene.ts:1401` DRUM (in buildDrumButton())
-- `GameScene.ts:1428` DRUM (in drawDrumButton())
+- `GameScene.ts:60` Big Noise (in endingFor())
+- `GameScene.ts:60` Standoff (in endingFor())
+- `GameScene.ts:60` Silenced (in endingFor())
+- `GameScene.ts:1118` \[They follow me. If I stop, they catch up. If an officer spots them, he picks them off one at a time.\] (in updateHints())
+- `GameScene.ts:1124` \[Those people are listening. If I play the trumpet near them, they'll join the march.\] (in updateHints())
+- `GameScene.ts:1124` PLAY (in updateHints())
+- `GameScene.ts:1354` Checkpoint (in updateCheckpoints())
+- `GameScene.ts:1494` Marchers {n} (in updateMarchText())
+- `GameScene.ts:1517` DRUM (in buildDrumButton())
+- `GameScene.ts:1544` DRUM (in drawDrumButton())
 
 Also shows the texts of security cameras (chapter 7), moving barricades (chapter 6), the trumpet (chapter 2).
 
@@ -751,11 +751,12 @@ The one-time cards in the chapters and in Police mode.
 
 Texts in every level, whatever the chapter.
 
-- `GameScene.ts:477` {Math.round(this.game.loop.actualFps)} fps (in update())
-- `GameScene.ts:546` Hold X to break cover (in movePlayer())
-- `GameScene.ts:546` Push to the edge to break cover (in movePlayer())
-- `GameScene.ts:1032` HERE (in showHint())
-- `GameScene.ts:1527` FINISH (in drawStreet())
+- `GameScene.ts:51` \[They chase me now instead of grabbing me on the spot. Break their sight, then hide in a crowd or the dark. Sprinting drains the bar under me; empty, I slow down.\] (in FIRST_CHASE_TEXT)
+- `GameScene.ts:498` {Math.round(this.game.loop.actualFps)} fps (in update())
+- `GameScene.ts:567` Hold X to break cover (in movePlayer())
+- `GameScene.ts:567` Push to the edge to break cover (in movePlayer())
+- `GameScene.ts:1148` HERE (in showHint())
+- `GameScene.ts:1643` FINISH (in drawStreet())
 
 ### Coins
 
@@ -878,8 +879,8 @@ One-time cards, stored in the save under their id.
 Shown to the player but built from numbers in code, so the scanner cannot read them as text.
 
 - `ChapterMapScene.ts:39` String(i + 1): chapter number badge on each row (1 to 8)
-- `GameScene.ts:474` this.timerText.setText(formatTime(this.elapsedMs)): the run timer in the HUD, minutes and seconds, for example "0:23"
-- `GameScene.ts:1428` \`${left}s\`: the DRUM button counting down its pause in seconds (chapter 8), for example "12s"
+- `GameScene.ts:495` this.timerText.setText(formatTime(this.elapsedMs)): the run timer in the HUD, minutes and seconds, for example "0:23"
+- `GameScene.ts:1544` \`${left}s\`: the DRUM button counting down its pause in seconds (chapter 8), for example "12s"
 - `Barricades.ts:358` String(this.countdown(it)): the 2, 1 countdown over a timed barricade before it shuts (chapter 6)
 - `widgets.ts:37` String(value): the coin count next to the coin icon (menu, chapter map, locker, HUD, Police mode)
 - `PoliceScene.ts:1292` \`${r.cost}\`: an upgrade's price in the station shop
