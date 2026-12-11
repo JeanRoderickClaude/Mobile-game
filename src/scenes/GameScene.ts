@@ -28,6 +28,7 @@ import { slideAxis } from '../systems/geometry';
 import { drawObstacle, paintStreet } from '../systems/street';
 import { Noir } from '../systems/noir';
 import { bakeAtlas, type BakeItem } from '../systems/bake';
+import { bakeGround, loadPaintedArt, paintedArtReady, roofPainter, wantsPainted } from '../systems/painted';
 import { Bar } from '../ui/bar';
 import { HintCard, hintRing } from '../ui/hintCard';
 import { Atmosphere } from '../systems/atmosphere';
@@ -326,6 +327,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   preload(): void {
+    if (wantsPainted(this.level)) loadPaintedArt(this);
     if (this.level.obstacles.some((o) => o.style === 'cityhall') && !this.textures.exists(CITY_HALL_KEY)) this.load.image(CITY_HALL_KEY, CITY_HALL_URL);
   }
 
@@ -336,10 +338,14 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(COLORS.background);
     this.cameras.main.setBounds(0, 0, width, height);
 
-    this.drawStreet();
+    // Painted art (ART.painted, unless ?art=old or a file failed to load): tiled ground and painted roofs.
+    const painted = wantsPainted(this.level) && paintedArtReady(this);
+    this.drawStreet(painted);
     // Buildings, cars and lamp posts: baked once into one small atlas, each shown as an image where it stands.
+    const roofProps = this.level.roofProps ?? [];
     const items: BakeItem[] = this.level.obstacles.map((o, i) => ({
       x: o.x, y: o.y, width: o.width + 5, height: o.height + 6, draw: (g) => drawObstacle(g, o, i),
+      paint: painted && o.type === 'building' && !o.style ? roofPainter(o, i, roofProps) : undefined,
     }));
     for (const l of this.level.night?.lights ?? []) items.push({ x: l.x - 6, y: l.y - 6, width: 12, height: 12, draw: (g) => this.paintLampPost(g, l) });
     bakeAtlas(this, 'obstacles', 10, items);
@@ -1634,10 +1640,12 @@ export class GameScene extends Phaser.Scene {
     this.scene.launch(next.key, next.data);
   }
 
-  private drawStreet(): void {
+  private drawStreet(painted: boolean): void {
     const { finish } = this.level;
-    // The street is flat colour over the whole screen: as live Graphics it fills faster than a full-screen texture would.
-    paintStreet(this.add.graphics().setDepth(0), this.level);
+    // The drawn street is flat colour over the whole screen: as live Graphics it fills faster than a full-screen
+    // texture would. The painted ground is baked into chunks once.
+    if (painted) bakeGround(this, this.level);
+    else paintStreet(this.add.graphics().setDepth(0), this.level);
     const sq = 18;
     this.add
       .text(finish.x + finish.width / 2, finish.y + (finish.height - sq) / 2, this.level.finishLabel ?? 'FINISH', {

@@ -2,7 +2,24 @@
 
 This brief is for generating the environment art with an AI image tool. The game keeps drawing its collision geometry in code exactly as now (buildings, cars, water and moving barricades are rectangles in the level data). The painted files only replace how those rectangles and the ground between them look. Characters, officers, cones, coins and the HUD stay drawn in code and are not part of this brief.
 
-Status: plan only. No file listed here is used by the game yet. The plan, the measurements and the reasons are in the "Painted art plan" section of `CLAUDE.md`.
+Status: the first batch is in use in chapter 3 (Night Street) only: road, sidewalk, roof tile, curb, AC unit and vent (see "Delivered so far" below). The rest of the list is still a plan. The plan, the measurements and the reasons are in the "Painted art plan" and "Painted art pipeline" sections of `CLAUDE.md`.
+
+## Delivered so far (prompt to file)
+
+Generated images arrive as sources in `art-source/` at the repository root (kept in git, outside `public/`, so they never reach the build). `npm run art` (`tools/process-art.mjs`) turns them into the files the game loads, in `public/art/`. It only reads the sources, and two runs give byte-identical files.
+
+| Brief prompt | Source in `art-source/` | File in `public/art/` | What the pipeline does |
+|---|---|---|---|
+| 1, road | `road.jpg`, 1024 x 1024 | `tiles/road.webp`, 512 x 512 | offset-and-blend to make it seamless, area resize, lossy WebP q90 |
+| 2, sidewalk | `sidewalk.jpg`, 1024 x 1024 | `tiles/sidewalk.webp`, 256 x 256 | the same; the shift is exactly half the size, a multiple of the slab, so joints stay on joints |
+| 4, roof-tar | `roof.jpg`, 1024 x 1024 | `tiles/roof-tar.webp`, 512 x 512 | the same as the road |
+| 7, curb | `curb.jpg`, 1024 x 1024 (asphalt round a stone band) | `edges/curb.webp`, 105 x 16 | finds the stone band's rows and the dark gutter under it, crops between the two joints (x 185 to 846) so it repeats joint to joint, scales to 16 high with the width that keeps the aspect (not 256) |
+| 10, ac-unit | `ac-unit.jpg`, 1024 x 1024 on #FF00FF | `props/ac-unit.webp`, 64 x 64 | removes the magenta with a soft edge, takes the magenta out of the fringe, trims, pads to a square, lossless WebP with alpha |
+| 11, vent | `vent.jpg`, 1024 x 1024 on #FF00FF | `props/vent.webp`, 64 x 64 | the same (64, not the 32 listed; the game draws it at 18 units) |
+
+The seams: each source tile showed a step across its wrap edge about 1.4 to 1.9 times the step between neighbouring pixels. The pipeline mixes the tile with a copy shifted by half its size (plus 8 pixels for road and roof, so the new wrap edge falls inside a JPEG block), the copy showing near the edges and the original in the middle. It prints a check on a 2x2 tiling of the saved file: the step across the wrap lines against the step across WebP's other 16-pixel block lines: road 4.28 against 4.03, roof 5.89 against 5.74, sidewalk 4.41 against 3.70 (its wrap line lies on a slab joint). Mean luminance: road 20.2, sidewalk 23.4, roof 37.1, inside the targets of style rule 6.
+
+To add a file: put the source in `art-source/`, add a step to `tools/process-art.mjs`, run `npm run art`, and commit both the source and the output.
 
 ## How the art is used
 

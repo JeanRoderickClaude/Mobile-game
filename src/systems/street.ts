@@ -15,10 +15,16 @@ export interface StreetLevel {
 }
 
 export function paintStreet(g: Phaser.GameObjects.Graphics, level: StreetLevel): void {
-  const { width, height, start, finish } = level;
+  const { width, height } = level;
   // The sidewalks are only the two side strips: the road covers the middle, so nothing is filled twice.
   g.fillStyle(COLORS.sidewalk, 1).fillRect(0, 0, 125, height).fillRect(width - 125, 0, 125, height);
   g.fillStyle(COLORS.road, 1).fillRect(125, 0, width - 250, height);
+  paintStreetMarks(g, level);
+}
+
+/** What lies on top of the ground: the dashed centre line, the start pad, the finish zone and the lamp pools. The painted ground draws these too. */
+export function paintStreetMarks(g: Phaser.GameObjects.Graphics, level: StreetLevel): void {
+  const { width, height, start, finish } = level;
   // Dashed centre line.
   g.fillStyle(COLORS.laneMark, 0.8);
   for (let y = 20; y < height; y += 60) g.fillRect(width / 2 - 3, y, 6, 30);

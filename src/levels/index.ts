@@ -188,6 +188,20 @@ function validate(level: LevelData, path: string): LevelData {
   }
   if (level.bystanderReactMs !== undefined && !(typeof level.bystanderReactMs === 'number' && level.bystanderReactMs >= 0)) fail('"bystanderReactMs" must be 0 or more');
   level.crowds.forEach((c, i) => c.kind !== undefined && c.kind !== 'protestor' && c.kind !== 'commuter' && fail(`crowd ${i} "kind" must be "protestor" or "commuter"`));
+  if (level.roofProps !== undefined) {
+    if (!Array.isArray(level.roofProps)) fail('"roofProps" must be an array');
+    level.roofProps.forEach((r, i) => {
+      if (r.kind !== 'ac-unit' && r.kind !== 'vent') fail(`roofProps ${i} "kind" must be "ac-unit" or "vent"`);
+      if (typeof r.x !== 'number' || typeof r.y !== 'number') fail(`roofProps ${i} needs "x" and "y"`);
+      const half = (r.size ?? 30) / 2 + 3;
+      // On a roof: the whole prop (rotated any way) inside one building, so walls hide it from every cone and it
+      // can never sit in the street.
+      const roof = level.obstacles.find((o) => o.type === 'building' && o.style !== 'water' && r.x - half >= o.x && r.x + half <= o.x + o.width && r.y - half >= o.y && r.y + half <= o.y + o.height);
+      if (!roof) fail(`roofProps ${i} must lie fully on a building's roof`);
+      // Away from posters: no prop within 70 of a poster spot, whose mark is drawn on the wall next to it.
+      for (const s of level.posters?.spots ?? []) if (Math.hypot(s.x - r.x, s.y - r.y) < 70 + half) fail(`roofProps ${i} is too close to a poster spot`);
+    });
+  }
   if (level.neon !== undefined) {
     if (!Array.isArray(level.neon)) fail('"neon" must be an array');
     level.neon.forEach((n, i) => {

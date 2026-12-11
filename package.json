@@ -8,13 +8,15 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
-    "script": "node tools/export-script.mjs"
+    "script": "node tools/export-script.mjs",
+    "art": "node tools/process-art.mjs"
   },
   "dependencies": {
     "phaser": "^4.2.1"
   },
   "devDependencies": {
     "playwright": "1.63.0",
+    "sharp": "^0.35.6",
     "typescript": "^7.0.2",
     "vite": "^8.3.5"
   }

@@ -149,6 +149,17 @@ export interface NeonData {
   color: string;
 }
 
+/**
+ * A rooftop prop (painted art only): pure decoration on a building's roof, baked into that building's image. It
+ * has no collision and no gameplay effect. `kind` is the art file in public/art/props/; `x, y` is its centre and
+ * `size` (default 30) its drawn width; `angle` is in degrees (default 0).
+ */
+export interface RoofPropData extends Point {
+  kind: 'ac-unit' | 'vent';
+  size?: number;
+  angle?: number;
+}
+
 /** A street lamp's pool of light, at night. */
 export interface LightData extends Point {
   radius: number;
@@ -228,6 +239,8 @@ export interface LevelData {
   night?: { lights: LightData[] };
   /** Optional (noir levels): neon tubes on the walls. */
   neon?: NeonData[];
+  /** Optional (painted art only): rooftop props, each inside a building and away from poster spots. */
+  roofProps?: RoofPropData[];
   /** Optional. Chase rule: when the seen meter fills, the officer chases Pip instead of catching him on the spot; only a chasing officer touching Pip catches him. Default false. */
   chaseMode?: boolean;
   /** Optional. Poster spots; the finish stays closed until `required` are planted, and each one past that pays `bonusCoins`. */

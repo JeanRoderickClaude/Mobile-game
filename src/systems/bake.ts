@@ -7,6 +7,11 @@ export interface BakeItem {
   width: number;
   height: number;
   draw: (g: Phaser.GameObjects.Graphics) => void;
+  /**
+   * Optional, replaces `draw`: paints the item straight into the atlas, for items that use textures (the painted
+   * roofs). `dx, dy` move world coordinates to the item's slot; `g` is a scratch Graphics to draw with.
+   */
+  paint?: (tex: Phaser.Textures.DynamicTexture, dx: number, dy: number, g: Phaser.GameObjects.Graphics) => void;
 }
 
 const ATLAS_WIDTH = 2048;
@@ -34,10 +39,14 @@ export function bakeAtlas(scene: Phaser.Scene, name: string, depth: number, item
   const g = scene.make.graphics({}, false);
   const images: Phaser.GameObjects.Image[] = [];
   boxes.forEach((b, i) => {
-    g.clear();
-    b.it.draw(g);
     // The item's world top-left (minus the margin) lands on its slot in the atlas.
-    tex.draw(g, b.px + MARGIN - b.it.x, b.py + MARGIN - b.it.y);
+    const dx = b.px + MARGIN - b.it.x, dy = b.py + MARGIN - b.it.y;
+    if (b.it.paint) b.it.paint(tex, dx, dy, g);
+    else {
+      g.clear();
+      b.it.draw(g);
+      tex.draw(g, dx, dy);
+    }
     tex.render();
     const frame = `i${i}`;
     tex.add(frame, 0, b.px, b.py, b.w, b.h);

@@ -426,6 +426,15 @@ export const COMMUTER_FOLLOW_SPEED = 60; // and how fast they walk to Pip and ke
 export const NOIR_CONTRAST = 0.45; // added contrast in gray areas (0 = plain grayscale)
 /** How much of the gray filter a painted dialogue backdrop gets in a gray scene (0 none, 1 full), so its neon and golden light survive. Drawn backdrops always get the full filter. */
 export const PAINTED_GRAY_STRENGTH = 0.6;
+
+/**
+ * Painted ground art (`src/systems/painted.ts`, files made by `npm run art` from art-source/ into public/art/):
+ * `painted` lists the level ids that use it. The URL parameter `?art=old` switches every level back to the drawn
+ * look, for comparing. Visual only: collision, navigation and every gameplay position are the same either way.
+ */
+export const ART = {
+  painted: ['level-03'] as readonly string[],
+};
 export const NOIR_AURA_FACTOR = 0.75; // the colour glow around Pip reaches this fraction of the hearing radius
 export const NOIR_AURA_GROW_MS = 500; // glow grows to full size this fast when playing starts
 export const NOIR_AURA_FADE_MS = 1200; // and shrinks away this fast when it stops
