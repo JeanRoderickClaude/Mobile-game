@@ -3,6 +3,25 @@
 export const GAME_WIDTH = 540;
 export const GAME_HEIGHT = 960;
 
+/** The render scales the canvas may use (see RENDER_SCALE). */
+export const RENDER_SCALES = [1, 1.5, 2] as const;
+
+/**
+ * Internal render resolution, as a multiple of the 540 by 960 design size: 1 (default), 1.5 or 2, set with the URL
+ * parameter `?res=1.5` or `?res=2`. Visual only (`src/systems/renderScale.ts`): the canvas has RENDER_SCALE times
+ * as many pixels each way and every scene camera draws its 540 by 960 view into it, so world units, collision,
+ * navigation, speeds, the camera view, input positions and every balance number stay the same. At 1 nothing is
+ * patched and the game runs exactly as before. Any other value of `res` is ignored.
+ */
+export const RENDER_SCALE: number = (() => {
+  try {
+    const v = Number(new URLSearchParams(window.location.search).get('res'));
+    return (RENDER_SCALES as readonly number[]).includes(v) ? v : 1;
+  } catch {
+    return 1;
+  }
+})();
+
 // Characters (player and officers) are drawn at this multiple of their base
 // art size. Collision and the suspicion meter offset scale with it.
 export const CHARACTER_SCALE = 1.25;

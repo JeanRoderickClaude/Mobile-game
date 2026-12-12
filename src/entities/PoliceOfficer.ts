@@ -8,6 +8,7 @@ import { inkify } from './ink';
 import { addFigure } from '../systems/motion';
 import { angleDiff, castRay, hasLineOfSight } from '../systems/geometry';
 import type { NavGrid } from '../systems/nav';
+import { bakeRes } from '../systems/renderScale';
 
 type State = 'patrol' | 'going' | 'looking' | 'returning' | 'chasing' | 'searchGo' | 'searching' | 'toMarcher' | 'cuffing' | 'arresting';
 
@@ -627,7 +628,7 @@ export class PoliceOfficer {
   /** The officer is drawn once into a texture shared by every officer, then shown as an image. */
   private buildSprite(scene: Phaser.Scene): Phaser.GameObjects.Image {
     const key = 'officer-sprite';
-    const res = 2; // baked at twice the size for sharpness
+    const res = bakeRes(2); // baked at twice the size for sharpness (more at RENDER_SCALE above 1)
     if (!scene.textures.exists(key)) {
       const g = inkify(scene.make.graphics({}, false), 1.25);
       // Drawn facing up, like the player: inked, with a big cap over a big head.

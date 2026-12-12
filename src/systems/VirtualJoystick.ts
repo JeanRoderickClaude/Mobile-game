@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { screenX, screenY } from './renderScale';
 
 /**
  * Floating on-screen joystick. Touching anywhere on the canvas places the
@@ -32,17 +33,17 @@ export class VirtualJoystick {
   private onDown(p: Phaser.Input.Pointer): void {
     if (this.ignore(p) || this.pointerId !== null) return;
     this.pointerId = p.id;
-    this.originX = p.x;
-    this.originY = p.y;
-    this.base.setPosition(p.x, p.y).setVisible(true);
-    this.thumb.setPosition(p.x, p.y).setVisible(true);
+    this.originX = screenX(p);
+    this.originY = screenY(p);
+    this.base.setPosition(this.originX, this.originY).setVisible(true);
+    this.thumb.setPosition(this.originX, this.originY).setVisible(true);
     this.vector.set(0, 0);
   }
 
   private onMove(p: Phaser.Input.Pointer): void {
     if (p.id !== this.pointerId) return;
-    const dx = p.x - this.originX;
-    const dy = p.y - this.originY;
+    const dx = screenX(p) - this.originX;
+    const dy = screenY(p) - this.originY;
     const len = Math.hypot(dx, dy);
     const clamped = Math.min(len, this.radius);
     const nx = len > 0 ? dx / len : 0;

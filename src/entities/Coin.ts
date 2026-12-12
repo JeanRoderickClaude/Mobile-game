@@ -2,8 +2,9 @@ import Phaser from 'phaser';
 import { COIN_VALUE } from '../config';
 import type { CoinData } from '../levels/types';
 import { drawCoin } from '../ui/widgets';
+import { bakeRes } from '../systems/renderScale';
 
-const COIN_RES = 2; // baked at twice the size for sharpness
+const COIN_RES = bakeRes(2); // baked at twice the size for sharpness (more at RENDER_SCALE above 1)
 
 /** The coin drawn once per kind into a texture, so a level's coins share one image each. */
 function coinTexture(scene: Phaser.Scene, valuable: boolean): string {

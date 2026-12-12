@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { ART } from '../config';
+import { ART, RENDER_SCALE } from '../config';
+import { ART_RES, scaleTextureCamera } from './renderScale';
 import type { LevelData, LightData, Obstacle, RoofPropData } from '../levels/types';
 import { paintStreetMarks, type StreetLevel } from './street';
 
@@ -92,8 +93,20 @@ interface RepeatConfig {
   tileScaleY?: number;
 }
 
+/**
+ * Repeats a painted file over a box, in world units. The @2x files have ART_RES pixels per unit, so the tile is drawn
+ * at 1 / ART_RES and its tile position (in file pixels) is ART_RES times the world offset: the same pattern as at 1x.
+ */
 function repeat(tex: Phaser.Textures.DynamicTexture, key: string, x: number, y: number, w: number, h: number, config: RepeatConfig): void {
-  tex.repeat(key, undefined, x, y, w, h, config as Phaser.Types.GameObjects.TileSprite.TileSpriteConfig);
+  const k = ART_RES;
+  const c: RepeatConfig = k === 1 ? config : {
+    ...config,
+    tilePositionX: (config.tilePositionX ?? 0) * k,
+    tilePositionY: (config.tilePositionY ?? 0) * k,
+    tileScaleX: (config.tileScaleX ?? 1) / k,
+    tileScaleY: (config.tileScaleY ?? 1) / k,
+  };
+  tex.repeat(key, undefined, x, y, w, h, c as Phaser.Types.GameObjects.TileSprite.TileSpriteConfig);
 }
 
 /** Sidewalk strips are 125 wide on each side, as in paintStreet. */
@@ -112,8 +125,13 @@ export function wantsPainted(level: LevelData): boolean {
   }
 }
 
+/** A file's name at the loaded pixel density: `road.webp`, or `road@2x.webp` at RENDER_SCALE above 1 (ART_RES 2). */
+function artFile(file: string): string {
+  return ART_RES === 1 ? file : file.replace(/\.webp$/, `@${ART_RES}x.webp`);
+}
+
 export function loadPaintedArt(scene: Phaser.Scene): void {
-  for (const [key, file] of Object.entries(ART_FILES)) if (!scene.textures.exists(key)) scene.load.image(key, BASE + file);
+  for (const [key, file] of Object.entries(ART_FILES)) if (!scene.textures.exists(key)) scene.load.image(key, BASE + artFile(file));
 }
 
 /** The planted poster's texture (props/poster.webp with its ART.levels step), for StandSpots. */
@@ -142,7 +160,10 @@ export function bakeGround(scene: Phaser.Scene, level: StreetLevel): Phaser.Game
     const h = Math.min(CHUNK_H, height - top);
     const key = `paint:ground${n}`;
     if (scene.textures.exists(key)) scene.textures.remove(key);
-    const tex = scene.textures.addDynamicTexture(key, width, h)!;
+    // At RENDER_SCALE above 1 the chunk has that many pixels per unit; its camera zooms, so everything below is in units.
+    const R = RENDER_SCALE;
+    const tex = scene.textures.addDynamicTexture(key, Math.ceil(width * R), Math.ceil(h * R))!;
+    scaleTextureCamera(tex, R);
     // Road between the sidewalks; tilePosition is the world position, so the tiling is the same in every chunk.
     repeat(tex, leveled(scene, 'art-road'), SIDEWALK, 0, width - 2 * SIDEWALK, h, { tilePositionX: SIDEWALK, tilePositionY: top });
     // Sidewalks, shifted half a tile against the road.
@@ -160,10 +181,12 @@ export function bakeGround(scene: Phaser.Scene, level: StreetLevel): Phaser.Game
     tex.render();
     for (const l of pools) {
       if (l.y + l.radius < top || l.y - l.radius > top + h) continue;
-      tex.stamp(light, 'pool', l.x, l.y - top, { scale: (2 * l.radius) / RADIAL, tint: ART.light.sodium, alpha: ART.light.poolAlpha });
+      tex.stamp(light, 'pool', l.x, l.y - top, { scale: (2 * l.radius) / (RADIAL * LIGHT_RES), tint: ART.light.sodium, alpha: ART.light.poolAlpha });
     }
     tex.render();
-    images.push(scene.add.image(0, top, key).setOrigin(0).setDepth(0));
+    const img = scene.add.image(0, top, key).setOrigin(0).setDepth(0);
+    if (R !== 1) img.setDisplaySize(width, h);
+    images.push(img);
   }
   marks.destroy();
   return images;
@@ -173,6 +196,8 @@ export function bakeGround(scene: Phaser.Scene, level: StreetLevel): Phaser.Game
 export const RADIAL = 64;
 const STREAK_W = 128;
 const STREAK_H = 16;
+/** Pixels per frame unit of the light texture: 2 at RENDER_SCALE above 1 (every frame twice as large), else 1. */
+const LIGHT_RES = RENDER_SCALE > 1 ? 2 : 1;
 
 /**
  * The one texture every painted light is drawn from, made in code once per launch (white, the gradient in alpha):
@@ -184,7 +209,11 @@ const STREAK_H = 16;
 export function lightTexture(scene: Phaser.Scene): string {
   const key = 'paint:light';
   if (scene.textures.exists(key)) return key;
-  const W = 2 * RADIAL + STREAK_W + 4, H = RADIAL;
+  // Frame sizes in pixels; the gradients are functions of the position inside the frame, so a larger texture only
+  // samples them more finely. Callers size the frames with setDisplaySize, except the ground's pools (RADIAL * LIGHT_RES).
+  const k = LIGHT_RES;
+  const RD = RADIAL * k, SW = STREAK_W * k, SH = STREAK_H * k, DW = 4 * k, DH = 32 * k;
+  const W = 2 * RD + SW + DW, H = RD;
   const tex = scene.textures.createCanvas(key, W, H)!;
   const ctx = tex.getContext();
   const img = ctx.createImageData(W, H);
@@ -193,22 +222,26 @@ export function lightTexture(scene: Phaser.Scene): string {
     img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
     img.data[i + 3] = Math.round(255 * Math.min(1, Math.max(0, a)));
   };
-  for (let y = 0; y < RADIAL; y++) for (let x = 0; x < RADIAL; x++) {
-    const t2 = ((x + 0.5 - RADIAL / 2) ** 2 + (y + 0.5 - RADIAL / 2) ** 2) / (RADIAL / 2) ** 2;
+  for (let y = 0; y < RD; y++) for (let x = 0; x < RD; x++) {
+    const t2 = ((x + 0.5 - RD / 2) ** 2 + (y + 0.5 - RD / 2) ** 2) / (RD / 2) ** 2;
     put(x, y, t2 < 1 ? (1 - t2) ** 2 : 0);
-    put(RADIAL + x, y, t2 < 1 ? 1 - t2 * t2 : 0);
+    put(RD + x, y, t2 < 1 ? 1 - t2 * t2 : 0);
   }
-  for (let y = 0; y < STREAK_H; y++) for (let x = 0; x < STREAK_W; x++) {
-    const across = Math.exp(-(((y + 0.5 - STREAK_H / 2) / (STREAK_H / 4.5)) ** 2));
-    put(2 * RADIAL + x, y, across * (1 - (x + 0.5) / STREAK_W) ** 1.6);
+  for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
+    const across = Math.exp(-(((y + 0.5 - SH / 2) / (SH / 4.5)) ** 2));
+    put(2 * RD + x, y, across * (1 - (x + 0.5) / SW) ** 1.6);
   }
-  for (let y = 0; y < 32; y++) for (let x = 0; x < 4; x++) put(2 * RADIAL + STREAK_W + x, y, (x === 0 || x === 3 ? 0.35 : 1) * ((y + 0.5) / 32) ** 1.3);
+  // The rain drop: 4 columns, the outer two at 0.35 (at 2x the outer two of each side's pair).
+  for (let y = 0; y < DH; y++) for (let x = 0; x < DW; x++) {
+    const edge = Math.floor(x / k) === 0 || Math.floor(x / k) === 3;
+    put(2 * RD + SW + x, y, (edge ? 0.35 : 1) * ((y + 0.5) / DH) ** 1.3);
+  }
   ctx.putImageData(img, 0, 0);
   tex.refresh();
-  tex.add('radial', 0, 0, 0, RADIAL, RADIAL);
-  tex.add('pool', 0, RADIAL, 0, RADIAL, RADIAL);
-  tex.add('streak', 0, 2 * RADIAL, 0, STREAK_W, STREAK_H);
-  tex.add('drop', 0, 2 * RADIAL + STREAK_W, 0, 4, 32);
+  tex.add('radial', 0, 0, 0, RD, RD);
+  tex.add('pool', 0, RD, 0, RD, RD);
+  tex.add('streak', 0, 2 * RD, 0, SW, SH);
+  tex.add('drop', 0, 2 * RD + SW, 0, DW, DH);
   tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
   return key;
 }
@@ -259,7 +292,7 @@ export function roofPainter(o: Obstacle, index: number, props: RoofPropData[]) {
       g.clear();
       g.fillStyle(0x000000, 0.28).fillEllipse(p.x + 2, p.y + 3, size * 0.95, size * (p.kind === 'vent' ? 0.95 : 0.72));
       tex.draw(g, dx, dy).render();
-      tex.stamp(key, undefined, p.x + dx, p.y + dy, { scale: size / 64, angle: p.angle ?? 0 });
+      tex.stamp(key, undefined, p.x + dx, p.y + dy, { scale: size / (64 * ART_RES), angle: p.angle ?? 0 });
     }
   };
 }
@@ -291,8 +324,8 @@ export function vehiclePainter(o: Obstacle, index: number, levelWidth: number) {
   return (tex: Phaser.Textures.DynamicTexture, dx: number, dy: number, g: Phaser.GameObjects.Graphics) => {
     const key = leveled(g.scene, van ? 'art-van' : 'art-car');
     const src = g.scene.textures.get(key).getSourceImage();
-    const bodyW = src.width - 2 * VEHICLE_PAD;
-    const bodyH = src.height - 2 * VEHICLE_PAD;
+    const bodyW = src.width - 2 * VEHICLE_PAD * ART_RES;
+    const bodyH = src.height - 2 * VEHICLE_PAD * ART_RES;
     const across = vertical ? o.width : o.height;
     const along = vertical ? o.height : o.width;
     g.clear();

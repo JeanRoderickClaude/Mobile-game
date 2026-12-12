@@ -15,6 +15,7 @@ import { HintCard, hintRing } from '../ui/hintCard';
 import { drawObstacle, paintStreet } from '../systems/street';
 import { VirtualJoystick } from '../systems/VirtualJoystick';
 import { CoinLabel, FONT, FONT_BOLD, makeButton, type Button } from '../ui/widgets';
+import { screenX, screenY } from '../systems/renderScale';
 
 // The Start wave button sits above the exit zone (screen y 880 and down at the start position), clear of the EXIT label.
 const BUTTON_Y = 812;
@@ -296,7 +297,7 @@ export class PoliceScene extends Phaser.Scene {
     // A touch on a round button, the Start wave button or a placed officer never starts the joystick; buttons and officers act on the touch.
     this.joystick = new VirtualJoystick(
       this,
-      (p) => this.cardBlocker.visible || this.shopOpen || this.onRoundButton(p) || (this.phase === 'ready' && Math.abs(p.x - GAME_WIDTH / 2) <= BUTTON_W / 2 + 6 && Math.abs(p.y - BUTTON_Y) <= BUTTON_H / 2 + 6) || this.onOfficerTap(p),
+      (p) => this.cardBlocker.visible || this.shopOpen || this.onRoundButton(p) || (this.phase === 'ready' && Math.abs(screenX(p) - GAME_WIDTH / 2) <= BUTTON_W / 2 + 6 && Math.abs(screenY(p) - BUTTON_Y) <= BUTTON_H / 2 + 6) || this.onOfficerTap(p),
     );
 
     this.buildHud();
@@ -1016,7 +1017,7 @@ export class PoliceScene extends Phaser.Scene {
   /** Called for every new touch: a touch on a visible round button presses it and is not given to the joystick. */
   private onRoundButton(p: Phaser.Input.Pointer): boolean {
     if (this.phase === 'over') return false;
-    if (this.actionButton.visible && Math.hypot(p.x - this.actionButton.x, p.y - this.actionButton.y) <= ROUND_R + 8) {
+    if (this.actionButton.visible && Math.hypot(screenX(p) - this.actionButton.x, screenY(p) - this.actionButton.y) <= ROUND_R + 8) {
       this.actionPointer = p.id;
       this.tweens.add({ targets: this.actionButton, scale: 0.9, duration: 70, yoyo: true });
       this.pressAction();
@@ -1031,7 +1032,7 @@ export class PoliceScene extends Phaser.Scene {
       [this.buildButton, () => this.setMode('tray')],
     ];
     for (const [b, action] of actions) {
-      if (!b.visible || Math.hypot(p.x - b.x, p.y - b.y) > ROUND_R + 8) continue;
+      if (!b.visible || Math.hypot(screenX(p) - b.x, screenY(p) - b.y) > ROUND_R + 8) continue;
       this.tweens.add({ targets: b, scale: 0.9, duration: 70, yoyo: true });
       action();
       return true;

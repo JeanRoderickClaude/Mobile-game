@@ -3,6 +3,7 @@ import { CHARACTER_SCALE, MOTION } from '../config';
 import { addFigure, type Figure, type Pose } from '../systems/motion';
 import { BODIES, DEFAULT_LOOK, FRONT, HAIR_COLORS, HAIRSTYLES, HATS, OUTFITS, SIGNS, type PlayerLook } from './cosmetics';
 import { INK, inkify } from './ink';
+import { bakeRes } from '../systems/renderScale';
 
 /**
  * A protestor: the player or a crowd member. Drawn from stacked layers so each
@@ -48,7 +49,7 @@ const HEAD_SCALE_TOP = 1.25; // the head, hair and hat grow about the middle of 
 const HEAD_SCALE_FRONT = 1.3; // ...about the neck, so the chin stays put and the head grows up and out
 const NECK_Y = -46;
 
-const BAKE_RES = 2; // baked textures are drawn at this multiple for sharpness
+const BAKE_RES = bakeRes(2); // baked textures are drawn at this multiple for sharpness (more at RENDER_SCALE above 1)
 const BAKE_SIZE = 64 * BAKE_RES; // covers local space -32..32, enough for a sign
 const TRUMPET_SHIFT = 14; // the trumpet's texture covers local -46..18, so the bell (y -42) fits
 

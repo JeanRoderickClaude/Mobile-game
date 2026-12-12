@@ -39,6 +39,7 @@ import { playCoin } from '../systems/sfx';
 import { VirtualJoystick } from '../systems/VirtualJoystick';
 import { CoinLabel } from '../ui/widgets';
 import type { ResultData } from './ResultScene';
+import { screenX, screenY } from '../systems/renderScale';
 
 /** Id in the save's hintsSeen for the teaching moment about where officers go when they hear the trumpet. */
 const NOISE_HINT = 'noise-target';
@@ -1265,7 +1266,7 @@ export class GameScene extends Phaser.Scene {
   /** Called for every new touch: claims it for the trumpet if it lands on the button. */
   private onTrumpetButton(p: Phaser.Input.Pointer): boolean {
     const b = this.trumpetButton;
-    if (!b || this.trumpetPointer !== null || Math.hypot(p.x - b.x, p.y - b.y) > 58) return false;
+    if (!b || this.trumpetPointer !== null || Math.hypot(screenX(p) - b.x, screenY(p) - b.y) > 58) return false;
     if (this.caseMode) {
       this.toggleCase();
       return true;
@@ -1317,7 +1318,7 @@ export class GameScene extends Phaser.Scene {
 
   private onTeunButton(p: Phaser.Input.Pointer): boolean {
     const b = this.teunButton;
-    if (!b || Math.hypot(p.x - b.x, p.y - b.y) > 54) return false;
+    if (!b || Math.hypot(screenX(p) - b.x, screenY(p) - b.y) > 54) return false;
     if (this.locked) return true;
     this.teun!.toggle();
     this.tweens.add({ targets: b, scale: 0.9, duration: 70, yoyo: true });
@@ -1557,7 +1558,7 @@ export class GameScene extends Phaser.Scene {
 
   private onDrumButton(p: Phaser.Input.Pointer): boolean {
     const b = this.drumButton;
-    if (!b || Math.hypot(p.x - b.x, p.y - b.y) > 54) return false;
+    if (!b || Math.hypot(screenX(p) - b.x, screenY(p) - b.y) > 54) return false;
     this.callDrum();
     this.tweens.add({ targets: b, scale: 0.9, duration: 70, yoyo: true });
     return true;

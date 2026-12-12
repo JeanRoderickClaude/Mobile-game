@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { inkify } from './ink';
+import { bakeRes } from '../systems/renderScale';
 
-const RES = 2; // cached at twice the size for sharpness
+const RES = bakeRes(2); // cached at twice the size for sharpness (more at RENDER_SCALE above 1)
 
 /** Draws Ruby's instrument case lying along x, centred on (0, 0): about 30 by 18 units. */
 export function drawCase(g: Phaser.GameObjects.Graphics): void {

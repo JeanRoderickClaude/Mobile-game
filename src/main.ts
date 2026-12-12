@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH } from './config';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from './config';
 import { ChapterMapScene } from './scenes/ChapterMapScene';
 import { DialogueScene } from './scenes/DialogueScene';
 import { GameScene } from './scenes/GameScene';
@@ -8,12 +8,16 @@ import { MenuScene } from './scenes/MenuScene';
 import { PoliceScene } from './scenes/PoliceScene';
 import { ResultScene } from './scenes/ResultScene';
 import { warmBackdrops } from './story/backdrops';
+import { installRenderScale } from './systems/renderScale';
+
+// ?res=1.5 or ?res=2: a canvas RENDER_SCALE times larger, every camera drawing the same 540 by 960 view into it.
+installRenderScale();
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  width: GAME_WIDTH,
-  height: GAME_HEIGHT,
+  width: GAME_WIDTH * RENDER_SCALE,
+  height: GAME_HEIGHT * RENDER_SCALE,
   backgroundColor: COLORS.background,
   scale: {
     mode: Phaser.Scale.FIT,

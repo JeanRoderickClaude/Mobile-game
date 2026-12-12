@@ -12,6 +12,10 @@
 //   props/poster.webp    32 x 44    green removed (its own key, not the magenta one), trimmed, twice the planted
 //                                   poster's 16 x 22, so the game only ever draws it at half size or less
 //
+// Every file is also written at twice its size with an @2x suffix (tiles/road@2x.webp and so on), loaded at
+// RENDER_SCALE above 1 (?res=1.5 or ?res=2). A source is never scaled up: each output checks that it has at least one
+// source pixel per output pixel each way and stops with an error otherwise. The 1x files are unchanged.
+//
 // It prints a seam report: the mean luminance step across the tile's wrap edges against the mean step between
 // neighbouring pixels inside, measured on a 2x2 tiling of the output. A seamless tile has a ratio near 1.
 
@@ -140,9 +144,20 @@ async function save(im, rel, opts) {
 
 const report = [];
 
+/** `tiles/road.webp` at res 2 is `tiles/road@2x.webp`. */
+const at = (rel, res) => (res === 1 ? rel : rel.replace(/\.webp$/, `@${res}x.webp`));
+
+/** Never scale a source up: the part of the source that becomes the output needs at least one pixel per output pixel. */
+function noUpscale(rel, srcW, srcH, outW, outH) {
+  if (srcW < outW || srcH < outH) throw new Error(`${rel}: ${srcW}x${srcH} source pixels for ${outW}x${outH} output pixels would scale up`);
+  return `source ${(srcW / outW).toFixed(2)}x${(srcH / outH).toFixed(2)} per output pixel`;
+}
+
 // --- Tiles -----------------------------------------------------------------------------------------------
-async function tile(src, rel, size, shift) {
+async function tile(src, rel1, size1, shift, res = 1) {
+  const rel = at(rel1, res), size = size1 * res;
   const im = await load(src);
+  const ratio = noUpscale(rel, im.w, im.h, size, size);
   const before = seamReport(im);
   const fixed = seamless(im, im.w / 8, shift);
   const out = resize(fixed, size, size);
@@ -151,12 +166,14 @@ async function tile(src, rel, size, shift) {
   const saved = { w: size, h: size, c: decoded.info.channels, px: Float32Array.from(decoded.data) };
   const after = seamReport(saved);
   const st = stats(saved);
-  report.push(`${rel.padEnd(22)} ${size}x${size}  ${(bytes / 1024).toFixed(1).padStart(6)} KB  luminance ${st.mean.toFixed(1)} sd ${st.sd.toFixed(1)}  seam source ${(before.edge / before.inner).toFixed(2)}, 2x2 of the output: wrap ${after.edge.toFixed(2)}, other grid lines ${after.grid.toFixed(2)}, inner ${after.inner.toFixed(2)}`);
+  report.push(`${rel.padEnd(25)} ${size}x${size}  ${(bytes / 1024).toFixed(1).padStart(6)} KB  luminance ${st.mean.toFixed(1)} sd ${st.sd.toFixed(1)}  seam source ${(before.edge / before.inner).toFixed(2)}, 2x2 of the output: wrap ${after.edge.toFixed(2)}, other grid lines ${after.grid.toFixed(2)}, inner ${after.inner.toFixed(2)}; ${ratio}`);
 }
 
-await tile('road.jpg', 'tiles/road.webp', 512, 520);
-await tile('sidewalk.jpg', 'tiles/sidewalk.webp', 256, 512);
-await tile('roof.jpg', 'tiles/roof-tar.webp', 512, 520);
+for (const res of [1, 2]) {
+  await tile('road.jpg', 'tiles/road.webp', 512, 520, res);
+  await tile('sidewalk.jpg', 'tiles/sidewalk.webp', 256, 512, res);
+  await tile('roof.jpg', 'tiles/roof-tar.webp', 512, 520, res);
+}
 
 // --- Curb ------------------------------------------------------------------------------------------------
 {
@@ -191,7 +208,11 @@ await tile('roof.jpg', 'tiles/roof-tar.webp', 512, 520);
   const w = Math.round(((right - left) * h) / (bottom - top));
   const out = resize(strip, w, h);
   const bytes = await save(out, 'edges/curb.webp', { quality: 92, effort: 6 });
-  report.push(`edges/curb.webp        ${w}x${h}  ${(bytes / 1024).toFixed(1).padStart(6)} KB  band rows ${best[0]}..${best[1] - 1}, stone ${top}..${bottom - 1} (gutter ${gutter}), joints x ${left} and ${right}`);
+  report.push(`edges/curb.webp           ${w}x${h}  ${(bytes / 1024).toFixed(1).padStart(6)} KB  band rows ${best[0]}..${best[1] - 1}, stone ${top}..${bottom - 1} (gutter ${gutter}), joints x ${left} and ${right}; ${noUpscale('edges/curb.webp', right - left, bottom - top, w, h)}`);
+  // @2x: exactly twice the 1x file each way, so one stone is the same length in units at either density.
+  const ratio2 = noUpscale('edges/curb@2x.webp', right - left, bottom - top, w * 2, h * 2);
+  const bytes2 = await save(resize(strip, w * 2, h * 2), 'edges/curb@2x.webp', { quality: 92, effort: 6 });
+  report.push(`edges/curb@2x.webp        ${w * 2}x${h * 2}  ${(bytes2 / 1024).toFixed(1).padStart(6)} KB  ${ratio2}`);
 }
 
 // --- Props on magenta --------------------------------------------------------------------------------------
@@ -233,7 +254,8 @@ function unpremultiply(out) {
 }
 
 /** Square props (rooftop units): trimmed, padded 4 percent to a square, scaled down to size by size. */
-async function prop(src, rel, size) {
+async function prop(src, rel1, size1, res = 1) {
+  const rel = at(rel1, res), size = size1 * res;
   const im = await load(src);
   const { rgba, minX, minY, maxX, maxY } = keyMagenta(im);
   const side = Math.max(maxX - minX + 1, maxY - minY + 1);
@@ -247,9 +269,10 @@ async function prop(src, rel, size) {
       for (let k = 0; k < 4; k++) box.px[d + k] = rgba.px[s + k];
     }
   }
+  const ratio = noUpscale(rel, sq, sq, size, size);
   const out = unpremultiply(resize(box, size, size));
   const bytes = await save(out, rel, { lossless: true, effort: 6, exact: false });
-  report.push(`${rel.padEnd(22)} ${size}x${size}  ${(bytes / 1024).toFixed(1).padStart(6)} KB  subject ${maxX - minX + 1}x${maxY - minY + 1} at ${minX},${minY} in the source`);
+  report.push(`${rel.padEnd(25)} ${size}x${size}  ${(bytes / 1024).toFixed(1).padStart(6)} KB  subject ${maxX - minX + 1}x${maxY - minY + 1} at ${minX},${minY} in the source; ${ratio}`);
 }
 
 /** The largest car rectangle of each kind in any level: [short side, long side], each the largest found. */
@@ -270,7 +293,7 @@ function largestVehicles() {
 }
 
 /** Pixels of transparent room round the body in the vehicle files, for the mirrors (and the van's step) to overhang. */
-const PAD = 6;
+const PAD1 = 6;
 
 /**
  * Vehicles (top-down, nose up in the source): the body box is the columns and rows that are at least a quarter as
@@ -279,7 +302,9 @@ const PAD = 6;
  * the same scale both ways (aspect kept, to within the rounding of a pixel). The file is the body plus PAD pixels on
  * every side: the game maps the body (the file less PAD all round) onto a collision rectangle.
  */
-async function vehicle(src, rel, short, long) {
+async function vehicle(src, rel1, short1, long1, res = 1) {
+  // @2x: the body at least twice the largest rectangle, PAD twice as wide (the game reads PAD times ART_RES).
+  const rel = at(rel1, res), short = short1 * res, long = long1 * res, PAD = PAD1 * res;
   const im = await load(src);
   const { rgba } = keyMagenta(im);
   const cols = new Float64Array(im.w), rows = new Float64Array(im.h);
@@ -305,9 +330,10 @@ async function vehicle(src, rel, short, long) {
       for (let k = 0; k < 4; k++) box.px[(y * box.w + x) * 4 + k] = rgba.px[(sy * im.w + sx) * 4 + k];
     }
   }
+  const ratio = noUpscale(rel, box.w, box.h, ow + 2 * PAD, oh + 2 * PAD);
   const out = unpremultiply(resize(box, ow + 2 * PAD, oh + 2 * PAD));
   const bytes = await save(out, rel, { lossless: true, effort: 6, exact: false });
-  report.push(`${rel.padEnd(22)} ${out.w}x${out.h}  ${(bytes / 1024).toFixed(1).padStart(6)} KB  body ${bw}x${bh} at ${x0},${y0} in the source, ${ow}x${oh} in the file (largest rectangle ${short}x${long}), pad ${PAD}`);
+  report.push(`${rel.padEnd(25)} ${out.w}x${out.h}  ${(bytes / 1024).toFixed(1).padStart(6)} KB  body ${bw}x${bh} at ${x0},${y0} in the source, ${ow}x${oh} in the file (largest rectangle ${short}x${long}), pad ${PAD}; ${ratio}`);
 }
 
 // --- Poster on green --------------------------------------------------------------------------------------
@@ -340,23 +366,27 @@ function keyGreen(im, lo, hi) {
 }
 
 /** The planted poster: keyed, trimmed to the sheet and scaled down onto w by h (the planted size times 2). */
-async function poster(src, rel, w, h) {
+async function poster(src, rel1, w1, h1, res = 1) {
+  const rel = at(rel1, res), w = w1 * res, h = h1 * res;
   const im = await load(src);
   const lo = 20, hi = 100;
   const { rgba, minX, minY, maxX, maxY, pink, pinkLost } = keyGreen(im, lo, hi);
+  const ratio = noUpscale(rel, maxX - minX + 1, maxY - minY + 1, w, h);
   const out = unpremultiply(resize(crop(rgba, minX, minY, maxX - minX + 1, maxY - minY + 1), w, h));
   // Green left in the file: the largest green excess in any pixel with some alpha.
   let green = -255;
   for (let p = 0; p < w * h; p++) if (out.px[p * 4 + 3] > 0) green = Math.max(green, out.px[p * 4 + 1] - Math.max(out.px[p * 4], out.px[p * 4 + 2]));
   const bytes = await save(out, rel, { lossless: true, effort: 6, exact: false });
-  report.push(`${rel.padEnd(22)} ${w}x${h}  ${(bytes / 1024).toFixed(1).padStart(6)} KB  sheet ${maxX - minX + 1}x${maxY - minY + 1} at ${minX},${minY} in the source, key ${lo}..${hi}, pink pixels not fully opaque ${pinkLost} of ${pink}, largest green excess left ${green.toFixed(1)}`);
+  report.push(`${rel.padEnd(25)} ${w}x${h}  ${(bytes / 1024).toFixed(1).padStart(6)} KB  sheet ${maxX - minX + 1}x${maxY - minY + 1} at ${minX},${minY} in the source, key ${lo}..${hi}, pink pixels not fully opaque ${pinkLost} of ${pink}, largest green excess left ${green.toFixed(1)}; ${ratio}`);
 }
 
-await prop('ac-unit.jpg', 'props/ac-unit.webp', 64);
-await prop('vent.jpg', 'props/vent.webp', 64);
 const sizes = largestVehicles();
-await vehicle('car.jpg', 'props/car.webp', sizes.car[0], sizes.car[1]);
-await vehicle('van.jpg', 'props/van.webp', sizes.van[0], sizes.van[1]);
-await poster('poster.jpg', 'props/poster.webp', 32, 44);
+for (const res of [1, 2]) {
+  await prop('ac-unit.jpg', 'props/ac-unit.webp', 64, res);
+  await prop('vent.jpg', 'props/vent.webp', 64, res);
+  await vehicle('car.jpg', 'props/car.webp', sizes.car[0], sizes.car[1], res);
+  await vehicle('van.jpg', 'props/van.webp', sizes.van[0], sizes.van[1], res);
+  await poster('poster.jpg', 'props/poster.webp', 32, 44, res);
+}
 
 console.log(report.join('\n'));
