@@ -347,17 +347,17 @@ export class GameScene extends Phaser.Scene {
     // A painted car or van gets 8 units of room round its rectangle in the atlas for the mirrors that overhang it.
     const items: BakeItem[] = this.level.obstacles.map((o, i) => {
       if (painted && o.type === 'car') {
-        return { x: o.x - 8, y: o.y - 8, width: o.width + 16, height: o.height + 16, draw: (g) => drawObstacle(g, o, i), paint: vehiclePainter(o, i, width) };
+        return { x: o.x - 8, y: o.y - 8, width: o.width + 16, height: o.height + 16, draw: (g) => drawObstacle(g, o, i), paint: vehiclePainter(o, i, width, this.level.id) };
       }
       return {
         x: o.x, y: o.y, width: o.width + 5, height: o.height + 6, draw: (g) => drawObstacle(g, o, i),
-        paint: painted && o.type === 'building' && !o.style ? roofPainter(o, i, roofProps) : undefined,
+        paint: painted && o.type === 'building' && !o.style ? roofPainter(o, i, roofProps, this.level.id) : undefined,
       };
     });
     for (const l of this.level.night?.lights ?? []) items.push({ x: l.x - 6, y: l.y - 6, width: 12, height: 12, draw: (g) => this.paintLampPost(g, l) });
     bakeAtlas(this, 'obstacles', 10, items);
     for (const o of this.level.obstacles) if (o.style === 'cityhall') this.layFacade(o);
-    this.spots = new StandSpots(this, this.level.posters?.spots ?? [], this.level.tags ?? [], painted ? posterTexture(this) : undefined);
+    this.spots = new StandSpots(this, this.level.posters?.spots ?? [], this.level.tags ?? [], painted ? posterTexture(this, this.level.id) : undefined);
     if (this.level.posters || this.level.dossiers?.length) this.gate = this.buildGate();
 
     const rangeFactor = DIFFICULTIES[this.difficulty].visionRangeFactor;

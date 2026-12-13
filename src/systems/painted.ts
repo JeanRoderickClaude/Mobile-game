@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
-import { ART, RENDER_SCALE } from '../config';
+import { ART, COLORS, RENDER_SCALE, type ArtSurface } from '../config';
 import { ART_RES, scaleTextureCamera } from './renderScale';
-import type { LevelData, LightData, Obstacle, RoofPropData } from '../levels/types';
+import type { GroundRect, LevelData, LightData, Obstacle, RoofPropData } from '../levels/types';
+import { curbEdges, groundRects } from '../levels/ground';
 import { paintStreetMarks, type StreetLevel } from './street';
 
 // Painted ground (levels listed in ART.painted): the tiles made by tools/process-art.mjs, laid on the level's
@@ -24,7 +25,7 @@ export const ART_FILES = {
 } as const;
 
 /** Which entry of ART.levels each file takes. */
-const LEVELS_OF: Record<keyof typeof ART_FILES, keyof typeof ART.levels> = {
+const LEVELS_OF: Record<keyof typeof ART_FILES, ArtSurface> = {
   'art-road': 'road',
   'art-sidewalk': 'sidewalk',
   'art-roof': 'roof',
@@ -36,15 +37,22 @@ const LEVELS_OF: Record<keyof typeof ART_FILES, keyof typeof ART.levels> = {
   'art-poster': 'poster',
 };
 
+/** The level whose ART.levels and ART.warm a painted level uses: its own entry, else level 3's. */
+function profileOf(levelId: string): string {
+  return levelId in ART.levels ? levelId : 'level-03';
+}
+
 /**
- * The file with its ART.levels step applied (out = in * gain + lift per channel, alpha kept), made once per
- * launch as a canvas texture under `<key>:lv` and reused by every later bake. Returns the key to draw with.
+ * The file with the level's ART.levels step applied (out = in * gain + lift per channel, alpha kept), made once per
+ * launch and level as a canvas texture under `<key>:lv:<level>` and reused by every later bake. Returns the key to
+ * draw with.
  */
-function leveled(scene: Phaser.Scene, key: keyof typeof ART_FILES): string {
-  const out = `${key}:lv`;
+function leveled(scene: Phaser.Scene, key: keyof typeof ART_FILES, levelId: string): string {
+  const profile = profileOf(levelId);
+  const out = `${key}:lv:${profile}`;
   if (scene.textures.exists(out)) return out;
-  const { lift, gain } = ART.levels[LEVELS_OF[key]];
-  const warm = ART.warm[LEVELS_OF[key]] ?? 0;
+  const { lift, gain } = ART.levels[profile][LEVELS_OF[key]];
+  const warm = (ART.warm[profile] ?? ART.warm['level-03'])[LEVELS_OF[key]] ?? 0;
   const src = scene.textures.get(key).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
   const tex = scene.textures.createCanvas(out, src.width, src.height);
   if (!tex) return key;
@@ -85,6 +93,7 @@ const WARM_G = 0.1404 / 0.643;
 /** DynamicTexture.repeat reads these from its config although Phaser's TileSpriteConfig type does not list them. */
 interface RepeatConfig {
   angle?: number;
+  tint?: number;
   scale?: number;
   tilePositionX?: number;
   tilePositionY?: number;
@@ -109,8 +118,6 @@ function repeat(tex: Phaser.Textures.DynamicTexture, key: string, x: number, y: 
   tex.repeat(key, undefined, x, y, w, h, c as Phaser.Types.GameObjects.TileSprite.TileSpriteConfig);
 }
 
-/** Sidewalk strips are 125 wide on each side, as in paintStreet. */
-const SIDEWALK = 125;
 const CHUNK_H = 1024;
 const SIDEWALK_TILE = 256;
 const CURB_H = 16;
@@ -135,8 +142,8 @@ export function loadPaintedArt(scene: Phaser.Scene): void {
 }
 
 /** The planted poster's texture (props/poster.webp with its ART.levels step), for StandSpots. */
-export function posterTexture(scene: Phaser.Scene): string {
-  return leveled(scene, 'art-poster');
+export function posterTexture(scene: Phaser.Scene, levelId: string): string {
+  return leveled(scene, 'art-poster', levelId);
 }
 
 /** Every file loaded (a failed load leaves the drawn look). */
@@ -146,36 +153,69 @@ export function paintedArtReady(scene: Phaser.Scene): boolean {
 
 /**
  * Bakes the ground into chunks of 540 by 1024 (the last one shorter), each one DynamicTexture shown as an image at
- * depth 0. Tiles are anchored to world coordinates, so the pattern runs on across chunk edges without a break.
+ * depth 0. The surfaces come from the level's ground rects (`groundRects`: its "ground" list, or today's two sidewalk
+ * bands and the street between): the road tile on each street rect, the sidewalk tile on each sidewalk and plaza rect
+ * (plaza has no tile of its own yet), and a curb along every edge a sidewalk shares with a street. Tiles are anchored
+ * to world coordinates, so the pattern runs on across chunk and rect edges without a break.
  */
-export function bakeGround(scene: Phaser.Scene, level: StreetLevel): Phaser.GameObjects.Image[] {
+export function bakeGround(scene: Phaser.Scene, level: StreetLevel & { id: string; ground?: GroundRect[] }): Phaser.GameObjects.Image[] {
   const { width, height } = level;
   const marks = scene.make.graphics({}, false);
   // The drawn flat pools are left out: the painted ground gets soft sodium gradients instead (same centre and radius).
   paintStreetMarks(marks, level, false);
   const light = lightTexture(scene);
   const pools = level.night?.lights ?? [];
+  const rects = groundRects(level);
+  // Streets first, then sidewalks and plazas, then curbs: the order level 3's bake always had.
+  const streets = rects.filter((r) => r.kind === 'street');
+  const walks = rects.filter((r) => r.kind !== 'street');
+  const curbs = curbEdges(rects);
+  const road = leveled(scene, 'art-road', level.id);
+  const walk = leveled(scene, 'art-sidewalk', level.id);
+  const curb = leveled(scene, 'art-curb', level.id);
   const images: Phaser.GameObjects.Image[] = [];
   for (let top = 0, n = 0; top < height; top += CHUNK_H, n++) {
     const h = Math.min(CHUNK_H, height - top);
+    const bottom = top + h;
     const key = `paint:ground${n}`;
     if (scene.textures.exists(key)) scene.textures.remove(key);
     // At RENDER_SCALE above 1 the chunk has that many pixels per unit; its camera zooms, so everything below is in units.
     const R = RENDER_SCALE;
     const tex = scene.textures.addDynamicTexture(key, Math.ceil(width * R), Math.ceil(h * R))!;
     scaleTextureCamera(tex, R);
-    // Road between the sidewalks; tilePosition is the world position, so the tiling is the same in every chunk.
-    repeat(tex, leveled(scene, 'art-road'), SIDEWALK, 0, width - 2 * SIDEWALK, h, { tilePositionX: SIDEWALK, tilePositionY: top });
-    // Sidewalks, shifted half a tile against the road.
+    // Each rect clipped to the chunk; tilePosition is the world position, so the tiling is the same in every chunk.
+    const clip = (r: GroundRect): [number, number] | null => {
+      const y0 = Math.max(r.y, top), y1 = Math.min(r.y + r.height, bottom);
+      return y1 > y0 ? [y0, y1] : null;
+    };
+    for (const r of streets) {
+      const c = clip(r);
+      if (c) repeat(tex, road, r.x, c[0] - top, r.width, c[1] - c[0], { tilePositionX: r.x, tilePositionY: c[0] });
+    }
+    // Sidewalks (and plazas), shifted half a tile against the road.
     const off = SIDEWALK_TILE / 2;
-    repeat(tex, leveled(scene, 'art-sidewalk'), 0, 0, SIDEWALK, h, { tilePositionX: off, tilePositionY: top + off });
-    repeat(tex, leveled(scene, 'art-sidewalk'), width - SIDEWALK, 0, SIDEWALK, h, { tilePositionX: width - SIDEWALK + off, tilePositionY: top + off });
+    for (const r of walks) {
+      const c = clip(r);
+      if (c) repeat(tex, walk, r.x, c[0] - top, r.width, c[1] - c[0], { tilePositionX: r.x + off, tilePositionY: c[0] + off });
+    }
     // Curbs on the sidewalk side of each edge, the gutter (the strip's bottom edge) toward the road. The strip runs
-    // left to right in its file, so it is laid as a horizontal strip and turned a quarter: -90 degrees puts its
-    // bottom edge on the east (the west curb), +90 on the west (the east curb). Rotation is about the strip's
-    // top-left corner; tilePositionX runs along the street, anchored to the world y.
-    repeat(tex, leveled(scene, 'art-curb'), SIDEWALK - CURB_H, h, h, CURB_H, { angle: -90, tilePositionX: -(top + h) });
-    repeat(tex, leveled(scene, 'art-curb'), width - SIDEWALK + CURB_H, 0, h, CURB_H, { angle: 90, tilePositionX: top });
+    // left to right in its file and is turned about its top-left corner: -90 degrees runs it up with the gutter on
+    // the east (a sidewalk west of the street), +90 down with the gutter on the west, 0 along x with the gutter
+    // below (a sidewalk north of the street), 180 back along x with the gutter above. tilePositionX runs along the
+    // edge, anchored to the world, so joints line up across chunks.
+    for (const e of curbs) {
+      if (e.sidewalk === 'west' || e.sidewalk === 'east') {
+        const y0 = Math.max(e.from, top), y1 = Math.min(e.to, bottom);
+        if (y1 <= y0) continue;
+        if (e.sidewalk === 'west') repeat(tex, curb, e.at - CURB_H, y1 - top, y1 - y0, CURB_H, { angle: -90, tilePositionX: -y1 });
+        else repeat(tex, curb, e.at + CURB_H, y0 - top, y1 - y0, CURB_H, { angle: 90, tilePositionX: y0 });
+      } else {
+        const y = e.sidewalk === 'north' ? e.at - CURB_H : e.at;
+        if (y + CURB_H <= top || y >= bottom) continue;
+        if (e.sidewalk === 'north') repeat(tex, curb, e.from, y - top, e.to - e.from, CURB_H, { tilePositionX: e.from });
+        else repeat(tex, curb, e.to, y + CURB_H - top, e.to - e.from, CURB_H, { angle: 180, tilePositionX: -e.to });
+      }
+    }
     // Lane marks, start pad, finish and lamp pools: the drawn street's marks, unchanged.
     tex.draw(marks, 0, -top);
     tex.render();
@@ -266,7 +306,8 @@ const ROOF_SEED = 0x7ace7;
  * repair patch never lines up from roof to roof), a dark parapet line with a lighter coping inside it, then the
  * building's rooftop props. `dx, dy` move world coordinates to the atlas.
  */
-export function roofPainter(o: Obstacle, index: number, props: RoofPropData[]) {
+export function roofPainter(o: Obstacle, index: number, props: RoofPropData[], levelId: string) {
+  const tint = roofTint(o, index, ART.roofTint[levelId] ?? 0);
   const rnd = seeded(ROOF_SEED + index * 7919);
   const turn = Math.floor(rnd() * 4);
   const flip = rnd() < 0.5 ? -1 : 1;
@@ -278,15 +319,15 @@ export function roofPainter(o: Obstacle, index: number, props: RoofPropData[]) {
     g.fillStyle(0x000000, 0.25).fillRoundedRect(o.x + 4, o.y + 5, o.width, o.height, 2);
     // A drawn Graphics is read when the texture renders, so each use of the scratch Graphics renders at once.
     tex.draw(g, dx, dy).render();
-    repeat(tex, leveled(g.scene, 'art-roof'), o.x + dx, o.y + dy, o.width, o.height, {
-      tilePositionX: shiftX, tilePositionY: shiftY, tileRotation: (turn * Math.PI) / 2, tileScaleX: flip,
-    });
+    repeat(tex, leveled(g.scene, 'art-roof', levelId), o.x + dx, o.y + dy, o.width, o.height, {
+      tilePositionX: shiftX, tilePositionY: shiftY, tileRotation: (turn * Math.PI) / 2, tileScaleX: flip, tint,
+    } as RepeatConfig);
     g.clear();
     g.lineStyle(4, 0x12141b, 1).strokeRect(o.x + 2, o.y + 2, o.width - 4, o.height - 4);
     g.lineStyle(1, 0x7d8799, 0.45).strokeRect(o.x + 4.5, o.y + 4.5, o.width - 9, o.height - 9);
     tex.draw(g, dx, dy).render();
     for (const p of mine) {
-      const key = leveled(g.scene, p.kind === 'vent' ? 'art-vent' : 'art-ac-unit');
+      const key = leveled(g.scene, p.kind === 'vent' ? 'art-vent' : 'art-ac-unit', levelId);
       const size = p.size ?? 30;
       // A short soft shadow under the prop (the files carry none), then the prop.
       g.clear();
@@ -295,6 +336,19 @@ export function roofPainter(o: Obstacle, index: number, props: RoofPropData[]) {
       tex.stamp(key, undefined, p.x + dx, p.y + dy, { scale: size / (64 * ART_RES), angle: p.angle ?? 0 });
     }
   };
+}
+
+/**
+ * A roof's multiply tint: the building's colour (its "color", else the drawn palette's pick by index, exactly as
+ * drawObstacle chooses it) mixed with white by `strength` (ART.roofTint). Strength 0 gives white: no tint. Like
+ * CAR_TINTS the pick is fixed per obstacle, so every launch lays the same roofs; the colour is the building's own,
+ * so it needs no random draw.
+ */
+function roofTint(o: Obstacle, index: number, strength: number): number {
+  if (strength <= 0) return 0xffffff;
+  const c = o.color ? Phaser.Display.Color.HexStringToColor(o.color).color : COLORS.building[index % COLORS.building.length];
+  const mix = (v: number) => Math.round(255 + (v - 255) * strength);
+  return (mix((c >> 16) & 255) << 16) | (mix((c >> 8) & 255) << 8) | mix(c & 255);
 }
 
 /** Transparent pixels round the body in props/car.webp and props/van.webp (PAD in tools/process-art.mjs). */
@@ -315,14 +369,14 @@ const CAR_TINTS = [0xb86a62, 0x6f88aa, 0x8aa38c, 0xcbb68a, 0xe8e4dc, 0x94809c, 0
  * tint from CAR_TINTS by seed; the van keeps its own colours (white body, blue light bar). Pip's tag on the van
  * is drawn by StandSpots on top of the atlas, as with the drawn van.
  */
-export function vehiclePainter(o: Obstacle, index: number, levelWidth: number) {
+export function vehiclePainter(o: Obstacle, index: number, levelWidth: number, levelId: string) {
   const van = o.style === 'squad-van';
   const rnd = seeded(VEHICLE_SEED + index * 7919);
   const tint = van ? 0xffffff : CAR_TINTS[Math.floor(rnd() * CAR_TINTS.length)];
   const vertical = o.height >= o.width;
   const angle = vertical ? (o.x + o.width / 2 >= levelWidth / 2 ? 0 : 180) : -90;
   return (tex: Phaser.Textures.DynamicTexture, dx: number, dy: number, g: Phaser.GameObjects.Graphics) => {
-    const key = leveled(g.scene, van ? 'art-van' : 'art-car');
+    const key = leveled(g.scene, van ? 'art-van' : 'art-car', levelId);
     const src = g.scene.textures.get(key).getSourceImage();
     const bodyW = src.width - 2 * VEHICLE_PAD * ART_RES;
     const bodyH = src.height - 2 * VEHICLE_PAD * ART_RES;

@@ -72,5 +72,25 @@
     { "x": 422, "y": 240, "width": 6, "height": 64, "color": "#ffb03a" },
     { "x": 422, "y": 1610, "width": 6, "height": 48, "color": "#9a6bff" }
   ],
+  "ground": [
+    { "kind": "sidewalk", "x": 0, "y": 0, "width": 125, "height": 2880 },
+    { "kind": "street", "x": 125, "y": 0, "width": 290, "height": 2880 },
+    { "kind": "sidewalk", "x": 415, "y": 0, "width": 125, "height": 2880 }
+  ],
+  "roofProps": [
+    {"kind": "ac-unit", "x": 48, "y": 240, "size": 30},
+    {"kind": "vent", "x": 84, "y": 480, "size": 18},
+    {"kind": "ac-unit", "x": 60, "y": 920, "size": 30, "angle": 90},
+    {"kind": "vent", "x": 34, "y": 1190, "size": 18},
+    {"kind": "ac-unit", "x": 52, "y": 1620, "size": 30, "angle": 180},
+    {"kind": "ac-unit", "x": 66, "y": 2290, "size": 30},
+    {"kind": "vent", "x": 40, "y": 2530, "size": 18},
+    {"kind": "ac-unit", "x": 482, "y": 190, "size": 30, "angle": 90},
+    {"kind": "ac-unit", "x": 470, "y": 860, "size": 30},
+    {"kind": "vent", "x": 504, "y": 1210, "size": 18},
+    {"kind": "ac-unit", "x": 488, "y": 1710, "size": 30, "angle": 180},
+    {"kind": "vent", "x": 500, "y": 2560, "size": 18},
+    {"kind": "ac-unit", "x": 240, "y": 548, "size": 30}
+  ],
   "noir": { "zones": [{ "x": 0, "y": 2680, "width": 540, "height": 200, "start": "color" }] }
 }

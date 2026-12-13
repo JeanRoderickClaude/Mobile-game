@@ -451,42 +451,80 @@ export const PAINTED_GRAY_STRENGTH = 0.6;
  * `painted` lists the level ids that use it. The URL parameter `?art=old` switches every level back to the drawn
  * look, for comparing. Visual only: collision, navigation and every gameplay position are the same either way.
  */
+/** One painted surface's levels step: out = in * gain + lift per colour channel (0..255, clamped). */
+export interface ArtLevel {
+  lift: number;
+  gain: number;
+}
+export type ArtSurface = 'road' | 'sidewalk' | 'curb' | 'roof' | 'props' | 'car' | 'van' | 'poster';
+
+/**
+ * Level 3's levels (Night Street): the painted values are darker than the drawn street's flat colours, and the noir
+ * grade's contrast and the night darkness press them down further; these lifts bring the in-game gray of level 3 to
+ * the drawn look's (road, sidewalk and roofs within about 1 point of grayscale), and with it the coloured zones.
+ */
+const NIGHT_ART_LEVELS: Record<ArtSurface, ArtLevel> = {
+  road: { lift: 24, gain: 1 },
+  sidewalk: { lift: 76, gain: 1 },
+  curb: { lift: 50, gain: 1 },
+  roof: { lift: 60, gain: 1 },
+  /** The rooftop props (AC units, vents), baked onto the roofs. */
+  props: { lift: 60, gain: 1 },
+  /** Parked cars (the gray file, before each car's tint) and the squad van. */
+  car: { lift: 86, gain: 1 },
+  van: { lift: 45, gain: 1.1 },
+  /** The planted poster, drawn as delivered: its pink already sits by the drawn poster's 0xff3fa4. */
+  poster: { lift: 0, gain: 1 },
+};
+const NIGHT_ART_WARM: Partial<Record<ArtSurface, number>> = { road: 6, sidewalk: 8, curb: 8, roof: 28, props: 28 };
+
 export const ART = {
-  painted: ['level-03'] as readonly string[],
+  painted: ['level-01', 'level-03'] as readonly string[],
   /**
-   * Levels for the painted art, applied once to each loaded file before it is laid: out = in * gain + lift, per
-   * colour channel in 0..255, clamped. The painted values are darker than the drawn street's flat colours, and the
-   * noir grade's contrast and the night darkness press them down further; these lifts bring the in-game gray of
-   * level 3 to the drawn look's (road, sidewalk and roofs within about 1 point of grayscale), and with it the
-   * coloured zones. Only the painted files are touched: not the grade, characters, backdrops, darkness or lamps.
+   * Levels for the painted art, per level id, applied once to each loaded file before it is laid: out = in * gain +
+   * lift, per colour channel in 0..255, clamped. Each level's values bring its in-game gray to the drawn look's
+   * (road, sidewalk and roofs within about 1 point of grayscale). Only the painted files are touched: not the grade,
+   * characters, backdrops, darkness or lamps. A level not listed takes level 3's.
    */
   levels: {
-    road: { lift: 24, gain: 1 },
-    sidewalk: { lift: 76, gain: 1 },
-    curb: { lift: 50, gain: 1 },
-    roof: { lift: 60, gain: 1 },
-    /** The rooftop props (AC units, vents), baked onto the roofs. */
-    props: { lift: 60, gain: 1 },
-    /** Parked cars (the gray file, before each car's tint) and the squad van. */
-    car: { lift: 86, gain: 1 },
-    van: { lift: 45, gain: 1.1 },
-    /** The planted poster, drawn as delivered: its pink already sits by the drawn poster's 0xff3fa4. */
-    poster: { lift: 0, gain: 1 },
-  },
+    'level-03': NIGHT_ART_LEVELS,
+    /**
+     * Level 1 (Main Street, by day, no darkness): matched to its drawn look in the gray street (road, sidewalk and
+     * roofs within about 1 point of grayscale; see Painted day look in CLAUDE.md). Its drawn roofs are the bright
+     * building palette, so the dark tar tile is lifted much further and then multiplied by the building's colour
+     * (`roofTint`); about 29 percent of its pixels clip in one channel at this lift. Cars are lifted less than in
+     * level 3, so their mean gray matches the drawn cars'.
+     */
+    'level-01': {
+      ...NIGHT_ART_LEVELS,
+      road: { lift: 27, gain: 1 },
+      sidewalk: { lift: 83, gain: 1 },
+      curb: { lift: 57, gain: 1 },
+      roof: { lift: 143, gain: 1 },
+      props: { lift: 70, gain: 1 },
+      car: { lift: 64, gain: 1 },
+    },
+  } as Record<string, Record<ArtSurface, ArtLevel>>,
   /**
-   * Warm grade for colour zones, per painted surface: each pixel of the file moves by `shift` (0..255 units of red)
-   * along a fixed warm direction, red up and green and blue down (1, -0.218, -0.782), which keeps both the sum of
-   * the three channels and the Rec. 709 luma of the pixel. The noir grade reads only that sum on gray ground, so
-   * the gray street is unchanged; where colour shows (music, a poster, the golden start zone) the painted ground is
-   * warmer and more saturated, so it comes alive at least as much as the drawn flat colours did. Applied after
-   * `levels`. Cars and the van are not shifted.
+   * Warm grade for colour zones, per level id and painted surface: each pixel of the file moves by `shift` (0..255
+   * units of red) along a fixed warm direction, red up and green and blue down (1, -0.218, -0.782), which keeps both
+   * the sum of the three channels and the Rec. 709 luma of the pixel. The noir grade reads only that sum on gray
+   * ground, so the gray street is unchanged; where colour shows (music, a poster, the golden start zone) the painted
+   * ground is warmer and more saturated, so it comes alive at least as much as the drawn flat colours did. Applied
+   * after `levels`. Cars and the van are not shifted. A level not listed takes level 3's.
    */
   warm: {
-    road: 6,
-    sidewalk: 8,
-    curb: 8,
-    roof: 28,
-    props: 28,
+    'level-03': NIGHT_ART_WARM,
+    /** Level 1: the roof only by 14, which takes the tile's blue cast out before the building's colour is multiplied in. */
+    'level-01': { ...NIGHT_ART_WARM, roof: 14, props: 14 },
+  } as Record<string, Partial<Record<ArtSurface, number>>>,
+  /**
+   * Roof tint per level id, 0 to 1: each painted roof is multiplied (like a parked car's tint) by its building's
+   * colour (the data's "color", else the drawn palette's pick, as drawObstacle does), mixed with white by this
+   * share, so the roofs keep the level's colour variety instead of one slate. 0 or not listed: no tint (level 3).
+   */
+  roofTint: {
+    'level-01': 0.9,
   } as Record<string, number>,
   /**
    * The code-drawn light over the painted ground (painted levels only; the drawn look keeps its own). Every light

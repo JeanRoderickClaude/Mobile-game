@@ -3,6 +3,7 @@ import { BARRICADES, CROWD_SPEED_FACTOR, PLAYER_SPEED } from '../config';
 import { crowdReach } from '../entities/Crowd';
 import { hasLineOfSight } from '../systems/geometry';
 import { NAV_MARGIN } from '../systems/nav';
+import { groundProblem } from './ground';
 import { MODIFIER_FACTORS, type LevelData, type MarchingCrowdData, type Point } from './types';
 
 // Every JSON file in this folder is a level. They are played in file-name
@@ -201,6 +202,10 @@ function validate(level: LevelData, path: string): LevelData {
       // Away from posters: no prop within 70 of a poster spot, whose mark is drawn on the wall next to it.
       for (const s of level.posters?.spots ?? []) if (Math.hypot(s.x - r.x, s.y - r.y) < 70 + half) fail(`roofProps ${i} is too close to a poster spot`);
     });
+  }
+  if (level.ground !== undefined) {
+    const problem = groundProblem(level.ground, level.width, level.height);
+    if (problem) fail(problem);
   }
   if (level.neon !== undefined) {
     if (!Array.isArray(level.neon)) fail('"neon" must be an array');

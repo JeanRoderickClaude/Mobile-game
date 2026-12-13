@@ -2,7 +2,7 @@
 
 This brief is for generating the environment art with an AI image tool. The game keeps drawing its collision geometry in code exactly as now (buildings, cars, water and moving barricades are rectangles in the level data). The painted files only replace how those rectangles and the ground between them look. Characters, officers, cones, coins and the HUD stay drawn in code and are not part of this brief.
 
-Status: the first two batches are in use in chapter 3 (Night Street) only: road, sidewalk, roof tile, curb, AC unit, vent, and one car and the squad van (see "Delivered so far" below). The lighting step is done there too: every code-drawn light over the painted ground is a gradient, colour zones get a warm grade on the painted ground, and cars and the van have an outline and a rim light (see "Painted lighting" in `CLAUDE.md`). The rest of the list is still a plan. The plan, the measurements and the reasons are in the "Painted art plan" and "Painted art pipeline" sections of `CLAUDE.md`.
+Status: the first two batches are in use in chapter 3 (Night Street) only: road, sidewalk, roof tile, curb, AC unit, vent, and one car and the squad van (see "Delivered so far" below). The lighting step is done there too: every code-drawn light over the painted ground is a gradient, colour zones get a warm grade on the painted ground, and cars and the van have an outline and a rim light (see "Painted lighting" in `CLAUDE.md`). Since 2026-12-13 the same files also give chapter 1 (Main Street) a day look: the ground is laid from explicit ground rects in the level data, the lights are reduced to the golden wash, and each roof is tinted by its building's colour (see "Day levels" below and "Painted day look" in `CLAUDE.md`). The rest of the list is still a plan. The plan, the measurements and the reasons are in the "Painted art plan" and "Painted art pipeline" sections of `CLAUDE.md`.
 
 ## Delivered so far (prompt to file)
 
@@ -139,6 +139,16 @@ Delivered: 17 to 19 as one neutral gray car (`props/car.webp`, tinted per car in
 ### Not generated (made in code)
 
 Light rings under lamps, cone falloff, neon glow, wet reflections, rain, lane markings, the finish line and the warm zone wash. Their exact positions and radii are gameplay (a lamp ring shows where an officer sees Pip at full range), so they must come from the level data, and code draws them as gradients. City hall's facade already exists (`public/backdrops/city-hall.webp`).
+
+## Day levels (findings from chapter 1)
+
+Five of the eight levels (1, 2, 6, 7 and 8) play by day. Chapter 1 now uses the night files above by day, with no new art; this is what that showed.
+
+- Where the ground goes: each level lists its surfaces as rects (`ground`: `street`, `sidewalk`, `plaza`), so curbs run only along real street edges and a plaza can replace sidewalk and curb inside an open square. `tiles/plaza.webp` (asset 3) has a slot now: until it exists a plaza rect shows the sidewalk tile with no curb.
+- Road and sidewalk work by day as they are. Their blue cast does not show: in the coloured start zone they read near neutral and a little warmer than the drawn flat colours (Lab chroma 9.4 and 8.0 against 6.7 and 6.4).
+- The roof tile does not. It is a dark night tar (channel means 83, 96, 110 of 255); the day roofs are the bright building palette (gray about 50 to 64 in the gray street). To reach them the game lifts the tile by 143 of 255, at which about 29 percent of its pixels clip in one channel and its texture spread drops from 7.3 to 6.2, and multiplies it by 0.9 of the building's colour, which keeps about 87 percent of the drawn roofs' chroma in colour zones. A day roof tile would fix both: same size and rules as asset 4, but light and neutral, so the building colour can be multiplied in at full strength with no lift. Proposed prompt (not generated): "Seamless tileable texture, straight top-down view of a flat city rooftop, light gray roofing membrane with fine gravel, faint seam lines and a few repair patches, neutral color with no blue or warm cast, soft even daylight, no shadows, low contrast, painted game texture, no objects." Value target: mean luminance 70 to 80, standard deviation at most 8, channel means within 4 of each other.
+- Cars: the car file is neutral gray on purpose and the game tints it from a muted palette, which suits the night. By day the drawn cars are bright (red, blue, white, green, yellow) and the painted ones keep a quarter or less of their chroma in colour zones. That is a code change (a brighter tint list per level), not new art.
+- Lights by day are code only: the golden wash over coloured zones. No lamp pools, neon, windows, reflections or rain.
 
 ## Layout guides
 

@@ -49,13 +49,20 @@ export class Atmosphere {
   /** Painted levels: the soft lights as images of one gradient texture, made once; only their tints change. */
   private toned: Toned[] = [];
   private lightKey = '';
+  /**
+   * The day profile (a painted level without night): only the golden wash over coloured zones. No neon, no wet
+   * streaks or reflections, no window panes or glows, no lamp halos or rim lights. The colour zones themselves are
+   * the grade's, untouched.
+   */
+  private day = false;
 
   constructor(scene: Phaser.Scene, private level: ResolvedLevel, private noir: Noir, private painted = false) {
     // At night these are light sources, so they sit above the darkness (depth 35); by day just above the gray layer.
     const base = level.night ? 35.2 : 29.4;
     this.glow = scene.add.graphics().setDepth(base).setBlendMode(Phaser.BlendModes.ADD);
     this.cores = scene.add.graphics().setDepth(base + 0.05);
-    if (painted) {
+    this.day = painted && !level.night;
+    if (painted && !this.day) {
       this.lightKey = lightTexture(scene);
       this.buildPaintedLights(scene, base);
     }
@@ -145,6 +152,11 @@ export class Atmosphere {
   }
 
   private redraw(): void {
+    if (this.day) {
+      this.cores.clear();
+      this.drawWash(this.glow.clear());
+      return;
+    }
     if (this.painted) {
       for (const t of this.toned) t.img.setTint(this.tone(t.x, t.y));
       this.drawPaintedCores(this.glow.clear(), this.cores.clear());
