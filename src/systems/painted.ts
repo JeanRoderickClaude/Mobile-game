@@ -16,6 +16,7 @@ export const ART_FILES = {
   'art-road': 'tiles/road.webp',
   'art-sidewalk': 'tiles/sidewalk.webp',
   'art-roof': 'tiles/roof-tar.webp',
+  'art-roof-day': 'tiles/roof-day.webp',
   'art-curb': 'edges/curb.webp',
   'art-ac-unit': 'props/ac-unit.webp',
   'art-vent': 'props/vent.webp',
@@ -29,6 +30,7 @@ const LEVELS_OF: Record<keyof typeof ART_FILES, ArtSurface> = {
   'art-road': 'road',
   'art-sidewalk': 'sidewalk',
   'art-roof': 'roof',
+  'art-roof-day': 'roof',
   'art-curb': 'curb',
   'art-ac-unit': 'props',
   'art-vent': 'props',
@@ -304,7 +306,8 @@ const ROOF_SEED = 0x7ace7;
  * Paints one building into the obstacle atlas (bakeAtlas's `paint`): a drop shadow, the roof tile turned by a
  * quarter turn and flipped or not and shifted by an amount picked per building from a fixed seed (so the tile's
  * repair patch never lines up from roof to roof), a dark parapet line with a lighter coping inside it, then the
- * building's rooftop props. `dx, dy` move world coordinates to the atlas.
+ * building's rooftop props. The tile is the level's `ART.roofTile`: the night tar (default) or the light day roof.
+ * `dx, dy` move world coordinates to the atlas.
  */
 export function roofPainter(o: Obstacle, index: number, props: RoofPropData[], levelId: string) {
   const tint = roofTint(o, index, ART.roofTint[levelId] ?? 0);
@@ -319,7 +322,7 @@ export function roofPainter(o: Obstacle, index: number, props: RoofPropData[], l
     g.fillStyle(0x000000, 0.25).fillRoundedRect(o.x + 4, o.y + 5, o.width, o.height, 2);
     // A drawn Graphics is read when the texture renders, so each use of the scratch Graphics renders at once.
     tex.draw(g, dx, dy).render();
-    repeat(tex, leveled(g.scene, 'art-roof', levelId), o.x + dx, o.y + dy, o.width, o.height, {
+    repeat(tex, leveled(g.scene, ART.roofTile[levelId] === 'day' ? 'art-roof-day' : 'art-roof', levelId), o.x + dx, o.y + dy, o.width, o.height, {
       tilePositionX: shiftX, tilePositionY: shiftY, tileRotation: (turn * Math.PI) / 2, tileScaleX: flip, tint,
     } as RepeatConfig);
     g.clear();
@@ -341,7 +344,7 @@ export function roofPainter(o: Obstacle, index: number, props: RoofPropData[], l
 /**
  * A roof's multiply tint: the building's colour (its "color", else the drawn palette's pick by index, exactly as
  * drawObstacle chooses it) mixed with white by `strength` (ART.roofTint). Strength 0 gives white: no tint. Like
- * CAR_TINTS the pick is fixed per obstacle, so every launch lays the same roofs; the colour is the building's own,
+ * the car tints the pick is fixed per obstacle, so every launch lays the same roofs; the colour is the building's own,
  * so it needs no random draw.
  */
 function roofTint(o: Obstacle, index: number, strength: number): number {
@@ -354,11 +357,14 @@ function roofTint(o: Obstacle, index: number, strength: number): number {
 /** Transparent pixels round the body in props/car.webp and props/van.webp (PAD in tools/process-art.mjs). */
 const VEHICLE_PAD = 6;
 const VEHICLE_SEED = 0xca75;
-/**
- * Muted body colours for parked cars. The car file is neutral gray, so each car multiplies it by one of these,
- * picked per car from a fixed seed: one file gives the street several cars.
- */
-const CAR_TINTS = [0xb86a62, 0x6f88aa, 0x8aa38c, 0xcbb68a, 0xe8e4dc, 0x94809c, 0x7d8a96];
+
+/** The level's car palette (ART.carTints, level 3's when the level is not listed). */
+function carTint(o: Obstacle, index: number, levelId: string): number {
+  const p = ART.carTints[levelId] ?? ART.carTints['level-03'];
+  if (p.pick === 'index') return o.color ? Phaser.Display.Color.HexStringToColor(o.color).color : p.colors[index % p.colors.length];
+  const rnd = seeded(VEHICLE_SEED + index * 7919);
+  return p.colors[Math.floor(rnd() * p.colors.length)];
+}
 
 /**
  * Paints one car or the squad van into the obstacle atlas (bakeAtlas's `paint`) from the painted files: the drawn
@@ -366,13 +372,12 @@ const CAR_TINTS = [0xb86a62, 0x6f88aa, 0x8aa38c, 0xcbb68a, 0xe8e4dc, 0x94809c, 0
  * collision rectangle, so the side mirrors overhang it by a few pixels (visual only). The source faces up; a
  * rectangle taller than wide is a car parked along the street, nose up on the east half and down on the west (the
  * way traffic runs on that side), and a wider one faces left, as the drawn cars and van do. Parked cars take a
- * tint from CAR_TINTS by seed; the van keeps its own colours (white body, blue light bar). Pip's tag on the van
+ * tint from the level's palette (ART.carTints: by seed, or by index like the drawn cars); the van keeps its own colours (white body, blue light bar). Pip's tag on the van
  * is drawn by StandSpots on top of the atlas, as with the drawn van.
  */
 export function vehiclePainter(o: Obstacle, index: number, levelWidth: number, levelId: string) {
   const van = o.style === 'squad-van';
-  const rnd = seeded(VEHICLE_SEED + index * 7919);
-  const tint = van ? 0xffffff : CAR_TINTS[Math.floor(rnd() * CAR_TINTS.length)];
+  const tint = van ? 0xffffff : carTint(o, index, levelId);
   const vertical = o.height >= o.width;
   const angle = vertical ? (o.x + o.width / 2 >= levelWidth / 2 ? 0 : 180) : -90;
   return (tex: Phaser.Textures.DynamicTexture, dx: number, dy: number, g: Phaser.GameObjects.Graphics) => {

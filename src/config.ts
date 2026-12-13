@@ -490,19 +490,19 @@ export const ART = {
     'level-03': NIGHT_ART_LEVELS,
     /**
      * Level 1 (Main Street, by day, no darkness): matched to its drawn look in the gray street (road, sidewalk and
-     * roofs within about 1 point of grayscale; see Painted day look in CLAUDE.md). Its drawn roofs are the bright
-     * building palette, so the dark tar tile is lifted much further and then multiplied by the building's colour
-     * (`roofTint`); about 29 percent of its pixels clip in one channel at this lift. Cars are lifted less than in
-     * level 3, so their mean gray matches the drawn cars'.
+     * roofs within about 1 point of grayscale; see Painted day look in CLAUDE.md). Its roofs use the light day tile
+     * (`roofTile`), lifted 75 and then multiplied by 0.9 of the building's colour (`roofTint`): 8.9 percent of its
+     * pixels clip in a channel. Cars take bright tints (`carTints`) and a gain of 1.7, so they carry the drawn cars'
+     * colour in coloured zones at the same mean gray as before in the gray street.
      */
     'level-01': {
       ...NIGHT_ART_LEVELS,
       road: { lift: 27, gain: 1 },
       sidewalk: { lift: 83, gain: 1 },
       curb: { lift: 57, gain: 1 },
-      roof: { lift: 143, gain: 1 },
+      roof: { lift: 75, gain: 1 },
       props: { lift: 70, gain: 1 },
-      car: { lift: 64, gain: 1 },
+      car: { lift: 36, gain: 1.7 },
     },
   } as Record<string, Record<ArtSurface, ArtLevel>>,
   /**
@@ -515,8 +515,8 @@ export const ART = {
    */
   warm: {
     'level-03': NIGHT_ART_WARM,
-    /** Level 1: the roof only by 14, which takes the tile's blue cast out before the building's colour is multiplied in. */
-    'level-01': { ...NIGHT_ART_WARM, roof: 14, props: 14 },
+    /** Level 1: the day roof by 2, which evens out its slight blue lean (channel means 166, 167, 168) before the tint. */
+    'level-01': { ...NIGHT_ART_WARM, roof: 2, props: 14 },
   } as Record<string, Partial<Record<ArtSurface, number>>>,
   /**
    * Roof tint per level id, 0 to 1: each painted roof is multiplied (like a parked car's tint) by its building's
@@ -526,6 +526,28 @@ export const ART = {
   roofTint: {
     'level-01': 0.9,
   } as Record<string, number>,
+  /**
+   * The roof tile per level id: 'tar' (tiles/roof-tar.webp, the dark night membrane, the default) or 'day'
+   * (tiles/roof-day.webp, a light neutral roof that takes the building colour by `roofTint` without a large lift).
+   */
+  roofTile: {
+    'level-01': 'day',
+  } as Record<string, 'tar' | 'day'>,
+  /**
+   * Parked car colours per level id. The car file is neutral gray and each car multiplies it by one colour of its
+   * level's list: `pick` 'seed' takes one per car from a fixed seed (mulberry32 from 0xca75 plus the obstacle index
+   * times 7919), 'index' takes the car's own "color", else the list by obstacle index, exactly as the drawn look
+   * (drawObstacle) picks it. A level not listed takes level 3's.
+   */
+  carTints: {
+    /** Level 3 (night): seven muted colours by seed. */
+    'level-03': { pick: 'seed', colors: [0xb86a62, 0x6f88aa, 0x8aa38c, 0xcbb68a, 0xe8e4dc, 0x94809c, 0x7d8a96] },
+    /**
+     * Level 1 (day): the drawn cars' COLORS.car, each scaled so its brightest channel is 255 (same hue), because the
+     * multiply with the gray file only darkens; picked by index, so each painted car has its drawn car's colour.
+     */
+    'level-01': { pick: 'index', colors: [0xff5d5a, 0x5aa1ff, 0xffffff, 0x78ff95, 0xffd450] },
+  } as Record<string, { pick: 'seed' | 'index'; colors: number[] }>,
   /**
    * The code-drawn light over the painted ground (painted levels only; the drawn look keeps its own). Every light
    * is a soft gradient from one small texture made in code (`paint:light`), at the positions and radii the level
