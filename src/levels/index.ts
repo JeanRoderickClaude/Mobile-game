@@ -1,5 +1,5 @@
 import { checkFlagMap } from '../story/flags';
-import { BARRICADES, CROWD_SPEED_FACTOR, PLAYER_SPEED } from '../config';
+import { ART, BARRICADES, CROWD_SPEED_FACTOR, PLAYER_SPEED } from '../config';
 import { crowdReach } from '../entities/Crowd';
 import { hasLineOfSight } from '../systems/geometry';
 import { NAV_MARGIN } from '../systems/nav';
@@ -199,6 +199,8 @@ function validate(level: LevelData, path: string): LevelData {
       // can never sit in the street.
       const roof = level.obstacles.find((o) => o.type === 'building' && o.style !== 'water' && r.x - half >= o.x && r.x + half <= o.x + o.width && r.y - half >= o.y && r.y + half <= o.y + o.height);
       if (!roof) fail(`roofProps ${i} must lie fully on a building's roof`);
+      // A thin wall's roof (short side under ART.thinWall.ventsOnlyUnder) has room for a vent inside its coping, not an AC unit.
+      if (r.kind !== 'vent' && Math.min(roof!.width, roof!.height) < ART.thinWall.ventsOnlyUnder) fail(`roofProps ${i} is on a roof under ${ART.thinWall.ventsOnlyUnder} units wide: only vents fit there`);
       // Away from posters: no prop within 70 of a poster spot, whose mark is drawn on the wall next to it.
       for (const s of level.posters?.spots ?? []) if (Math.hypot(s.x - r.x, s.y - r.y) < 70 + half) fail(`roofProps ${i} is too close to a poster spot`);
     });

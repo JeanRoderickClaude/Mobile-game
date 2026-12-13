@@ -161,10 +161,10 @@ export interface RoofPropData extends Point {
 }
 
 /**
- * A rectangle of ground for the painted art (see GroundRect in painted.ts): what surface lies there. "street" is the
- * road tile, "sidewalk" the sidewalk tile with a curb along every edge it shares with a street rect, "plaza" an open
- * square (for now the sidewalk tile with no curb: plaza has no art of its own yet). The rects must lie inside the
- * level, must not overlap and must cover it whole. Gameplay never reads them.
+ * A rectangle of ground for the painted art (see bakeGround in painted.ts): what surface lies there. "street" is the
+ * road tile, "sidewalk" the sidewalk tile, "plaza" an open square in the plaza tile. A sidewalk or plaza gets a curb
+ * along every edge it shares with a street rect (on its own side, gutter toward the street), and none elsewhere.
+ * The rects must lie inside the level, must not overlap and must cover it whole. Gameplay never reads them.
  */
 export interface GroundRect extends Rect {
   kind: 'street' | 'sidewalk' | 'plaza';

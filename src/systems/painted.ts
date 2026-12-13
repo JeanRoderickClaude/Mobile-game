@@ -17,7 +17,9 @@ export const ART_FILES = {
   'art-sidewalk': 'tiles/sidewalk.webp',
   'art-roof': 'tiles/roof-tar.webp',
   'art-roof-day': 'tiles/roof-day.webp',
+  'art-plaza': 'tiles/plaza.webp',
   'art-curb': 'edges/curb.webp',
+  'art-coping': 'edges/coping.webp',
   'art-ac-unit': 'props/ac-unit.webp',
   'art-vent': 'props/vent.webp',
   'art-car': 'props/car.webp',
@@ -31,7 +33,9 @@ const LEVELS_OF: Record<keyof typeof ART_FILES, ArtSurface> = {
   'art-sidewalk': 'sidewalk',
   'art-roof': 'roof',
   'art-roof-day': 'roof',
+  'art-plaza': 'plaza',
   'art-curb': 'curb',
+  'art-coping': 'coping',
   'art-ac-unit': 'props',
   'art-vent': 'props',
   'art-car': 'car',
@@ -139,6 +143,48 @@ function artFile(file: string): string {
   return ART_RES === 1 ? file : file.replace(/\.webp$/, `@${ART_RES}x.webp`);
 }
 
+/** `?ground=debug` in the URL: GameScene draws the level's ground rects and curbs over the level (drawGroundDebug). */
+export function wantsGroundDebug(): boolean {
+  try {
+    return new URLSearchParams(window.location.search).get('ground') === 'debug';
+  } catch {
+    return false;
+  }
+}
+
+/** The debug overlay's colours per ground kind. */
+export const GROUND_DEBUG_COLORS = { street: 0xff6a3d, sidewalk: 0x3d9bff, plaza: 0x4fdc6a } as const;
+
+/**
+ * The ground debug overlay (`?ground=debug`, any level, painted or drawn): every ground rect filled see-through and
+ * outlined in its kind's colour (street orange, sidewalk blue, plaza green), each curb strip as a white bar on the
+ * side it is laid, and a legend at the top of the screen. Drawn above the gray layer, so the colours stay true.
+ * Debugging only: nothing reads it.
+ */
+export function drawGroundDebug(scene: Phaser.Scene, level: { width: number; height: number; ground?: GroundRect[] }): void {
+  const g = scene.add.graphics().setDepth(38);
+  const rects = groundRects(level);
+  for (const r of rects) {
+    const c = GROUND_DEBUG_COLORS[r.kind];
+    g.fillStyle(c, 0.38).fillRect(r.x, r.y, r.width, r.height);
+    g.lineStyle(2, c, 1).strokeRect(r.x + 1, r.y + 1, r.width - 2, r.height - 2);
+  }
+  g.fillStyle(0xffffff, 0.9);
+  for (const e of curbEdges(rects)) {
+    if (e.sidewalk === 'west') g.fillRect(e.at - CURB_H, e.from, CURB_H, e.to - e.from);
+    else if (e.sidewalk === 'east') g.fillRect(e.at, e.from, CURB_H, e.to - e.from);
+    else if (e.sidewalk === 'north') g.fillRect(e.from, e.at - CURB_H, e.to - e.from, CURB_H);
+    else g.fillRect(e.from, e.at, e.to - e.from, CURB_H);
+  }
+  const legend = scene.add.graphics().setScrollFactor(0).setDepth(96);
+  legend.fillStyle(0x000000, 0.7).fillRoundedRect(8, 104, 404, 34, 6);
+  const items: [string, number][] = [['street', GROUND_DEBUG_COLORS.street], ['sidewalk', GROUND_DEBUG_COLORS.sidewalk], ['plaza', GROUND_DEBUG_COLORS.plaza], ['curb', 0xffffff]];
+  items.forEach(([name, c], i) => {
+    legend.fillStyle(c, 1).fillRect(18 + i * 100, 113, 16, 16);
+    scene.add.text(40 + i * 100, 121, name, { fontFamily: 'Arial, sans-serif', fontSize: '16px', color: '#ffffff' }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(97);
+  });
+}
+
 export function loadPaintedArt(scene: Phaser.Scene): void {
   for (const [key, file] of Object.entries(ART_FILES)) if (!scene.textures.exists(key)) scene.load.image(key, BASE + artFile(file));
 }
@@ -164,17 +210,20 @@ export function bakeGround(scene: Phaser.Scene, level: StreetLevel & { id: strin
   const { width, height } = level;
   const marks = scene.make.graphics({}, false);
   // The drawn flat pools are left out: the painted ground gets soft sodium gradients instead (same centre and radius).
-  paintStreetMarks(marks, level, false);
+  // With explicit ground rects the lane line runs only on the street rects (not across a plaza).
+  paintStreetMarks(marks, level, false, level.ground ? groundRects(level).filter((r) => r.kind === 'street') : undefined);
   const light = lightTexture(scene);
   const pools = level.night?.lights ?? [];
   const rects = groundRects(level);
   // Streets first, then sidewalks and plazas, then curbs: the order level 3's bake always had.
   const streets = rects.filter((r) => r.kind === 'street');
-  const walks = rects.filter((r) => r.kind !== 'street');
+  const walks = rects.filter((r) => r.kind === 'sidewalk');
+  const plazas = rects.filter((r) => r.kind === 'plaza');
   const curbs = curbEdges(rects);
   const road = leveled(scene, 'art-road', level.id);
   const walk = leveled(scene, 'art-sidewalk', level.id);
   const curb = leveled(scene, 'art-curb', level.id);
+  const plaza = plazas.length ? leveled(scene, 'art-plaza', level.id) : walk;
   const images: Phaser.GameObjects.Image[] = [];
   for (let top = 0, n = 0; top < height; top += CHUNK_H, n++) {
     const h = Math.min(CHUNK_H, height - top);
@@ -194,11 +243,16 @@ export function bakeGround(scene: Phaser.Scene, level: StreetLevel & { id: strin
       const c = clip(r);
       if (c) repeat(tex, road, r.x, c[0] - top, r.width, c[1] - c[0], { tilePositionX: r.x, tilePositionY: c[0] });
     }
-    // Sidewalks (and plazas), shifted half a tile against the road.
+    // Sidewalks, shifted half a tile against the road.
     const off = SIDEWALK_TILE / 2;
     for (const r of walks) {
       const c = clip(r);
       if (c) repeat(tex, walk, r.x, c[0] - top, r.width, c[1] - c[0], { tilePositionX: r.x + off, tilePositionY: c[0] + off });
+    }
+    // Plazas: the plaza tile (128-unit slabs), anchored to the world, so its joints run on from one square to the next.
+    for (const r of plazas) {
+      const c = clip(r);
+      if (c) repeat(tex, plaza, r.x, c[0] - top, r.width, c[1] - c[0], { tilePositionX: r.x, tilePositionY: c[0] });
     }
     // Curbs on the sidewalk side of each edge, the gutter (the strip's bottom edge) toward the road. The strip runs
     // left to right in its file and is turned about its top-left corner: -90 degrees runs it up with the gutter on
@@ -325,10 +379,14 @@ export function roofPainter(o: Obstacle, index: number, props: RoofPropData[], l
     repeat(tex, leveled(g.scene, ART.roofTile[levelId] === 'day' ? 'art-roof-day' : 'art-roof', levelId), o.x + dx, o.y + dy, o.width, o.height, {
       tilePositionX: shiftX, tilePositionY: shiftY, tileRotation: (turn * Math.PI) / 2, tileScaleX: flip, tint,
     } as RepeatConfig);
-    g.clear();
-    g.lineStyle(4, 0x12141b, 1).strokeRect(o.x + 2, o.y + 2, o.width - 4, o.height - 4);
-    g.lineStyle(1, 0x7d8799, 0.45).strokeRect(o.x + 4.5, o.y + 4.5, o.width - 9, o.height - 9);
-    tex.draw(g, dx, dy).render();
+    if (isThinWall(o, levelId)) {
+      copingEdge(tex, leveled(g.scene, 'art-coping', levelId), o.x + dx, o.y + dy, o.width, o.height);
+    } else {
+      g.clear();
+      g.lineStyle(4, 0x12141b, 1).strokeRect(o.x + 2, o.y + 2, o.width - 4, o.height - 4);
+      g.lineStyle(1, 0x7d8799, 0.45).strokeRect(o.x + 4.5, o.y + 4.5, o.width - 9, o.height - 9);
+      tex.draw(g, dx, dy).render();
+    }
     for (const p of mine) {
       const key = leveled(g.scene, p.kind === 'vent' ? 'art-vent' : 'art-ac-unit', levelId);
       const size = p.size ?? 30;
@@ -339,6 +397,28 @@ export function roofPainter(o: Obstacle, index: number, props: RoofPropData[], l
       tex.stamp(key, undefined, p.x + dx, p.y + dy, { scale: size / (64 * ART_RES), angle: p.angle ?? 0 });
     }
   };
+}
+
+/** A thin wall that gets the coping (ART.thinWall.coping): in a level that lists it, a short side at most that many units. */
+export function isThinWall(o: { width: number; height: number }, levelId: string): boolean {
+  const max = ART.thinWall.coping[levelId];
+  return max !== undefined && Math.min(o.width, o.height) <= max;
+}
+
+/** The coping band's depth in units (edges/coping.webp is 16 by 4, two slabs joint to joint). */
+const COPING_H = 4;
+
+/**
+ * The parapet of a thin wall: the coping band round all four edges, laid like the curbs (the strip runs along x in
+ * its file; turned a quarter about its top-left corner for the two sides). The top and bottom bands run the full
+ * width, the sides between them, so the corners are not covered twice.
+ */
+function copingEdge(tex: Phaser.Textures.DynamicTexture, key: string, x: number, y: number, w: number, h: number): void {
+  const c = COPING_H;
+  repeat(tex, key, x, y, w, c, { tilePositionX: 0 });
+  repeat(tex, key, x, y + h - c, w, c, { tilePositionX: 0 });
+  repeat(tex, key, x + c, y + c, h - 2 * c, c, { angle: 90, tilePositionX: 0 });
+  repeat(tex, key, x + w, y + c, h - 2 * c, c, { angle: 90, tilePositionX: 0 });
 }
 
 /**

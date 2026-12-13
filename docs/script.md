@@ -1,6 +1,6 @@
 # Tacet: game script
 
-Generated 2026-12-11 from commit 5ff4682 by tools/export-script.mjs (npm run script). Do not edit by hand.
+Generated 2026-12-13 from commit c8c6224 by tools/export-script.mjs (npm run script). Do not edit by hand.
 
 Ids: a dialogue line is scene:line, counted from 1 in the scene file. Data text is file:field. Code text is file:line in src. {…} marks a value filled in while playing.
 
@@ -135,10 +135,10 @@ Outro. Stage: cellar. Tone at the start: color. On stage at the start: Pip.
 
 From the code, first used in this chapter (the trumpet):
 
-- `GameScene.ts:1123` \[They're coming to where the music is. Better not be here when they arrive.\] (in updateHints())
-- `GameScene.ts:1123` \[He's going where the music was. Not where I am.\] (in updateHints())
-- `GameScene.ts:1182` NOISE (in buildNoiseMeter())
-- `GameScene.ts:1192` Hold Space to play (in buildNoiseMeter())
+- `GameScene.ts:1134` \[They're coming to where the music is. Better not be here when they arrive.\] (in updateHints())
+- `GameScene.ts:1134` \[He's going where the music was. Not where I am.\] (in updateHints())
+- `GameScene.ts:1193` NOISE (in buildNoiseMeter())
+- `GameScene.ts:1203` Hold Space to play (in buildNoiseMeter())
 
 ## Chapter 3: Night Posters
 
@@ -192,12 +192,12 @@ Outro. Stage: night. Tone at the start: gray. On stage at the start: Pip.
 
 From the code, first used in this chapter (posters and tags):
 
-- `GameScene.ts:513` Put up {this.level.posters!.required} posters first (in update())
-- `GameScene.ts:1037` Posters {n}/{p.required} (in updatePosterText())
-- `GameScene.ts:1037` Posters {n}/{this.spots.posterCount} (in updatePosterText())
-- `GameScene.ts:1049` CLOSED (in buildGate())
-- `StandSpots.ts:52` Hold still to put up a poster (in StandSpots)
-- `StandSpots.ts:55` {t.label}: hold still (in StandSpots)
+- `GameScene.ts:524` Put up {this.level.posters!.required} posters first (in update())
+- `GameScene.ts:1048` Posters {n}/{p.required} (in updatePosterText())
+- `GameScene.ts:1048` Posters {n}/{this.spots.posterCount} (in updatePosterText())
+- `GameScene.ts:1060` CLOSED (in buildGate())
+- `StandSpots.ts:58` Hold still to put up a poster (in StandSpots)
+- `StandSpots.ts:61` {t.label}: hold still (in StandSpots)
 
 Also shows the texts of the trumpet (chapter 2).
 
@@ -278,12 +278,12 @@ Outro, plays otherwise. Stage: harbor. Tone at the start: color. On stage at the
 
 From the code, first used in this chapter (Ruby's case):
 
-- `GameScene.ts:1618` Tap the button to pick up the case (in updateCase())
-- `GameScene.ts:1618` Press E to pick up the case (in updateCase())
-- `GameScene.ts:1618` Tap the button to drop the case (in updateCase())
-- `GameScene.ts:1618` Press E or Space to drop the case (in updateCase())
-- `GameScene.ts:1621` PICK UP (in updateCase())
-- `GameScene.ts:1621` DROP (in updateCase())
+- `GameScene.ts:1629` Tap the button to pick up the case (in updateCase())
+- `GameScene.ts:1629` Press E to pick up the case (in updateCase())
+- `GameScene.ts:1629` Tap the button to drop the case (in updateCase())
+- `GameScene.ts:1629` Press E or Space to drop the case (in updateCase())
+- `GameScene.ts:1632` PICK UP (in updateCase())
+- `GameScene.ts:1632` DROP (in updateCase())
 
 Also shows the texts of the trumpet (chapter 2).
 
@@ -348,13 +348,13 @@ Outro. Stage: harbor. Tone at the start: color. On stage at the start: Pip, Tom.
 
 From the code, first used in this chapter (Tom):
 
-- `GameScene.ts:514` Wait for Tom (in update())
-- `GameScene.ts:1300` WAIT (in buildTomButton())
-- `GameScene.ts:1305` T: Tom waits / follows (in buildTomButton())
-- `GameScene.ts:1330` RUN (in drawTomButton())
-- `GameScene.ts:1330` WAIT (in drawTomButton())
-- `GameScene.ts:1330` COME (in drawTomButton())
-- `GameScene.ts:1545` T: Tom drums (in buildDrumButton())
+- `GameScene.ts:525` Wait for Tom (in update())
+- `GameScene.ts:1311` WAIT (in buildTomButton())
+- `GameScene.ts:1316` T: Tom waits / follows (in buildTomButton())
+- `GameScene.ts:1341` RUN (in drawTomButton())
+- `GameScene.ts:1341` WAIT (in drawTomButton())
+- `GameScene.ts:1341` COME (in drawTomButton())
+- `GameScene.ts:1556` T: Tom drums (in buildDrumButton())
 
 Also shows the texts of the trumpet (chapter 2).
 
@@ -424,7 +424,7 @@ Outro. Stage: street. Tone at the start: gray. On stage at the start: Pip.
 
 From the code, first used in this chapter (moving barricades):
 
-- `Barricades.ts:358` CROWD (in drawLamps())
+- `Barricades.ts:361` CROWD (in drawLamps())
 
 Also shows the texts of the trumpet (chapter 2).
 
@@ -494,13 +494,13 @@ Outro. Stage: velvet. Tone at the start: gray. On stage at the start: Pip.
 
 From the code, first used in this chapter (security cameras):
 
-- `GameScene.ts:1157` \[A camera. It can't chase me, but if it gets a good look it calls the nearest guards to where I stood.\] (in updateHints())
-- `GameScene.ts:1157` CAMERA (in updateHints())
+- `GameScene.ts:1168` \[A camera. It can't chase me, but if it gets a good look it calls the nearest guards to where I stood.\] (in updateHints())
+- `GameScene.ts:1168` CAMERA (in updateHints())
 
 From the code, first used in this chapter (dossiers):
 
-- `GameScene.ts:513` Find all {this.dossiers?.total} files first (in update())
-- `GameScene.ts:968` Files {d.held}/{d.total} (in updateFilesText())
+- `GameScene.ts:524` Find all {this.dossiers?.total} files first (in update())
+- `GameScene.ts:979` Files {d.held}/{d.total} (in updateFilesText())
 
 Also shows the texts of the trumpet (chapter 2).
 
@@ -617,16 +617,16 @@ Ending "Silenced", after the outro, with fewer than 44 marchers. Stage: cityhall
 
 From the code, first used in this chapter (the march):
 
-- `GameScene.ts:61` Big Noise (in endingFor())
-- `GameScene.ts:61` Standoff (in endingFor())
-- `GameScene.ts:61` Silenced (in endingFor())
-- `GameScene.ts:1141` \[They follow me. If I stop, they catch up. If an officer spots them, he picks them off one at a time.\] (in updateHints())
-- `GameScene.ts:1147` \[Those people are listening. If I play the trumpet near them, they'll join the march.\] (in updateHints())
-- `GameScene.ts:1147` PLAY (in updateHints())
-- `GameScene.ts:1378` Checkpoint (in updateCheckpoints())
-- `GameScene.ts:1518` Marchers {n} (in updateMarchText())
-- `GameScene.ts:1541` DRUM (in buildDrumButton())
-- `GameScene.ts:1568` DRUM (in drawDrumButton())
+- `GameScene.ts:62` Big Noise (in endingFor())
+- `GameScene.ts:62` Standoff (in endingFor())
+- `GameScene.ts:62` Silenced (in endingFor())
+- `GameScene.ts:1152` \[They follow me. If I stop, they catch up. If an officer spots them, he picks them off one at a time.\] (in updateHints())
+- `GameScene.ts:1158` \[Those people are listening. If I play the trumpet near them, they'll join the march.\] (in updateHints())
+- `GameScene.ts:1158` PLAY (in updateHints())
+- `GameScene.ts:1389` Checkpoint (in updateCheckpoints())
+- `GameScene.ts:1529` Marchers {n} (in updateMarchText())
+- `GameScene.ts:1552` DRUM (in buildDrumButton())
+- `GameScene.ts:1579` DRUM (in drawDrumButton())
 
 Also shows the texts of security cameras (chapter 7), moving barricades (chapter 6), the trumpet (chapter 2).
 
@@ -751,18 +751,18 @@ The one-time cards in the chapters and in Police mode.
 
 Texts in every level, whatever the chapter.
 
-- `GameScene.ts:52` \[Now they chase me. Being seen isn't the end. Break their sight, then hide in a crowd or the dark. Sprinting drains the bar under me; empty, I slow down.\] (in FIRST_CHASE_TEXT)
-- `GameScene.ts:506` {Math.round(this.game.loop.actualFps)} fps (in update())
-- `GameScene.ts:575` Hold X to break cover (in movePlayer())
-- `GameScene.ts:575` Push to the edge to break cover (in movePlayer())
-- `GameScene.ts:1171` HERE (in showHint())
-- `GameScene.ts:1670` FINISH (in drawStreet())
+- `GameScene.ts:53` \[Now they chase me. Being seen isn't the end. Break their sight, then hide in a crowd or the dark. Sprinting drains the bar under me; empty, I slow down.\] (in FIRST_CHASE_TEXT)
+- `GameScene.ts:517` {Math.round(this.game.loop.actualFps)} fps (in update())
+- `GameScene.ts:586` Hold X to break cover (in movePlayer())
+- `GameScene.ts:586` Push to the edge to break cover (in movePlayer())
+- `GameScene.ts:1182` HERE (in showHint())
+- `GameScene.ts:1681` FINISH (in drawStreet())
 
 ### Coins
 
 Over a picked-up coin.
 
-- `Coin.ts:57` +{this.value} (in collect())
+- `Coin.ts:58` +{this.value} (in collect())
 
 ### Result and Caught screens
 
@@ -811,76 +811,76 @@ Button on the main menu (P on a keyboard).
 
 ### HUD and street labels
 
-- `PoliceScene.ts:284` EXIT (in create())
-- `PoliceScene.ts:979` +{amount} (in earn())
-- `PoliceScene.ts:982` +{amount} (in earn())
-- `PoliceScene.ts:1325` PROTESTORS (in drawEntrance())
-- `PoliceScene.ts:1333` Police mode (in buildHud())
-- `PoliceScene.ts:1352` Wave {this.wave + 1}/{POLICE\_MODE.waves.length} (in updateHud())
-- `PoliceScene.ts:1353` Breaches {this.breaches}/{POLICE\_MODE.BREACH\_LIMIT} (in updateHud())
-- `PoliceScene.ts:1363` Start wave {this.wave + 1} (in showReady())
-- `PoliceScene.ts:1367` {this.waveSize} protestors{best \> 0 && this.wave === 0 ? \` · Best: wave ${best}\` : ''} (in showReady())
+- `PoliceScene.ts:285` EXIT (in create())
+- `PoliceScene.ts:980` +{amount} (in earn())
+- `PoliceScene.ts:983` +{amount} (in earn())
+- `PoliceScene.ts:1326` PROTESTORS (in drawEntrance())
+- `PoliceScene.ts:1334` Police mode (in buildHud())
+- `PoliceScene.ts:1353` Wave {this.wave + 1}/{POLICE\_MODE.waves.length} (in updateHud())
+- `PoliceScene.ts:1354` Breaches {this.breaches}/{POLICE\_MODE.BREACH\_LIMIT} (in updateHud())
+- `PoliceScene.ts:1364` Start wave {this.wave + 1} (in showReady())
+- `PoliceScene.ts:1368` {this.waveSize} protestors{best \> 0 && this.wave === 0 ? \` · Best: wave ${best}\` : ''} (in showReady())
 
 ### Build tray
 
-- `PoliceScene.ts:1006` BUILD (in buildBuildUi())
-- `PoliceScene.ts:1007` CANCEL (in buildBuildUi())
-- `PoliceScene.ts:1008` BARRICADE {POLICE\_MODE.BARRICADE\_COST} (in buildBuildUi())
-- `PoliceScene.ts:1009` OFFICER {POLICE\_MODE.OFFICER\_COST} (in buildBuildUi())
-- `PoliceScene.ts:1012` CONFIRM (in buildBuildUi())
-- `PoliceScene.ts:1013` CANCEL (in buildBuildUi())
+- `PoliceScene.ts:1007` BUILD (in buildBuildUi())
+- `PoliceScene.ts:1008` CANCEL (in buildBuildUi())
+- `PoliceScene.ts:1009` BARRICADE {POLICE\_MODE.BARRICADE\_COST} (in buildBuildUi())
+- `PoliceScene.ts:1010` OFFICER {POLICE\_MODE.OFFICER\_COST} (in buildBuildUi())
+- `PoliceScene.ts:1013` CONFIRM (in buildBuildUi())
+- `PoliceScene.ts:1014` CANCEL (in buildBuildUi())
 
 ### Action button
 
-- `PoliceScene.ts:917` ARREST (in updateAction())
-- `PoliceScene.ts:917` CANCEL (in updateAction())
-- `PoliceScene.ts:917` REPAIR (in updateAction())
+- `PoliceScene.ts:918` ARREST (in updateAction())
+- `PoliceScene.ts:918` CANCEL (in updateAction())
+- `PoliceScene.ts:918` REPAIR (in updateAction())
 
 ### Police station and shop
 
-- `PoliceScene.ts:65` Reinforced barricades (in UPGRADES)
-- `PoliceScene.ts:66` Every barricade gets {Math.round((POLICE\_MODE.UPGRADE\_BARRICADE\_HP\_FACTOR - 1) \* 100)}% more hit points. (in UPGRADES)
-- `PoliceScene.ts:76` Faster cuffs (in UPGRADES)
-- `PoliceScene.ts:77` Every arrest takes {POLICE\_MODE.UPGRADE\_ARREST\_DURATION / 1000} s, not {POLICE\_MODE.ARREST\_DURATION / 1000} s. (in UPGRADES)
-- `PoliceScene.ts:88` Longer reach (in UPGRADES)
-- `PoliceScene.ts:89` Placed officers search and cuff {POLICE\_MODE.UPGRADE\_REACH\_BONUS} further. (in UPGRADES)
-- `PoliceScene.ts:1171` Police station (in buildStation())
-- `PoliceScene.ts:1237` Police station (in buildShop())
-- `PoliceScene.ts:1254` Close (in buildShop())
-- `PoliceScene.ts:1288` Coins: {this.coins} (in refreshShop())
-- `PoliceScene.ts:1292` Bought (in refreshShop())
+- `PoliceScene.ts:66` Reinforced barricades (in UPGRADES)
+- `PoliceScene.ts:67` Every barricade gets {Math.round((POLICE\_MODE.UPGRADE\_BARRICADE\_HP\_FACTOR - 1) \* 100)}% more hit points. (in UPGRADES)
+- `PoliceScene.ts:77` Faster cuffs (in UPGRADES)
+- `PoliceScene.ts:78` Every arrest takes {POLICE\_MODE.UPGRADE\_ARREST\_DURATION / 1000} s, not {POLICE\_MODE.ARREST\_DURATION / 1000} s. (in UPGRADES)
+- `PoliceScene.ts:89` Longer reach (in UPGRADES)
+- `PoliceScene.ts:90` Placed officers search and cuff {POLICE\_MODE.UPGRADE\_REACH\_BONUS} further. (in UPGRADES)
+- `PoliceScene.ts:1172` Police station (in buildStation())
+- `PoliceScene.ts:1238` Police station (in buildShop())
+- `PoliceScene.ts:1255` Close (in buildShop())
+- `PoliceScene.ts:1289` Coins: {this.coins} (in refreshShop())
+- `PoliceScene.ts:1293` Bought (in refreshShop())
 - Upgrade prices are shown as numbers (prices left out here).
 
 ### End screens
 
-- `PoliceScene.ts:1435` Street held (in endRun())
-- `PoliceScene.ts:1435` Street lost (in endRun())
-- `PoliceScene.ts:1438` All {POLICE\_MODE.waves.length} waves done / Breaches {this.breaches}/{POLICE\_MODE.BREACH\_LIMIT} (in endRun())
-- `PoliceScene.ts:1439` {POLICE\_MODE.BREACH\_LIMIT} protestors got through / in wave {this.wave + 1} (in endRun())
-- `PoliceScene.ts:1441` Play again (in endRun())
-- `PoliceScene.ts:1441` Retry (in endRun())
-- `PoliceScene.ts:1442` Back to menu (in endRun())
+- `PoliceScene.ts:1436` Street held (in endRun())
+- `PoliceScene.ts:1436` Street lost (in endRun())
+- `PoliceScene.ts:1439` All {POLICE\_MODE.waves.length} waves done / Breaches {this.breaches}/{POLICE\_MODE.BREACH\_LIMIT} (in endRun())
+- `PoliceScene.ts:1440` {POLICE\_MODE.BREACH\_LIMIT} protestors got through / in wave {this.wave + 1} (in endRun())
+- `PoliceScene.ts:1442` Play again (in endRun())
+- `PoliceScene.ts:1442` Retry (in endRun())
+- `PoliceScene.ts:1443` Back to menu (in endRun())
 
 ### Tutorial cards
 
 One-time cards, stored in the save under their id.
 
-- `PoliceScene.ts:331` Hold the street: protestors walk from the top to the EXIT. If {POLICE\_MODE.BREACH\_LIMIT} get through, you lose. Stop them with barricades and officers. (card police-intro)
-- `PoliceScene.ts:591` Barricades hold protestors back, but they push them down. An officer behind a barricade can cuff protestors over it. (card police-barricade)
-- `PoliceScene.ts:757` An arrest takes {secs(this.arrestDuration)} seconds and an officer cuffs one protestor at a time. He walks back to his spot afterwards. Every arrest pays coins. (card police-arrest)
-- `PoliceScene.ts:908` Tap Arrest to cuff the nearest protestor yourself. It takes {secs(this.arrestDuration)} seconds and you cannot move. Tap again to cancel. (card police-action-arrest)
-- `PoliceScene.ts:910` Hold Repair next to a damaged barricade to fix it. It is free. (card police-action-repair)
-- `PoliceScene.ts:1211` The police station is open. Walk into the door to buy upgrades before the next wave. (card police-door)
-- `PoliceScene.ts:1270` Each upgrade can be bought once and lasts the whole run. Close the shop and tap Start wave when you are ready. (card police-shop)
-- `PoliceScene.ts:1368` Tap Build and pick Barricade or Officer. Move the outline with the joystick, then tap Confirm. You stand still while you build. (card police-build)
+- `PoliceScene.ts:332` Hold the street: protestors walk from the top to the EXIT. If {POLICE\_MODE.BREACH\_LIMIT} get through, you lose. Stop them with barricades and officers. (card police-intro)
+- `PoliceScene.ts:592` Barricades hold protestors back, but they push them down. An officer behind a barricade can cuff protestors over it. (card police-barricade)
+- `PoliceScene.ts:758` An arrest takes {secs(this.arrestDuration)} seconds and an officer cuffs one protestor at a time. He walks back to his spot afterwards. Every arrest pays coins. (card police-arrest)
+- `PoliceScene.ts:909` Tap Arrest to cuff the nearest protestor yourself. It takes {secs(this.arrestDuration)} seconds and you cannot move. Tap again to cancel. (card police-action-arrest)
+- `PoliceScene.ts:911` Hold Repair next to a damaged barricade to fix it. It is free. (card police-action-repair)
+- `PoliceScene.ts:1212` The police station is open. Walk into the door to buy upgrades before the next wave. (card police-door)
+- `PoliceScene.ts:1271` Each upgrade can be bought once and lasts the whole run. Close the shop and tap Start wave when you are ready. (card police-shop)
+- `PoliceScene.ts:1369` Tap Build and pick Barricade or Officer. Move the outline with the joystick, then tap Confirm. You stand still while you build. (card police-build)
 
 ## Hand-listed strings
 
 Shown to the player but built from numbers in code, so the scanner cannot read them as text.
 
 - `ChapterMapScene.ts:39` String(i + 1): chapter number badge on each row (1 to 8)
-- `GameScene.ts:503` this.timerText.setText(formatTime(this.elapsedMs)): the run timer in the HUD, minutes and seconds, for example "0:23"
-- `GameScene.ts:1568` \`${left}s\`: the DRUM button counting down its pause in seconds (chapter 8), for example "12s"
-- `Barricades.ts:358` String(this.countdown(it)): the 2, 1 countdown over a timed barricade before it shuts (chapter 6)
+- `GameScene.ts:514` this.timerText.setText(formatTime(this.elapsedMs)): the run timer in the HUD, minutes and seconds, for example "0:23"
+- `GameScene.ts:1579` \`${left}s\`: the DRUM button counting down its pause in seconds (chapter 8), for example "12s"
+- `Barricades.ts:361` String(this.countdown(it)): the 2, 1 countdown over a timed barricade before it shuts (chapter 6)
 - `widgets.ts:37` String(value): the coin count next to the coin icon (menu, chapter map, locker, HUD, Police mode)
-- `PoliceScene.ts:1292` \`${r.cost}\`: an upgrade's price in the station shop
+- `PoliceScene.ts:1293` \`${r.cost}\`: an upgrade's price in the station shop

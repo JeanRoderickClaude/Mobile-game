@@ -3,7 +3,7 @@ import {
   ASSIST_ANGLE_DEG, ASSIST_BREAK_STRENGTH, ASSIST_FLOOR_FACTOR, ASSIST_PACE_MAX, ASSIST_PACE_MIN, ASSIST_SETTLE_DIST, CHARACTER_SCALE, COIN_PICKUP_RADIUS, DIFFICULTIES, type Difficulty, COLORS, GAME_WIDTH, HIDDEN_DETECTION_RATE, HIDE_SPEED_FLOOR, HIDE_SPEED_MARGIN,
   NOISE_WALK_FACTOR, OFFICER_RADIUS, POSTER_ZONE, PLAYER_RADIUS, PLAYER_SPEED, SUSPICION_DECAY, WALK_FACTOR, RING_INTERVAL_MS, RING_LIFE_MS, TRUMPET_SPEED_FACTOR, GAME_HEIGHT,
   CASE_DRAIN_FACTOR, CASE_REACH, CASE_SPEED_FACTOR, TEUN, CAMERAS, CUFF_TIME, MARCH, MARCH_BASE, MARCH_BONUS_NO_NAMES, MARCH_BONUS_VANTAGGED,
-  MARCH_PUSH_REACH, END_THRESHOLDS, CATCH_RUN_MAX_MS, CATCH_GRAB_MS,
+  MARCH_PUSH_REACH, END_THRESHOLDS, CATCH_RUN_MAX_MS, CATCH_GRAB_MS, ART,
 } from '../config';
 import { SecurityCamera } from '../entities/SecurityCamera';
 import { Dossiers } from '../entities/Dossiers';
@@ -28,7 +28,7 @@ import { slideAxis } from '../systems/geometry';
 import { drawObstacle, paintStreet } from '../systems/street';
 import { Noir } from '../systems/noir';
 import { bakeAtlas, type BakeItem } from '../systems/bake';
-import { bakeGround, loadPaintedArt, paintedArtReady, posterTexture, roofPainter, vehiclePainter, wantsPainted } from '../systems/painted';
+import { bakeGround, drawGroundDebug, loadPaintedArt, paintedArtReady, posterTexture, roofPainter, vehiclePainter, wantsGroundDebug, wantsPainted } from '../systems/painted';
 import { Bar } from '../ui/bar';
 import { HintCard, hintRing } from '../ui/hintCard';
 import { Atmosphere } from '../systems/atmosphere';
@@ -365,7 +365,9 @@ export class GameScene extends Phaser.Scene {
     this.secCams = (this.level.cameras ?? []).map((d) => new SecurityCamera(this, d));
     if (this.level.dossiers?.length) this.dossiers = new Dossiers(this, this.level.dossiers);
 
-    this.crowds = (this.level.crowds ?? []).map((d) => new Crowd(this, d, { bounds: this.level }));
+    // Painted levels listed in ART.legibility: the hiding disc gets a light edge, the open bars' guide more alpha.
+    const legible = painted ? ART.legibility[this.level.id] : undefined;
+    this.crowds = (this.level.crowds ?? []).map((d) => new Crowd(this, d, { bounds: this.level, edge: legible?.discEdge }));
 
     // Coins already picked up before the checkpoint this run restarts at are not placed again.
     const taken = new Set(this.restore?.coinsTaken ?? []);
@@ -376,7 +378,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.bystanders = new Bystanders(this, this.level.bystanders ?? [], this.blockers, this.level.bystanderReactMs, new Set(this.joinedIdx));
-    if (this.level.barricades?.length) this.barricades = new Barricades(this, this.level.barricades, this.difficulty, this.blockers);
+    if (this.level.barricades?.length) this.barricades = new Barricades(this, this.level.barricades, this.difficulty, this.blockers, legible?.guideAlpha);
     this.ringGfx = this.add.graphics().setDepth(6);
 
     this.player = new Character(this, this.startPoint.x, this.startPoint.y, equippedLook(), { marker: true, animated: true }).setDepth(30);
@@ -467,6 +469,8 @@ export class GameScene extends Phaser.Scene {
     }
     // The barricade lamps and countdown are lights: above the gray layer and the darkness.
     this.barricades?.buildOverlay();
+    // ?ground=debug: the painted ground's rects and curbs over the level, outside the gray layer.
+    if (wantsGroundDebug()) drawGroundDebug(this, this.level);
   }
 
   update(_time: number, delta: number): void {

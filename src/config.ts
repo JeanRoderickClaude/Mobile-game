@@ -456,7 +456,7 @@ export interface ArtLevel {
   lift: number;
   gain: number;
 }
-export type ArtSurface = 'road' | 'sidewalk' | 'curb' | 'roof' | 'props' | 'car' | 'van' | 'poster';
+export type ArtSurface = 'road' | 'sidewalk' | 'plaza' | 'curb' | 'coping' | 'roof' | 'props' | 'car' | 'van' | 'poster';
 
 /**
  * Level 3's levels (Night Street): the painted values are darker than the drawn street's flat colours, and the noir
@@ -466,7 +466,10 @@ export type ArtSurface = 'road' | 'sidewalk' | 'curb' | 'roof' | 'props' | 'car'
 const NIGHT_ART_LEVELS: Record<ArtSurface, ArtLevel> = {
   road: { lift: 24, gain: 1 },
   sidewalk: { lift: 76, gain: 1 },
+  /** Plaza and coping are not used at night; listed so every level has a value. */
+  plaza: { lift: 0, gain: 1 },
   curb: { lift: 50, gain: 1 },
+  coping: { lift: 0, gain: 1 },
   roof: { lift: 60, gain: 1 },
   /** The rooftop props (AC units, vents), baked onto the roofs. */
   props: { lift: 60, gain: 1 },
@@ -479,7 +482,7 @@ const NIGHT_ART_LEVELS: Record<ArtSurface, ArtLevel> = {
 const NIGHT_ART_WARM: Partial<Record<ArtSurface, number>> = { road: 6, sidewalk: 8, curb: 8, roof: 28, props: 28 };
 
 export const ART = {
-  painted: ['level-01', 'level-03'] as readonly string[],
+  painted: ['level-01', 'level-03', 'level-06'] as readonly string[],
   /**
    * Levels for the painted art, per level id, applied once to each loaded file before it is laid: out = in * gain +
    * lift, per colour channel in 0..255, clamped. Each level's values bring its in-game gray to the drawn look's
@@ -504,6 +507,23 @@ export const ART = {
       props: { lift: 70, gain: 1 },
       car: { lift: 36, gain: 1.7 },
     },
+    /**
+     * Level 6 (Roadblocks, by day): road, sidewalk, curb, roof and cars as level 1 (the same drawn flat colours
+     * under the same grade); the plaza tile sits between the drawn sidewalk and the drawn look of an open square
+     * (sidewalk bands and road), and the coping round the thin divider walls reads lighter than the plaza around
+     * them (see Painted day look, level 6, in CLAUDE.md).
+     */
+    'level-06': {
+      ...NIGHT_ART_LEVELS,
+      road: { lift: 27, gain: 1 },
+      sidewalk: { lift: 83, gain: 1 },
+      plaza: { lift: 34, gain: 1 },
+      curb: { lift: 57, gain: 1 },
+      coping: { lift: 60, gain: 1 },
+      roof: { lift: 75, gain: 1 },
+      props: { lift: 70, gain: 1 },
+      car: { lift: 36, gain: 1.7 },
+    },
   } as Record<string, Record<ArtSurface, ArtLevel>>,
   /**
    * Warm grade for colour zones, per level id and painted surface: each pixel of the file moves by `shift` (0..255
@@ -517,6 +537,8 @@ export const ART = {
     'level-03': NIGHT_ART_WARM,
     /** Level 1: the day roof by 2, which evens out its slight blue lean (channel means 166, 167, 168) before the tint. */
     'level-01': { ...NIGHT_ART_WARM, roof: 2, props: 14 },
+    /** Level 6: as level 1, and the plaza and coping by 8 like the sidewalk. */
+    'level-06': { ...NIGHT_ART_WARM, plaza: 8, coping: 8, roof: 2, props: 14 },
   } as Record<string, Partial<Record<ArtSurface, number>>>,
   /**
    * Roof tint per level id, 0 to 1: each painted roof is multiplied (like a parked car's tint) by its building's
@@ -525,13 +547,36 @@ export const ART = {
    */
   roofTint: {
     'level-01': 0.9,
+    'level-06': 0.9,
   } as Record<string, number>,
   /**
    * The roof tile per level id: 'tar' (tiles/roof-tar.webp, the dark night membrane, the default) or 'day'
    * (tiles/roof-day.webp, a light neutral roof that takes the building colour by `roofTint` without a large lift).
    */
+  /**
+   * Thin walls. `coping` per level id: a building whose short side is at most that many units (level 6's divider
+   * walls, 150 by 60 and 40 by 60) gets edges/coping as its parapet, a 4-unit stone band, instead of the dark
+   * membrane edge, which would take up too much of so narrow a roof. Levels not listed keep the membrane edge on
+   * every roof (level 1's 60-wide middle building included). In every level, a roof whose short side is under
+   * `ventsOnlyUnder` takes only vents as roof props (an AC unit does not fit inside the coping); the startup check
+   * enforces it.
+   */
+  thinWall: {
+    coping: { 'level-06': 60 } as Record<string, number>,
+    ventsOnlyUnder: 50,
+  },
+  /**
+   * Legibility on light painted ground, per level id (levels not listed are unchanged). Level 6's crowds walk and
+   * halt on the plazas, which read lighter than the drawn road under them, so the faint hiding disc and the open
+   * bars' yellow guide lose contrast there: `discEdge` adds a light band just inside each crowd's disc, `guideAlpha`
+   * raises the guide's alpha (0.45 in the drawn look). Measured in CLAUDE.md (Painted day look, level 6).
+   */
+  legibility: {
+    'level-06': { discEdge: { alpha: 0.07, width: 12 }, guideAlpha: 0.85 },
+  } as Record<string, { discEdge?: { alpha: number; width: number }; guideAlpha?: number }>,
   roofTile: {
     'level-01': 'day',
+    'level-06': 'day',
   } as Record<string, 'tar' | 'day'>,
   /**
    * Parked car colours per level id. The car file is neutral gray and each car multiplies it by one colour of its
@@ -547,6 +592,8 @@ export const ART = {
      * multiply with the gray file only darkens; picked by index, so each painted car has its drawn car's colour.
      */
     'level-01': { pick: 'index', colors: [0xff5d5a, 0x5aa1ff, 0xffffff, 0x78ff95, 0xffd450] },
+    /** Level 6 (day): the same as level 1, by index, so each car has its drawn car's colour. */
+    'level-06': { pick: 'index', colors: [0xff5d5a, 0x5aa1ff, 0xffffff, 0x78ff95, 0xffd450] },
   } as Record<string, { pick: 'seed' | 'index'; colors: number[] }>,
   /**
    * The code-drawn light over the painted ground (painted levels only; the drawn look keeps its own). Every light

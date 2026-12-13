@@ -45,6 +45,11 @@ export interface CrowdOptions {
   ground?: boolean;
   /** The level's size. A group walking its `exit` is removed once every member is fully outside this rect. */
   bounds?: { width: number; height: number };
+  /**
+   * A light band just inside the disc's edge (ART.legibility, painted levels that list it): `width` units wide at
+   * `alpha` white, so the disc reads on light painted ground (a plaza) as well as on the dark road. Visual only.
+   */
+  edge?: { alpha: number; width: number };
 }
 
 /** A group walking its exit stretch out of the level: drawn only, with its own centre and formation heading. */
@@ -115,6 +120,7 @@ export class Crowd {
 
     // Faint disc showing where the player counts as inside the group.
     this.ground = scene.add.circle(this.x, this.y, this.radius, 0xffffff, 0.07).setDepth(4).setVisible(options.ground !== false);
+    if (options.edge && options.ground !== false) this.addEdge(scene, options.edge);
 
     // Marching: a loose two-wide column, offsets in path space (ox across, oy
     // back from the centre). Standing: a sunflower blob with even spacing.
@@ -186,6 +192,38 @@ export class Crowd {
 
   contains(px: number, py: number): boolean {
     return this.active && Math.hypot(px - this.x, py - this.y) <= this.radius;
+  }
+
+  /**
+   * The disc's light edge: a ring covering the last `width` units inside the disc, baked once per size into a canvas
+   * texture (a stroked arc in WebGL shows seams where its segments overlap). It copies the disc's place, alpha and
+   * visibility after every update (the disc's fades are tweens), so no code that moves or fades the disc needs to
+   * know about it.
+   */
+  private addEdge(scene: Phaser.Scene, edge: { alpha: number; width: number }): void {
+    const R = this.radius, res = 2;
+    const key = `crowd-edge:${R}:${edge.width}:${edge.alpha}`;
+    if (!scene.textures.exists(key)) {
+      const size = Math.ceil(2 * R * res);
+      const tex = scene.textures.createCanvas(key, size, size)!;
+      const ctx = tex.getContext();
+      ctx.strokeStyle = `rgba(255,255,255,${edge.alpha})`;
+      ctx.lineWidth = edge.width * res;
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, (R - edge.width / 2) * res, 0, Math.PI * 2);
+      ctx.stroke();
+      tex.refresh();
+    }
+    const ring = scene.add.image(this.x, this.y, key).setDisplaySize(2 * R, 2 * R).setDepth(4);
+    const sync = () => ring.setPosition(this.ground.x, this.ground.y).setAlpha(this.ground.alpha).setVisible(this.ground.visible);
+    sync();
+    scene.events.on(Phaser.Scenes.Events.POST_UPDATE, sync);
+    const stop = () => scene.events.off(Phaser.Scenes.Events.POST_UPDATE, sync);
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
+    this.ground.once(Phaser.GameObjects.Events.DESTROY, () => {
+      stop();
+      ring.destroy();
+    });
   }
 
   update(deltaMs: number): void {

@@ -81,7 +81,10 @@ export class Barricades {
   readonly ghost = new Set<Rect>();
   private factor: number;
 
-  constructor(private scene: Phaser.Scene, data: BarricadeData[], difficulty: Difficulty, private blockers: Rect[]) {
+  /**
+   * `guideAlpha`: the open gap's dashed guide line's alpha (0.45; higher on light painted ground, ART.legibility).
+   */
+  constructor(private scene: Phaser.Scene, data: BarricadeData[], difficulty: Difficulty, private blockers: Rect[], private guideAlpha = 0.45) {
     this.factor = BARRICADES.openFactor[difficulty] ?? 1;
     for (const d of data) this.items.push(this.build(d));
     for (const it of this.items) this.apply(it);
@@ -106,7 +109,7 @@ export class Barricades {
     const warnImage = this.scene.add.image(full.x - TEX_PAD, full.y - TEX_PAD, this.panelTexture(full, d.kind, true)).setOrigin(0).setDepth(9).setAlpha(0.55).setVisible(false);
     // The gap's outline, drawn once: where the bar will be, visible while it is open.
     const guide = this.scene.add.graphics().setDepth(3);
-    guide.lineStyle(2, 0xffd23f, 0.45);
+    guide.lineStyle(2, 0xffd23f, this.guideAlpha);
     for (let k = 0; k < (slidesX ? full.width : full.height); k += 16) {
       if (slidesX) guide.lineBetween(full.x + k, full.y + t / 2, full.x + Math.min(k + 8, full.width), full.y + t / 2);
       else guide.lineBetween(full.x + t / 2, full.y + k, full.x + t / 2, full.y + Math.min(k + 8, full.height));

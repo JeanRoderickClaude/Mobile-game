@@ -33,11 +33,16 @@ export interface CurbEdge {
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.5;
 
-/** Every curb: each edge a sidewalk rect shares with a street rect. Plazas get none. */
+/**
+ * Every curb: each edge a sidewalk or plaza rect shares with a street rect, on the sidewalk's or plaza's side, its
+ * gutter toward the street. So a curb runs only where a real street lies next to it: along a street's sides, and
+ * across the mouth where a street opens into a plaza. Inside a plaza, between a plaza and a sidewalk, and along
+ * two plazas there is none.
+ */
 export function curbEdges(rects: GroundRect[]): CurbEdge[] {
   const out: CurbEdge[] = [];
   for (const s of rects) {
-    if (s.kind !== 'sidewalk') continue;
+    if (s.kind === 'street') continue;
     for (const r of rects) {
       if (r.kind !== 'street') continue;
       const y0 = Math.max(s.y, r.y), y1 = Math.min(s.y + s.height, r.y + r.height);
