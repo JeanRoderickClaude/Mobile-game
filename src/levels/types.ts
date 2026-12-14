@@ -25,9 +25,11 @@ export interface Obstacle extends Rect, Conditional {
    * Optional drawing style. Buildings: "water" draws a harbor basin; it still blocks like a building, so keep it at the
    * level edge. "cityhall" draws city hall's facade (the painted city-hall backdrop over a drawn fallback). Cars:
    * "squad-van" draws a Quiet Squad van. "stall" (buildings) marks a market stall or crate: drawn as a plain building
-   * in the drawn look, and with the painted stall canopy (stallPainter) in a painted level. It blocks like any building.
+   * in the drawn look, and with the painted stall canopy (stallPainter) in a painted level. "fountain" (buildings)
+   * marks a square fountain: drawn as a plain building in the drawn look, and as a stone basin with water
+   * (fountainPainter) in a painted level. Both block like any building.
    */
-  style?: 'water' | 'squad-van' | 'cityhall' | 'stall';
+  style?: 'water' | 'squad-van' | 'cityhall' | 'stall' | 'fountain';
 }
 
 /**

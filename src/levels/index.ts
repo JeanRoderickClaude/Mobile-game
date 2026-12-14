@@ -110,8 +110,8 @@ function validate(level: LevelData, path: string): LevelData {
   });
   if (level.bystanders.length > 0 && !level.trumpet) fail('"bystanders" only come when Pip plays; set "trumpet": true');
   level.obstacles.forEach((o, i) => {
-    const ok = o.style === undefined || ((o.style === 'water' || o.style === 'cityhall' || o.style === 'stall') && o.type === 'building') || (o.style === 'squad-van' && o.type === 'car');
-    if (!ok) fail(`obstacle ${i} "style" must be "water", "cityhall" or "stall" on a building, or "squad-van" on a car`);
+    const ok = o.style === undefined || ((o.style === 'water' || o.style === 'cityhall' || o.style === 'stall' || o.style === 'fountain') && o.type === 'building') || (o.style === 'squad-van' && o.type === 'car');
+    if (!ok) fail(`obstacle ${i} "style" must be "water", "cityhall", "stall" or "fountain" on a building, or "squad-van" on a car`);
   });
   const isPoint = (p: { x: unknown; y: unknown }) => typeof p.x === 'number' && typeof p.y === 'number';
   if (level.night !== undefined) {

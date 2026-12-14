@@ -199,7 +199,8 @@ type ArtLevelData = { id: string; width: number; height: number; ground?: Ground
  * The painted files a level draws, and no others: the tile of each ground kind it has (road on street rects, the
  * sidewalk and plaza tiles), the curb when a sidewalk or plaza meets a street, its roof tile (night tar or the day
  * roof) when it has a plain building, the coping when it has a thin wall, the roof props it places, the car file
- * for parked cars, the van file for the squad van, the water tile for water ground, the stall canopy for stalls,
+ * for parked cars, the van file for the squad van, the water tile for water ground and fountains (with the coping
+ * for their rim), the stall canopy for stalls,
  * and the poster when it has poster spots.
  */
 export function paintedFiles(level: ArtLevelData): (keyof typeof ART_FILES)[] {
@@ -217,6 +218,10 @@ export function paintedFiles(level: ArtLevelData): (keyof typeof ART_FILES)[] {
   if (level.obstacles.some((o) => o.type === 'car' && o.style !== 'squad-van')) keys.add('art-car');
   if (level.obstacles.some((o) => o.type === 'car' && o.style === 'squad-van')) keys.add('art-van');
   if (level.obstacles.some((o) => o.type === 'building' && o.style === 'stall')) keys.add('art-stall');
+  if (level.obstacles.some((o) => o.type === 'building' && o.style === 'fountain')) {
+    keys.add('art-water');
+    keys.add('art-coping');
+  }
   if (level.posters) keys.add('art-poster');
   return [...keys];
 }
@@ -597,7 +602,7 @@ const STALL_PAD = 2;
  * the drawn look's drop shadow, then the canopy multiplied by the stall's colour (mixed with white by
  * `ART.stall.tint`), its long side along the rectangle's long side and stretched onto the whole rectangle, and a thin
  * dark outline on the rectangle's edge. The canopy is plain cloth with one ridge and a hem, so stretching it reads as
- * a longer or squarer tent, not as a distorted picture (level 2's rectangles stretch it from 0.67 to 1.33 times its
+ * a longer or squarer tent, not as a distorted picture (level 2's rectangles stretch it from 0.8 to 1.33 times its
  * own aspect). The collision rectangle is the one in the data, unchanged.
  */
 export function stallPainter(o: Obstacle, index: number, levelId: string) {
@@ -618,6 +623,34 @@ export function stallPainter(o: Obstacle, index: number, levelId: string) {
     });
     g.clear();
     g.lineStyle(s.outlineWidth, s.outlineColor, s.outlineAlpha).strokeRoundedRect(o.x, o.y, o.width, o.height, 2);
+    tex.draw(g, dx, dy).render();
+  };
+}
+
+/**
+ * Paints a square fountain (a building with style "fountain", level 2's square) into the obstacle atlas: the drawn
+ * look's drop shadow, the water tile inside a stone rim (the coping band round all four edges, as on a thin wall),
+ * a thin dark line where the water meets the rim, a faint ripple ring and a small round centre stone drawn in code
+ * (ART.fountain). It fills the obstacle's rectangle exactly; the rectangle still blocks like any building.
+ */
+export function fountainPainter(o: Obstacle, levelId: string) {
+  const f = ART.fountain;
+  return (tex: Phaser.Textures.DynamicTexture, dx: number, dy: number, g: Phaser.GameObjects.Graphics) => {
+    const c = COPING_H;
+    const cx = o.x + o.width / 2, cy = o.y + o.height / 2;
+    g.clear();
+    g.fillStyle(0x000000, 0.25).fillRoundedRect(o.x + 4, o.y + 5, o.width, o.height, 2);
+    tex.draw(g, dx, dy).render();
+    // Water anchored to the world like the harbor's, so the two show the same ripples at the same scale.
+    repeat(tex, leveled(g.scene, 'art-water', levelId), o.x + c + dx, o.y + c + dy, o.width - 2 * c, o.height - 2 * c, { tilePositionX: o.x + c, tilePositionY: o.y + c });
+    copingEdge(tex, leveled(g.scene, 'art-coping', levelId), o.x + dx, o.y + dy, o.width, o.height);
+    g.clear();
+    g.lineStyle(f.innerWidth, f.innerColor, f.innerAlpha).strokeRect(o.x + c + f.innerWidth / 2, o.y + c + f.innerWidth / 2, o.width - 2 * c - f.innerWidth, o.height - 2 * c - f.innerWidth);
+    g.lineStyle(f.rippleWidth, 0xffffff, f.rippleAlpha).strokeCircle(cx, cy, f.rippleRadius);
+    g.fillStyle(0x000000, 0.3).fillCircle(cx + 1.5, cy + 2, f.stoneRadius);
+    g.fillStyle(f.stoneColor, 1).fillCircle(cx, cy, f.stoneRadius);
+    g.fillStyle(0xffffff, 0.35).fillCircle(cx - f.stoneRadius * 0.3, cy - f.stoneRadius * 0.3, f.stoneRadius * 0.45);
+    g.lineStyle(f.stoneOutline, f.innerColor, 0.9).strokeCircle(cx, cy, f.stoneRadius);
     tex.draw(g, dx, dy).render();
   };
 }

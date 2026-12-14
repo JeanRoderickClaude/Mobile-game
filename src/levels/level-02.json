@@ -42,7 +42,7 @@
     {"type": "building", "style": "stall", "x": 330, "y": 1640, "width": 80, "height": 40, "color": "#d9a05b"},
     {"type": "building", "style": "stall", "x": 140, "y": 1460, "width": 70, "height": 40, "color": "#7f9c96"},
     {"type": "building", "style": "stall", "x": 320, "y": 1420, "width": 60, "height": 40, "color": "#a77fb0"},
-    {"type": "building", "style": "stall", "x": 240, "y": 820, "width": 60, "height": 60, "color": "#9aa7b0"}
+    {"type": "building", "style": "fountain", "x": 240, "y": 820, "width": 60, "height": 60, "color": "#9aa7b0"}
   ],
   "officers": [
     {"patrol": [{"x": 120, "y": 1880}, {"x": 420, "y": 1880}], "mode": "pingpong", "speed": 55, "pauseMs": 800, "visionRange": 190, "visionAngle": 55},

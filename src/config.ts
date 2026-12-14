@@ -559,6 +559,8 @@ export const ART = {
       car: { lift: 36, gain: 1.7 },
       water: { lift: 12, gain: 2.2 },
       stall: { lift: 36, gain: 1 },
+      /** The fountain's rim (the coping band), as level 6's thin walls. */
+      coping: { lift: 60, gain: 1 },
     },
   } as Record<string, Record<ArtSurface, ArtLevel>>,
   /**
@@ -578,7 +580,7 @@ export const ART = {
     /** Level 7: as level 6. */
     'level-07': { ...NIGHT_ART_WARM, plaza: 8, coping: 8, roof: 2, props: 14 },
     /** Level 2: as level 6; the water moves the other way (cooler: red down, green and blue up), toward the drawn blue. */
-    'level-02': { ...NIGHT_ART_WARM, plaza: 8, roof: 2, props: 14, water: -25 },
+    'level-02': { ...NIGHT_ART_WARM, plaza: 8, coping: 8, roof: 2, props: 14, water: -25 },
   } as Record<string, Partial<Record<ArtSurface, number>>>,
   /**
    * Roof tint per level id, 0 to 1: each painted roof is multiplied (like a parked car's tint) by its building's
@@ -632,6 +634,15 @@ export const ART = {
    * onto its rectangle (the canopy's long side along the rectangle's long side), multiplied by its own colour mixed
    * with white by `tint` (1: the full colour), with a dark outline on the rectangle's edge as the vehicles have.
    */
+  /**
+   * The square fountain (a building with style "fountain", level 2): the water tile inside a rim of the coping band,
+   * a thin dark line round the water's edge, a faint ripple ring and a small round centre stone, all in its rectangle.
+   */
+  fountain: {
+    innerWidth: 1.5, innerColor: 0x0a1018, innerAlpha: 0.6,
+    rippleRadius: 15, rippleWidth: 1.25, rippleAlpha: 0.22,
+    stoneRadius: 7, stoneColor: 0xb3a78e, stoneOutline: 1.25,
+  },
   stall: { tint: 0.92, outlineWidth: 1.25, outlineColor: 0x07080d, outlineAlpha: 0.8 },
   /**
    * The quay edge of painted harbor water (ground rects of kind "water"): drawn in code inside the water, along every

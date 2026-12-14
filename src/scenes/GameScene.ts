@@ -28,7 +28,7 @@ import { slideAxis } from '../systems/geometry';
 import { drawObstacle, paintStreet } from '../systems/street';
 import { Noir } from '../systems/noir';
 import { bakeAtlas, type BakeItem } from '../systems/bake';
-import { bakeGround, drawGroundDebug, loadPaintedArt, paintedArtReady, posterTexture, roofPainter, stallPainter, vehiclePainter, wantsGroundDebug, wantsPainted } from '../systems/painted';
+import { bakeGround, drawGroundDebug, loadPaintedArt, paintedArtReady, posterTexture, fountainPainter, roofPainter, stallPainter, vehiclePainter, wantsGroundDebug, wantsPainted } from '../systems/painted';
 import { Bar } from '../ui/bar';
 import { HintCard, hintRing } from '../ui/hintCard';
 import { Atmosphere } from '../systems/atmosphere';
@@ -358,7 +358,7 @@ export class GameScene extends Phaser.Scene {
       const roof = painted && fx('roofs') && o.type === 'building';
       items.push({
         x: o.x, y: o.y, width: o.width + 5, height: o.height + 6, draw: (g) => drawObstacle(g, o, i),
-        paint: roof && !o.style ? roofPainter(o, i, roofProps, this.level.id) : roof && o.style === 'stall' ? stallPainter(o, i, this.level.id) : undefined,
+        paint: roof && !o.style ? roofPainter(o, i, roofProps, this.level.id) : roof && o.style === 'stall' ? stallPainter(o, i, this.level.id) : roof && o.style === 'fountain' ? fountainPainter(o, this.level.id) : undefined,
       });
     });
     for (const l of this.level.night?.lights ?? []) items.push({ x: l.x - 6, y: l.y - 6, width: 12, height: 12, draw: (g) => this.paintLampPost(g, l) });
