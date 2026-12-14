@@ -42,7 +42,11 @@ export class SecurityCamera {
   private lampKey = '';
   readonly objects: Phaser.GameObjects.GameObject[];
 
-  constructor(scene: Phaser.Scene, data: CameraData) {
+  /**
+   * `coneAlpha` multiplies the cone's fill and scan arc alpha (ART.legibility, painted levels that list it): on a light
+   * painted plaza the thin cyan fill reads weaker than on the drawn dark road. 1 (the default) is the drawn look.
+   */
+  constructor(scene: Phaser.Scene, data: CameraData, private coneAlpha = 1) {
     this.data = data;
     this.x = data.x;
     this.y = data.y;
@@ -143,7 +147,8 @@ export class SecurityCamera {
       pts.push(this.x + dx * d, this.y + dy * d);
     }
     // A thin fill with a crisp outline and scan lines across it: officers' cones are a soft yellow fill with no edge.
-    const fillAlpha = flash === 0 ? 0.08 : 0.14 + alert * 0.16;
+    // coneAlpha (painted level 7) strengthens the sweep; the cap keeps the alarm flash at the drawn look's 0.30.
+    const fillAlpha = Math.min(0.3, (flash === 0 ? 0.08 : 0.14 + alert * 0.16) * this.coneAlpha);
     g.fillStyle(color, fillAlpha);
     g.beginPath();
     g.moveTo(this.x, this.y);
@@ -153,7 +158,7 @@ export class SecurityCamera {
     g.lineStyle(2, color, flash === 0 ? 0.35 : 0.85);
     g.strokePath();
     // Two scan arcs at a third and two thirds of the reach, cut where the walls cut the cone.
-    g.lineStyle(1.5, color, 0.45);
+    g.lineStyle(1.5, color, Math.min(1, 0.45 * this.coneAlpha));
     for (const f of [0.38, 0.7]) {
       g.beginPath();
       let pen = false;

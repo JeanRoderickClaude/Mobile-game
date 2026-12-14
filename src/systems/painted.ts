@@ -185,8 +185,35 @@ export function drawGroundDebug(scene: Phaser.Scene, level: { width: number; hei
   });
 }
 
-export function loadPaintedArt(scene: Phaser.Scene): void {
-  for (const [key, file] of Object.entries(ART_FILES)) if (!scene.textures.exists(key)) scene.load.image(key, BASE + artFile(file));
+/** What paintedFiles reads from a level: its size, ground, obstacles, roof props and posters. */
+type ArtLevelData = { id: string; width: number; height: number; ground?: GroundRect[]; obstacles: Obstacle[]; roofProps?: RoofPropData[]; posters?: unknown };
+
+/**
+ * The painted files a level draws, and no others: the tile of each ground kind it has (road on street rects, the
+ * sidewalk and plaza tiles), the curb when a sidewalk or plaza meets a street, its roof tile (night tar or the day
+ * roof) when it has a plain building, the coping when it has a thin wall, the roof props it places, the car file
+ * for parked cars, the van file for the squad van, and the poster when it has poster spots.
+ */
+export function paintedFiles(level: ArtLevelData): (keyof typeof ART_FILES)[] {
+  const keys = new Set<keyof typeof ART_FILES>();
+  const rects = groundRects(level);
+  if (rects.some((r) => r.kind === 'street')) keys.add('art-road');
+  if (rects.some((r) => r.kind === 'sidewalk')) keys.add('art-sidewalk');
+  if (rects.some((r) => r.kind === 'plaza')) keys.add('art-plaza');
+  if (curbEdges(rects).length) keys.add('art-curb');
+  const roofs = level.obstacles.filter((o) => o.type === 'building' && !o.style);
+  if (roofs.length) keys.add(ART.roofTile[level.id] === 'day' ? 'art-roof-day' : 'art-roof');
+  if (roofs.some((o) => isThinWall(o, level.id))) keys.add('art-coping');
+  for (const p of level.roofProps ?? []) keys.add(p.kind === 'vent' ? 'art-vent' : 'art-ac-unit');
+  if (level.obstacles.some((o) => o.type === 'car' && o.style !== 'squad-van')) keys.add('art-car');
+  if (level.obstacles.some((o) => o.type === 'car' && o.style === 'squad-van')) keys.add('art-van');
+  if (level.posters) keys.add('art-poster');
+  return [...keys];
+}
+
+/** Queues the level's painted files (paintedFiles) at the loaded density, skipping any already in the cache. */
+export function loadPaintedArt(scene: Phaser.Scene, level: ArtLevelData): void {
+  for (const key of paintedFiles(level)) if (!scene.textures.exists(key)) scene.load.image(key, BASE + artFile(ART_FILES[key]));
 }
 
 /** The planted poster's texture (props/poster.webp with its ART.levels step), for StandSpots. */
@@ -194,9 +221,9 @@ export function posterTexture(scene: Phaser.Scene, levelId: string): string {
   return leveled(scene, 'art-poster', levelId);
 }
 
-/** Every file loaded (a failed load leaves the drawn look). */
-export function paintedArtReady(scene: Phaser.Scene): boolean {
-  return Object.keys(ART_FILES).every((k) => scene.textures.exists(k));
+/** Every file the level draws loaded (a failed load leaves the drawn look). */
+export function paintedArtReady(scene: Phaser.Scene, level: ArtLevelData): boolean {
+  return paintedFiles(level).every((k) => scene.textures.exists(k));
 }
 
 /**
@@ -220,10 +247,11 @@ export function bakeGround(scene: Phaser.Scene, level: StreetLevel & { id: strin
   const walks = rects.filter((r) => r.kind === 'sidewalk');
   const plazas = rects.filter((r) => r.kind === 'plaza');
   const curbs = curbEdges(rects);
-  const road = leveled(scene, 'art-road', level.id);
-  const walk = leveled(scene, 'art-sidewalk', level.id);
-  const curb = leveled(scene, 'art-curb', level.id);
-  const plaza = plazas.length ? leveled(scene, 'art-plaza', level.id) : walk;
+  // Only the files the level uses are loaded (paintedFiles), so each is levelled only when its surface is there.
+  const road = streets.length ? leveled(scene, 'art-road', level.id) : '';
+  const walk = walks.length ? leveled(scene, 'art-sidewalk', level.id) : '';
+  const curb = curbs.length ? leveled(scene, 'art-curb', level.id) : '';
+  const plaza = plazas.length ? leveled(scene, 'art-plaza', level.id) : '';
   const images: Phaser.GameObjects.Image[] = [];
   for (let top = 0, n = 0; top < height; top += CHUNK_H, n++) {
     const h = Math.min(CHUNK_H, height - top);

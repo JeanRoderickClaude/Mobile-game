@@ -328,7 +328,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   preload(): void {
-    if (wantsPainted(this.level)) loadPaintedArt(this);
+    if (wantsPainted(this.level)) loadPaintedArt(this, this.level);
     if (this.level.obstacles.some((o) => o.style === 'cityhall') && !this.textures.exists(CITY_HALL_KEY)) this.load.image(CITY_HALL_KEY, CITY_HALL_URL);
   }
 
@@ -340,7 +340,7 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.setBounds(0, 0, width, height);
 
     // Painted art (ART.painted, unless ?art=old or a file failed to load): tiled ground and painted roofs.
-    const painted = wantsPainted(this.level) && paintedArtReady(this);
+    const painted = wantsPainted(this.level) && paintedArtReady(this, this.level);
     this.drawStreet(painted);
     // Buildings, cars and lamp posts: baked once into one small atlas, each shown as an image where it stands.
     const roofProps = this.level.roofProps ?? [];
@@ -357,16 +357,17 @@ export class GameScene extends Phaser.Scene {
     for (const l of this.level.night?.lights ?? []) items.push({ x: l.x - 6, y: l.y - 6, width: 12, height: 12, draw: (g) => this.paintLampPost(g, l) });
     bakeAtlas(this, 'obstacles', 10, items);
     for (const o of this.level.obstacles) if (o.style === 'cityhall') this.layFacade(o);
-    this.spots = new StandSpots(this, this.level.posters?.spots ?? [], this.level.tags ?? [], painted ? posterTexture(this, this.level.id) : undefined);
+    this.spots = new StandSpots(this, this.level.posters?.spots ?? [], this.level.tags ?? [], painted && this.level.posters ? posterTexture(this, this.level.id) : undefined);
     if (this.level.posters || this.level.dossiers?.length) this.gate = this.buildGate();
 
     const rangeFactor = DIFFICULTIES[this.difficulty].visionRangeFactor;
     this.officers = this.level.officers.map((d) => new PoliceOfficer(this, { ...d, visionRange: d.visionRange * rangeFactor }));
-    this.secCams = (this.level.cameras ?? []).map((d) => new SecurityCamera(this, d));
+    // Painted levels listed in ART.legibility: the hiding disc gets a light edge, the open bars' guide and the
+    // security cameras' cones more alpha.
+    const legible = painted ? ART.legibility[this.level.id] : undefined;
+    this.secCams = (this.level.cameras ?? []).map((d) => new SecurityCamera(this, d, legible?.cameraConeAlpha));
     if (this.level.dossiers?.length) this.dossiers = new Dossiers(this, this.level.dossiers);
 
-    // Painted levels listed in ART.legibility: the hiding disc gets a light edge, the open bars' guide more alpha.
-    const legible = painted ? ART.legibility[this.level.id] : undefined;
     this.crowds = (this.level.crowds ?? []).map((d) => new Crowd(this, d, { bounds: this.level, edge: legible?.discEdge }));
 
     // Coins already picked up before the checkpoint this run restarts at are not placed again.

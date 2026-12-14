@@ -19,7 +19,6 @@ const RAIN = 0xbcd6ff;
 const RAIN_DROPS = 70;
 const RAIN_TILT = Math.atan(0.16); // the streak leans with the wind: 0.16 across for every 1 down
 const RAIN_STRETCH = Math.sqrt(1 + 0.16 * 0.16);
-const SETTLE_MS = 1600; // a won zone takes this long to finish colouring, then the reflections are redrawn once more
 
 /** A painted-mode light image whose tint follows the ground under it (cold on gray, warm on coloured). */
 interface Toned {
@@ -44,8 +43,10 @@ export class Atmosphere {
   private rain: Phaser.GameObjects.Image[] = [];
   private drops: Drop[] = [];
   private revision = -1;
-  private settleAt = 0;
-  private clock = 0;
+  /** Noir.settled when last drawn: a zone that finished its colour fill since then needs the wash and warm tints. */
+  private settled = -1;
+  /** How many coloured zones the last redraw washed (read by checks). */
+  washed = 0;
   /** Painted levels: the soft lights as images of one gradient texture, made once; only their tints change. */
   private toned: Toned[] = [];
   private lightKey = '';
@@ -128,13 +129,11 @@ export class Atmosphere {
   }
 
   update(deltaMs: number): void {
-    this.clock += deltaMs;
-    if (this.noir.revision !== this.revision) {
+    // A zone that turned colour (revision) or finished its fill (settled) this frame: redraw now, so the wash and
+    // the warm reflections appear in the same frame the grade shows the zone fully coloured.
+    if (this.noir.revision !== this.revision || this.noir.settled !== this.settled) {
       this.revision = this.noir.revision;
-      this.settleAt = this.clock + SETTLE_MS;
-      this.redraw();
-    } else if (this.settleAt > 0 && this.clock >= this.settleAt) {
-      this.settleAt = 0;
+      this.settled = this.noir.settled;
       this.redraw();
     }
     if (this.rain.length) this.updateRain(deltaMs);
@@ -193,7 +192,9 @@ export class Atmosphere {
 
   /** The golden grade: a warm additive wash over every fully coloured zone, strongest at the top of each. */
   private drawWash(glow: Phaser.GameObjects.Graphics): void {
-    for (const z of this.noir.coloredZones()) {
+    const zones = this.noir.coloredZones();
+    this.washed = zones.length;
+    for (const z of zones) {
       const bands = 10;
       for (let i = 0; i < bands; i++) {
         const y0 = Math.round(z.y + (z.height * i) / bands);

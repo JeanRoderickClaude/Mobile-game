@@ -6,6 +6,11 @@ import { NAV_MARGIN } from '../systems/nav';
 import { groundProblem } from './ground';
 import { MODIFIER_FACTORS, type LevelData, type MarchingCrowdData, type Point } from './types';
 
+/** A roof prop's distance from a camera's lens beyond its half size: the bracket's 18 units into the wall, the housing round the lens and a margin. */
+const CAMERA_MOUNT_CLEAR = 30;
+/** A roof prop keeps this far from every neon box (the tube's halo reaches past its box). */
+const NEON_CLEAR = 10;
+
 // Every JSON file in this folder is a level. They are played in file-name
 // order, so adding "level-02.json" adds a level without code changes.
 const modules = import.meta.glob<LevelData>('./*.json', { eager: true, import: 'default' });
@@ -203,6 +208,15 @@ function validate(level: LevelData, path: string): LevelData {
       if (r.kind !== 'vent' && Math.min(roof!.width, roof!.height) < ART.thinWall.ventsOnlyUnder) fail(`roofProps ${i} is on a roof under ${ART.thinWall.ventsOnlyUnder} units wide: only vents fit there`);
       // Away from posters: no prop within 70 of a poster spot, whose mark is drawn on the wall next to it.
       for (const s of level.posters?.spots ?? []) if (Math.hypot(s.x - r.x, s.y - r.y) < 70 + half) fail(`roofProps ${i} is too close to a poster spot`);
+      // Clear of the cameras: no prop under a camera's mount (its bracket runs from the lens about 18 units into the
+      // wall) or at its cone's origin (the lens, where the housing sits), so a roof prop never covers either.
+      for (const [j, c] of (level.cameras ?? []).entries()) {
+        if (Math.hypot(c.x - r.x, c.y - r.y) < CAMERA_MOUNT_CLEAR + half) fail(`roofProps ${i} is under camera ${j}'s mount or at its cone's origin (keep ${CAMERA_MOUNT_CLEAR} units plus the prop's half size from ${c.x},${c.y})`);
+      }
+      // Clear of neon boxes on the wall edge, grown by NEON_CLEAR.
+      for (const [j, n] of (level.neon ?? []).entries()) {
+        if (r.x + half > n.x - NEON_CLEAR && r.x - half < n.x + n.width + NEON_CLEAR && r.y + half > n.y - NEON_CLEAR && r.y - half < n.y + n.height + NEON_CLEAR) fail(`roofProps ${i} is under neon ${j}`);
+      }
     });
   }
   if (level.ground !== undefined) {

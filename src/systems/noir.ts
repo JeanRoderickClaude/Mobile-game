@@ -47,6 +47,11 @@ export class Noir {
   private beamGfx: Phaser.GameObjects.Graphics | null = null;
   /** Counts zones that have turned colour, so the atmosphere (reflections, windows) redraws when the ground changes. */
   revision = 0;
+  /**
+   * Counts zones whose colour fill has completed (spread reached 1), raised in the frame it completes, so the
+   * atmosphere redraws the golden wash in that same frame (it runs after this update).
+   */
+  settled = 0;
   /** What the last frame needed: gray only, gray and colour together, or colour only. */
   mode: 'gray' | 'mixed' | 'color' = 'gray';
 
@@ -160,7 +165,10 @@ export class Noir {
     this.aura = Phaser.Math.Clamp(this.aura + deltaMs / (playing ? NOIR_AURA_GROW_MS : -NOIR_AURA_FADE_MS), 0, 1);
     for (const z of this.zones) {
       if (z.colored) {
-        z.spread = Math.min(1, z.spread + deltaMs / NOIR_SPREAD_MS);
+        if (z.spread < 1) {
+          z.spread = Math.min(1, z.spread + deltaMs / NOIR_SPREAD_MS);
+          if (z.spread >= 1) this.settled++;
+        }
         continue;
       }
       if (playing && inside(z, sound.x, sound.y) && (z.left -= deltaMs) <= 0) {

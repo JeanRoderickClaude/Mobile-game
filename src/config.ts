@@ -482,7 +482,7 @@ const NIGHT_ART_LEVELS: Record<ArtSurface, ArtLevel> = {
 const NIGHT_ART_WARM: Partial<Record<ArtSurface, number>> = { road: 6, sidewalk: 8, curb: 8, roof: 28, props: 28 };
 
 export const ART = {
-  painted: ['level-01', 'level-03', 'level-06'] as readonly string[],
+  painted: ['level-01', 'level-03', 'level-06', 'level-07'] as readonly string[],
   /**
    * Levels for the painted art, per level id, applied once to each loaded file before it is laid: out = in * gain +
    * lift, per colour channel in 0..255, clamped. Each level's values bring its in-game gray to the drawn look's
@@ -524,6 +524,21 @@ export const ART = {
       props: { lift: 70, gain: 1 },
       car: { lift: 36, gain: 1.7 },
     },
+    /**
+     * Level 7 (Felton Heights, by day): road, sidewalk, curb and cars as levels 1 and 6; the plaza as level 6. Roofs
+     * use the day tile multiplied by 0.9 of each tower's own gray (`roofTint`), so the four tower grays stay apart.
+     */
+    'level-07': {
+      ...NIGHT_ART_LEVELS,
+      road: { lift: 27, gain: 1 },
+      sidewalk: { lift: 83, gain: 1 },
+      plaza: { lift: 34, gain: 1 },
+      curb: { lift: 57, gain: 1 },
+      coping: { lift: 60, gain: 1 },
+      roof: { lift: 82, gain: 1 },
+      props: { lift: 70, gain: 1 },
+      car: { lift: 36, gain: 1.7 },
+    },
   } as Record<string, Record<ArtSurface, ArtLevel>>,
   /**
    * Warm grade for colour zones, per level id and painted surface: each pixel of the file moves by `shift` (0..255
@@ -539,6 +554,8 @@ export const ART = {
     'level-01': { ...NIGHT_ART_WARM, roof: 2, props: 14 },
     /** Level 6: as level 1, and the plaza and coping by 8 like the sidewalk. */
     'level-06': { ...NIGHT_ART_WARM, plaza: 8, coping: 8, roof: 2, props: 14 },
+    /** Level 7: as level 6. */
+    'level-07': { ...NIGHT_ART_WARM, plaza: 8, coping: 8, roof: 2, props: 14 },
   } as Record<string, Partial<Record<ArtSurface, number>>>,
   /**
    * Roof tint per level id, 0 to 1: each painted roof is multiplied (like a parked car's tint) by its building's
@@ -548,6 +565,7 @@ export const ART = {
   roofTint: {
     'level-01': 0.9,
     'level-06': 0.9,
+    'level-07': 0.95,
   } as Record<string, number>,
   /**
    * The roof tile per level id: 'tar' (tiles/roof-tar.webp, the dark night membrane, the default) or 'day'
@@ -562,7 +580,7 @@ export const ART = {
    * enforces it.
    */
   thinWall: {
-    coping: { 'level-06': 60 } as Record<string, number>,
+    coping: { 'level-06': 60, 'level-07': 60 } as Record<string, number>,
     ventsOnlyUnder: 50,
   },
   /**
@@ -573,10 +591,12 @@ export const ART = {
    */
   legibility: {
     'level-06': { discEdge: { alpha: 0.07, width: 12 }, guideAlpha: 0.85 },
-  } as Record<string, { discEdge?: { alpha: number; width: number }; guideAlpha?: number }>,
+    'level-07': { discEdge: { alpha: 0.07, width: 12 }, cameraConeAlpha: 1.8 },
+  } as Record<string, { discEdge?: { alpha: number; width: number }; guideAlpha?: number; cameraConeAlpha?: number }>,
   roofTile: {
     'level-01': 'day',
     'level-06': 'day',
+    'level-07': 'day',
   } as Record<string, 'tar' | 'day'>,
   /**
    * Parked car colours per level id. The car file is neutral gray and each car multiplies it by one colour of its
@@ -594,6 +614,8 @@ export const ART = {
     'level-01': { pick: 'index', colors: [0xff5d5a, 0x5aa1ff, 0xffffff, 0x78ff95, 0xffd450] },
     /** Level 6 (day): the same as level 1, by index, so each car has its drawn car's colour. */
     'level-06': { pick: 'index', colors: [0xff5d5a, 0x5aa1ff, 0xffffff, 0x78ff95, 0xffd450] },
+    /** Level 7 (day): the same as level 1, by index. */
+    'level-07': { pick: 'index', colors: [0xff5d5a, 0x5aa1ff, 0xffffff, 0x78ff95, 0xffd450] },
   } as Record<string, { pick: 'seed' | 'index'; colors: number[] }>,
   /**
    * The code-drawn light over the painted ground (painted levels only; the drawn look keeps its own). Every light
