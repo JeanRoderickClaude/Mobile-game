@@ -475,9 +475,9 @@
     "start": "color"
    },
    {
-    "x": 110,
+    "x": 0,
     "y": 1980,
-    "width": 320,
+    "width": 540,
     "height": 460,
     "start": "gray",
     "musicMs": 4000
