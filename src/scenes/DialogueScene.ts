@@ -428,7 +428,7 @@ function drawStage(scene: Phaser.Scene, stage: StageName): Phaser.GameObjects.Co
     g.fillTriangle(250, 330, 390, 330, 370, 352).fillRect(250, 318, 140, 12).fillRect(300, 250, 5, 70); // fishing boat
     g.fillTriangle(305, 255, 305, 310, 350, 310);
     g.fillTriangle(420, 345, 520, 345, 505, 362).fillRect(420, 336, 100, 9); // rowing boat
-    g.fillStyle(0x6b4f35, 1).fillRect(0, 392, w, STAGE_H - 392); // wooden quay
+    g.fillStyle(0x6b4f35, 1).fillRect(0, 392, w, STAGE_H - 392); // wooden pier
     g.fillStyle(0x5a4230, 1);
     for (let x = 0; x < w; x += 36) g.fillRect(x, 392, 3, STAGE_H - 392);
     g.fillStyle(0x2a2a2a, 1).fillRoundedRect(28, 372, 22, 26, 6).fillRoundedRect(498, 372, 22, 26, 6); // bollards
