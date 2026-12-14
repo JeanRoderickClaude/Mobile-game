@@ -45,6 +45,12 @@ export class PoliceOfficer {
 
   /** Bumped by GameScene whenever a moving barricade changes what blocks sight (cones are redrawn). */
   static sightVersion = 0;
+  /**
+   * Multiplies the cone's fill alpha (ART.legibility coneAlpha, painted levels that list it; 1 elsewhere): on the
+   * lighter painted ground of level 4 the pale beam lifts the ground less than on the drawn look's dark road. Set by
+   * GameScene per level. Drawing only: sight never reads it.
+   */
+  static coneAlpha = 1;
 
   /** Chase and search values of the difficulty, set by GameScene. */
   static rules = { chaseSpeed: 160, searchMs: 8000, closeRange: 55, reactMs: 300, joinMs: 900 };
@@ -605,14 +611,15 @@ export class PoliceOfficer {
       g.closePath();
       g.fillPath();
     };
+    const k = PoliceOfficer.coneAlpha;
     if (!sight.night) {
-      polygon(Infinity, 0.28 + alert * 0.2);
+      polygon(Infinity, (0.28 + alert * 0.2) * k);
       return;
     }
     // A flashlight: the whole beam is where a lit player is spotted, the bright
     // inner part where a player in the dark is spotted.
-    polygon(Infinity, 0.16 + alert * 0.15);
-    polygon(this.data.visionRange * sight.darkFactor, 0.3 + alert * 0.2);
+    polygon(Infinity, (0.16 + alert * 0.15) * k);
+    polygon(this.data.visionRange * sight.darkFactor, (0.3 + alert * 0.2) * k);
   }
 
   private advanceTarget(): void {

@@ -374,6 +374,7 @@ export class GameScene extends Phaser.Scene {
     // Painted levels listed in ART.legibility: the hiding disc gets a light edge, the open bars' guide and the
     // security cameras' cones more alpha.
     const legible = painted && fx('legibility') ? ART.legibility[this.level.id] : undefined;
+    PoliceOfficer.coneAlpha = legible?.coneAlpha ?? 1;
     this.secCams = (this.level.cameras ?? []).map((d) => new SecurityCamera(this, d, legible?.cameraConeAlpha));
     if (this.level.dossiers?.length) this.dossiers = new Dossiers(this, this.level.dossiers);
 

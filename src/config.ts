@@ -485,7 +485,7 @@ const NIGHT_ART_LEVELS: Record<ArtSurface, ArtLevel> = {
 const NIGHT_ART_WARM: Partial<Record<ArtSurface, number>> = { road: 6, sidewalk: 8, curb: 8, roof: 28, props: 28 };
 
 export const ART = {
-  painted: ['level-01', 'level-02', 'level-03', 'level-06', 'level-07'] as readonly string[],
+  painted: ['level-01', 'level-02', 'level-03', 'level-04', 'level-06', 'level-07'] as readonly string[],
   /**
    * Levels for the painted art, per level id, applied once to each loaded file before it is laid: out = in * gain +
    * lift, per colour channel in 0..255, clamped. Each level's values bring its in-game gray to the drawn look's
@@ -562,6 +562,21 @@ export const ART = {
       /** The fountain's rim (the coping band), as level 6's thin walls. */
       coping: { lift: 60, gain: 1 },
     },
+    /**
+     * Level 4 (Harbor Back Streets, night): curb, roof, props and cars as level 3. The road (the middle street and the
+     * cross streets) and the sidewalk (the paved side alleys, lanes and nooks) are lifted more than level 3's, so the
+     * navy officers read at least as well as on the drawn look's light side bands. The plaza tile (the two open squares)
+     * and the harbor water, until now only used by day, get night values: the plaza between the night road and
+     * sidewalk, the water a little below the dark road, as a harbor reads at night (see Painted night look, level 4,
+     * in CLAUDE.md).
+     */
+    'level-04': {
+      ...NIGHT_ART_LEVELS,
+      road: { lift: 44, gain: 1 },
+      sidewalk: { lift: 96, gain: 1 },
+      plaza: { lift: 46, gain: 1 },
+      water: { lift: 10, gain: 1.6 },
+    },
   } as Record<string, Record<ArtSurface, ArtLevel>>,
   /**
    * Warm grade for colour zones, per level id and painted surface: each pixel of the file moves by `shift` (0..255
@@ -581,6 +596,8 @@ export const ART = {
     'level-07': { ...NIGHT_ART_WARM, plaza: 8, coping: 8, roof: 2, props: 14 },
     /** Level 2: as level 6; the water moves the other way (cooler: red down, green and blue up), toward the drawn blue. */
     'level-02': { ...NIGHT_ART_WARM, plaza: 8, coping: 8, roof: 2, props: 14, water: -25 },
+    /** Level 4: level 3's, the plaza by 8 like the sidewalk and the water cooler, as level 2's. */
+    'level-04': { ...NIGHT_ART_WARM, plaza: 8, water: -25 },
   } as Record<string, Partial<Record<ArtSurface, number>>>,
   /**
    * Roof tint per level id, 0 to 1: each painted roof is multiplied (like a parked car's tint) by its building's
@@ -615,14 +632,17 @@ export const ART = {
    * bars' yellow guide lose contrast there: `discEdge` adds a light band just inside each crowd's disc, `guideAlpha`
    * raises the guide's alpha (0.45 in the drawn look). Level 7's plazas do the same to the thin cyan camera cones:
    * `cameraConeAlpha` multiplies their fill and scan arcs (fill capped at 0.3). Level 2's bystanders gather on the
-   * plaza in the pier and the square: `gatherEdge` gives the gathered group's disc the same light band. Measured in
-   * CLAUDE.md (Painted day look, levels 2, 6 and 7).
+   * plaza in the pier and the square: `gatherEdge` gives the gathered group's disc the same light band. Level 4 at
+   * night: its alleys, squares and the top are lighter than the drawn road they replace, so the officers' pale
+   * flashlight beams and the hiding discs lift the ground less: `coneAlpha` multiplies the officers' cone fill and
+   * `discEdge` adds level 6's light band to the crowds' discs. Measured in CLAUDE.md (Painted day look, levels 2, 6 and 7; Painted night look, level 4).
    */
   legibility: {
     'level-06': { discEdge: { alpha: 0.07, width: 12 }, guideAlpha: 0.85 },
     'level-07': { discEdge: { alpha: 0.07, width: 12 }, cameraConeAlpha: 1.8 },
     'level-02': { gatherEdge: { alpha: 0.07, width: 12 } },
-  } as Record<string, { discEdge?: { alpha: number; width: number }; gatherEdge?: { alpha: number; width: number }; guideAlpha?: number; cameraConeAlpha?: number }>,
+    'level-04': { discEdge: { alpha: 0.07, width: 12 }, coneAlpha: 1.6 },
+  } as Record<string, { discEdge?: { alpha: number; width: number }; gatherEdge?: { alpha: number; width: number }; guideAlpha?: number; cameraConeAlpha?: number; coneAlpha?: number }>,
   roofTile: {
     'level-01': 'day',
     'level-06': 'day',
