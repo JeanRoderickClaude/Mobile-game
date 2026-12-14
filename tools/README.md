@@ -223,3 +223,7 @@ Dialogue, cast names, level labels, hint cards, item names and difficulty names 
 ## process-art.mjs (npm run art)
 
 Not a balance tool: turns the painted sources in `art-source/` into the game files in `public/art/` and prints a report per file (size, luminance, the 2x2 seam check for tiles, the curb rows and joints it found, the props' trimmed size). Deterministic; see "Painted art pipeline" in `CLAUDE.md`.
+
+## front-reach.mjs
+
+`node tools/front-reach.mjs` draws every front-view outfit, hat, sign and hairstyle on the default look over a green screen and measures how far it reaches left, right and up from the feet (units). It fails when a part reaches further than `FRONT_REACH` in `src/entities/cosmetics.ts` lists; the dialogue stage uses that table to keep characters apart. `--all` prints every part, not only those wider or taller than the plain body.

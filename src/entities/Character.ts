@@ -4,6 +4,7 @@ import { addFigure, type Figure, type Pose } from '../systems/motion';
 import { BODIES, DEFAULT_LOOK, FRONT, HAIR_COLORS, HAIRSTYLES, HATS, OUTFITS, SIGNS, type PlayerLook } from './cosmetics';
 import { INK, inkify } from './ink';
 import { bakeRes } from '../systems/renderScale';
+import { PIP_ART, paintedPipLayers, paintedPipReady, pipKey } from './paintedPip';
 
 /**
  * A protestor: the player or a crowd member. Drawn from stacked layers so each
@@ -41,6 +42,11 @@ export interface CharacterOptions {
   animated?: boolean;
   /** "top" (default) for the game, "front" for full body facing the viewer. */
   view?: 'top' | 'front';
+  /**
+   * Front view only: this is Pip, so a look whose every part has painted art shows the painted Pip
+   * (entities/paintedPip.ts) instead of the drawn layers, whole, never mixed.
+   */
+  pip?: boolean;
 }
 
 const OUTLINE_TOP = 1.25; // outline thickness in authored units, top-down
@@ -73,6 +79,9 @@ export class Character extends Phaser.GameObjects.Container implements Figure {
   private trumpetOn = false;
   private pulseAt = -Infinity;
   private tint: number | null = null;
+  /** The painted Pip's four layer images (base, outfit, hair, hat), front view with `pip` only. */
+  private pipImages: Phaser.GameObjects.Image[] = [];
+  private painted = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number, look: PlayerLook = DEFAULT_LOOK, options: CharacterOptions = {}) {
     super(scene, x, y);
@@ -111,6 +120,15 @@ export class Character extends Phaser.GameObjects.Container implements Figure {
     this.redrawHat();
     if (this.front) {
       this.add([this.signLayer, this.bodyLayer, this.outfitLayer, this.hairBackLayer, this.headLayer, this.hairLayer, this.hatLayer]);
+      if (options.pip && paintedPipReady(scene.textures)) {
+        this.pipImages = [0, 1, 2, 3].map(() =>
+          new Phaser.GameObjects.Image(scene, 0, 0, pipKey('base'))
+            .setOrigin(PIP_ART.originX, PIP_ART.originY)
+            .setDisplaySize(PIP_ART.width, PIP_ART.height),
+        );
+        this.add(this.pipImages);
+        this.updatePainted();
+      }
     } else if (options.baked || this.animated) {
       // Created after the layers are drawn, so the first bake sees every layer.
       this.image = new Phaser.GameObjects.Image(scene, 0, 0, '__DEFAULT').setScale(1 / BAKE_RES);
@@ -343,8 +361,27 @@ export class Character extends Phaser.GameObjects.Container implements Figure {
     return this;
   }
 
+  /** True while the painted Pip is shown instead of the drawn layers. */
+  isPainted(): boolean {
+    return this.painted;
+  }
+
+  /** Front view with `pip`: shows the painted layers when the whole look has painted art, else the drawn layers. */
+  private updatePainted(): void {
+    if (!this.pipImages.length) return;
+    const layers = paintedPipLayers(this.look);
+    this.painted = layers !== null;
+    this.pipImages.forEach((img, i) => {
+      const layer = layers?.[i];
+      img.setVisible(!!layer);
+      if (layer) img.setTexture(pipKey(layer)).setDisplaySize(PIP_ART.width, PIP_ART.height);
+    });
+    for (const g of [this.signLayer, this.bodyLayer, this.outfitLayer, this.hairBackLayer, this.headLayer, this.hairLayer, this.hatLayer]) g.setVisible(!this.painted);
+  }
+
   /** For baked characters: point the image at the texture for the current look, rendering it once if new. */
   private bake(): void {
+    this.updatePainted();
     if (!this.image) return;
     const { body, outfit, sign, hat, hair, hairColor } = this.look;
     const key = `character${this.animated ? '-animated' : ''}:${String(body)}:${String(outfit)}:${String(sign)}:${String(hat)}:${String(hair)}:${String(hairColor)}`;

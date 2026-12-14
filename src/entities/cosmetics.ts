@@ -22,6 +22,38 @@ type G = Phaser.GameObjects.Graphics;
 // Front-view anchor points, shared by the body and the recipes.
 export const FRONT = { headY: -53, headR: 9, handX: 13, handY: -24, torsoTop: -44, torsoBottom: -18 } as const;
 
+/**
+ * How far a front-view character reaches from its feet, in units, for the dialogue stage's spacing (DialogueScene
+ * keeps neighbours, the screen edges and the Skip button clear with these). `body` is every plain drawn character
+ * (hands, sleeves and outline to each side, the hair's top above the feet); `parts` lists the outfits, hats, signs and
+ * hairstyles that reach further, as [left, right, top]. Measured from rendered pixels by tools/front-reach.mjs, which
+ * also checks this table; rerun it after adding or changing a front recipe.
+ */
+export const FRONT_REACH: { body: readonly [number, number, number]; parts: Record<string, readonly [number, number, number]> } = {
+  body: [17.5, 17.5, 81],
+  parts: {
+    'gray-suit': [17.5, 18.8, 81],
+    'ledger-suit': [21.8, 17.5, 81],
+    'outfit-poncho': [19.8, 19.8, 81],
+    'outfit-cape': [22.8, 22.8, 81],
+    bucket: [19.3, 19.3, 81],
+    'bucket-olive': [19.3, 19.3, 81],
+    'hat-bandana': [17.5, 21.5, 81],
+    'hat-beret': [20.5, 17.5, 81],
+    'hat-hardhat': [20.5, 20.5, 81],
+    'hat-crown': [17.5, 17.5, 85.3],
+    'hat-flowers': [18.3, 18.8, 81],
+    curly: [20, 20, 81],
+    mohawk: [17.5, 17.5, 89.3],
+    ponytail: [17.5, 20.5, 81],
+    'sign-placard': [17.5, 30.8, 92.8],
+    'sign-lollipop': [17.5, 25.8, 94.8],
+    'sign-flag': [17.5, 36.5, 100.8],
+    'sign-banner': [22.8, 22.8, 86.8],
+    'sign-star': [17.5, 27.5, 103.3],
+  },
+};
+
 export interface BodyStyle {
   skin: number;
 }

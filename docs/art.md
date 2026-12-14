@@ -1,6 +1,6 @@
 # Art style guide
 
-Tacet is a bold comic with two kinds of light: cold noir in the places Sterling and Partners controls, and warm golden-hour light in the places the music has won back. Everything is drawn in code (Phaser Graphics and shapes); the painted dialogue backdrops are the only images. The values below are the ones in the code.
+Tacet is a bold comic with two kinds of light: cold noir in the places Sterling and Partners controls, and warm golden-hour light in the places the music has won back. Characters are drawn in code (Phaser Graphics and shapes), except the painted front-view Pip on the dialogue stage and in the locker; the levels' painted ground, roofs and props and the painted dialogue backdrops are images too. The values below are the ones in the code.
 
 ## Two zones, two palettes
 
@@ -58,6 +58,19 @@ Protestors are a party, not a mob: bright hair, mixed outfits (tees, stripes, ho
 
 The player stays findable: a magenta vest, a white ring, and the hair colour he chose.
 
+## Painted Pip (dialogue and locker)
+
+- A painted, front-view Pip replaces the drawn one on the dialogue stage and in the locker when every part of his look has painted art: light skin, spiky brown hair, no sign, the magenta vest (worn over a dark hoodie) or the jersey, and the beanie or the hard hat. Any other look is the drawn Pip, whole; the two are never mixed.
+- The painted Pip wears no beanie: the default hat shows as his bare, spiky head, and the locker calls it "No hat".
+- His style is painterly and realistically proportioned (a head about a sixth of his height), where the drawn cast is a flat big-headed comic. He stands as tall as the drawn Pip (76 units from the hair to the soles against 80), so he reads slimmer beside them.
+- Under the hard hat his hair shows only below the brim (sideburns and the fringe in its shadow), never above or beside it.
+- Sources live in `art-source/pip/` on one shared 1024 by 1024 grid; `npm run art` cuts them into stacked layers (base, outfit, hair, hat). A new painted item is an edit of `pip-base` on that same grid; it needs a layer in `tools/process-art.mjs` and an entry in `paintedPipLayers` (`src/entities/paintedPip.ts`).
+- His dark cargo trousers and boots read against the night street while he speaks; dimmed (when someone else speaks) they sink into the dark pavement and only his outline and the boots' teal soles mark them.
+
+## Dialogue stage size
+
+Characters on the stage are drawn up to 1.5 times the old size (scale 4.05 instead of 2.7), as large as the scene's cast spacing allows without two of them touching, reaching off the screen or under the Skip button. Scenes with one or two characters get the full 1.5; scenes with three or four on stage at the cast's current positions get 1.04 to 1.33. The locker's preview is 3.55 (was 3.05), as large as the tallest sign allows under the header.
+
 ## Painted backdrops (dialogue)
 
 - Side-on and painterly, a wide street or room seen from eye level with the floor in the lower third, so characters (feet on y 452 of a 480-pixel strip) stand on it.
@@ -71,6 +84,6 @@ The player stays findable: a magenta vest, a white ring, and the hair colour he 
 ## Checklist for new art
 
 1. Outline and one shade tone, flat colours, no gradients.
-2. Reads at 35 pixels from above and in front view on the stage.
+2. Reads at 35 pixels from above and in front view on the stage. A painted front-view item shares the `pip-base` grid and covers everything of the master under it.
 3. Bright and friendly if it is a protestor; plain and stiff if it is police.
 4. Gray zone: cold. Coloured zone: golden. Lights keep their colour in both.

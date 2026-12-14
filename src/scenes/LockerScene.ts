@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { COLORS, GAME_WIDTH } from '../config';
 import { Character } from '../entities/Character';
+import { loadPaintedPip } from '../entities/paintedPip';
 import { DEFAULT_ITEMS, DEFAULT_LOOK, LOOK_KEY, type PlayerLook } from '../entities/cosmetics';
 import { CATEGORIES, ITEMS, type ItemCategory, type ShopItem } from '../data/items';
 import { buy, equip, equippedId, equippedLook, getCoins, owns } from '../systems/save';
@@ -28,6 +29,13 @@ const TILE_H = 150;
 const COLS = [74, 208, 342, 476]; // four tiles a row, two rows: up to eight tiles per tab
 const ROWS = [620, 784];
 const TAB_X = [74, 208, 342, 476];
+const TAB_Y = 506;
+// The large preview: feet on PREVIEW_Y at PREVIEW_SCALE (3.05 before the painted Pip). The tallest sign (103 units)
+// then ends at y 69, under the header's Back button and title.
+const PREVIEW_Y = 436;
+const PREVIEW_SCALE = 3.55;
+/** The default hat's name when the painted Pip shows it: he wears no beanie there. */
+const PAINTED_DEFAULT_HAT = 'No hat';
 
 /**
  * The locker room shop. The big character previews whatever tile is tapped;
@@ -49,6 +57,10 @@ export class LockerScene extends Phaser.Scene {
     super('locker');
   }
 
+  preload(): void {
+    loadPaintedPip(this);
+  }
+
   create(): void {
     const cx = GAME_WIDTH / 2;
     this.cameras.main.setBackgroundColor(COLORS.background);
@@ -63,15 +75,15 @@ export class LockerScene extends Phaser.Scene {
 
     // The character in front view, drawn large on a floor shadow. Signs reach well above the head.
     // The tiles below show items top-down, as they look in a run.
-    this.add.circle(cx, 260, 150, 0xffffff, 0.05);
-    this.add.ellipse(cx, 410, 150, 26, 0x000000, 0.3);
-    this.preview = new Character(this, cx, 410, equippedLook(), { view: 'front' }).setScale(3.05);
-    this.previewName = this.add.text(cx, 445, '', { fontFamily: FONT_BOLD, fontSize: '26px', color: '#ffffff' }).setOrigin(0.5);
+    this.add.circle(cx, 288, 168, 0xffffff, 0.05);
+    this.add.ellipse(cx, PREVIEW_Y, 170, 28, 0x000000, 0.3);
+    this.preview = new Character(this, cx, PREVIEW_Y, equippedLook(), { view: 'front', pip: true }).setScale(PREVIEW_SCALE);
+    this.previewName = this.add.text(cx, 463, '', { fontFamily: FONT_BOLD, fontSize: '26px', color: '#ffffff' }).setOrigin(0.5);
 
     CATEGORIES.forEach((category, i) => {
       const x = TAB_X[i];
-      const bg = this.add.rectangle(x, 500, 124, 52, 0x34374a).setStrokeStyle(2, 0xffffff, 0.3).setInteractive({ useHandCursor: true });
-      const label = this.add.text(x, 500, TAB_LABELS[category], { fontFamily: FONT_BOLD, fontSize: '20px', color: '#ffffff' }).setOrigin(0.5);
+      const bg = this.add.rectangle(x, TAB_Y, 124, 52, 0x34374a).setStrokeStyle(2, 0xffffff, 0.3).setInteractive({ useHandCursor: true });
+      const label = this.add.text(x, TAB_Y, TAB_LABELS[category], { fontFamily: FONT_BOLD, fontSize: '20px', color: '#ffffff' }).setOrigin(0.5);
       bg.on('pointerup', () => this.showCategory(category));
       this.tabs.set(category, { bg, label });
     });
@@ -107,8 +119,8 @@ export class LockerScene extends Phaser.Scene {
       // Hair colour tiles go bare-headed, so the hair shows from above.
       const look: PlayerLook = { ...DEFAULT_LOOK, [LOOK_KEY[category]]: entry.id, ...(category === 'haircolor' ? { hat: 'none' } : {}) };
       // Front view, like the large preview, so a tile shows exactly what the preview will show.
-      const mini = new Character(this, x, y + 27, look, { view: 'front' }).setScale(0.95);
-      const name = this.add.text(x, y + 38, entry.name, { fontFamily: FONT, fontSize: '15px', color: '#ffffff' }).setOrigin(0.5);
+      const mini = new Character(this, x, y + 27, look, { view: 'front', pip: true }).setScale(0.95);
+      const name = this.add.text(x, y + 38, this.nameOf(entry, mini), { fontFamily: FONT, fontSize: '15px', color: '#ffffff' }).setOrigin(0.5);
       const status = this.add.text(x, y + 60, '', { fontFamily: FONT_BOLD, fontSize: '14px', color: '#ffffff' }).setOrigin(0.5);
       this.grid.push(frame, mini, name, status);
       this.tiles.push({ entry, frame, status, mini });
@@ -140,7 +152,7 @@ export class LockerScene extends Phaser.Scene {
 
     const entry = this.tiles.find((t) => t.entry.id === this.selected)?.entry;
     if (!entry) return;
-    this.previewName.setText(entry.name);
+    this.previewName.setText(this.nameOf(entry, this.preview));
     if (equippedId(this.category) === entry.id) {
       this.action.setText('Equipped');
       this.action.setEnabled(false);
@@ -151,6 +163,11 @@ export class LockerScene extends Phaser.Scene {
       this.action.setText(`Buy for ${entry.price}`);
       this.action.setEnabled(coins >= entry.price);
     }
+  }
+
+  /** The default hat reads "No hat" where the painted Pip wears it (bare-headed). */
+  private nameOf(entry: Entry, shown: Character): string {
+    return this.category === 'hat' && entry.price === 0 && shown.isPainted() ? PAINTED_DEFAULT_HAT : entry.name;
   }
 
   private onAction(): void {

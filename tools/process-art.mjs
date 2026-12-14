@@ -507,4 +507,266 @@ for (const res of [1, 2]) {
   await stall('stall.jpg', 'props/stall.webp', stallSize[0], stallSize[1], res);
 }
 
+// --- Painted front-view Pip (dialogue and locker) ------------------------------------------------------------
+//
+// art-source/pip/ holds five 1024 x 1024 transparent PNGs on one pixel grid: pip-base (the master: bald, grey
+// T-shirt), pip-vest (the default look with hair), pip-vest-bald (the same without hair), pip-jersey and pip-hardhat.
+// They are cut into layers that stack in this order: base, outfit, hair, hat. Every layer keeps the full crop, so they
+// share one origin. A pixel belongs to a layer where its source differs from the master (premultiplied, any channel
+// or alpha by more than DIFF, 0 to 255). Rows above PIP_SPLIT are the head (hair, hat), rows below it the torso
+// (outfits); the tool stops when a difference lies within PIP_SPLIT_GAP rows of the split, so the cut never runs
+// through a changed part.
+//
+//   pip/base.webp      the master less the torso region the outfits replace (head, neck, hands, trousers, boots)
+//   pip/vest.webp      the vest and hoodie from pip-vest-bald, inside the outfit region (hood and collar included)
+//   pip/jersey.webp    the jersey from pip-jersey, inside the same region
+//   pip/hair.webp      the spiky brown hair (pip-vest where it differs from pip-vest-bald)
+//   pip/hair-hat.webp  the same hair, cut to what lies under the hard hat's brim, for under the hard hat
+//   pip/hardhat.webp   the hard hat (pip-hardhat where it differs from the master)
+//
+// The outfit region is where either outfit differs from the master, small specks dropped, holes filled and grown by
+// PIP_ZONE_GROW pixels. Each outfit layer is its source's whole region, transparent pixels included, so whatever the
+// master shows there (T-shirt, bare arm) can only show through the outfit layer if the outfit's own source shows it.
+// The base layer is cut out a little less than the region (where either outfit differs, grown PIP_HOLE_GROW), so
+// along the region's edge both layers hold the same opaque pixels and the scaled-down files leave no see-through seam.
+// The hair under the hard hat keeps only the hair below the brim's lowest opaque pixel in each column (less
+// PIP_BRIM_TUCK rows, which stay hidden under the brim) and none outside the hat's columns, so no hair sticks out
+// above or beside the hat.
+//
+// Scale: PIP_PX_PER_UNIT source pixels make one unit of the front view (feet at y 0), so the figure from the hair's
+// top to the soles is about 76 units, as tall as the drawn Pip with his beanie. The 1x files hold PIP_FILE_PX_PER_UNIT
+// pixels per unit and the @2x files twice that; neither scales the source up. src/data/pip-art.json gets the crop and
+// origin the game needs (the anchor is the middle of the master's soles).
+
+const PIP_SOURCES = ['pip-base', 'pip-vest', 'pip-vest-bald', 'pip-jersey', 'pip-hardhat'];
+const PIP_SPLIT = 205;
+const PIP_SPLIT_GAP = 10;
+const PIP_DIFF = 24;
+const PIP_HOLE_DIFF = 12;
+const PIP_SPECK = 64;
+const PIP_ZONE_GROW = 8;
+const PIP_HOLE_GROW = 2;
+const PIP_HEAD_GROW = 2;
+const PIP_BRIM_TUCK = 2;
+const PIP_PAD = 8;
+const PIP_VISIBLE = 16; // alpha above this counts for the crop (the sources hold a few specks at alpha 1 and 2 far from the figure)
+const PIP_PX_PER_UNIT = 11.75;
+const PIP_FILE_PX_PER_UNIT = 4.5;
+
+/** Decodes an image with its alpha to a float RGBA buffer, colours premultiplied. */
+async function loadPremultiplied(file) {
+  const { data, info } = await sharp(join(SRC, file)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const im = img(info.width, info.height, 4);
+  for (let p = 0; p < info.width * info.height; p++) {
+    const a = data[p * 4 + 3] / 255;
+    for (let k = 0; k < 3; k++) im.px[p * 4 + k] = data[p * 4 + k] * a;
+    im.px[p * 4 + 3] = data[p * 4 + 3];
+  }
+  return im;
+}
+
+/** Largest premultiplied channel or alpha difference of pixel p between two images. */
+function pxDiff(a, b, p) {
+  let m = 0;
+  for (let k = 0; k < 4; k++) m = Math.max(m, Math.abs(a.px[p * 4 + k] - b.px[p * 4 + k]));
+  return m;
+}
+
+function maskWhere(w, h, test) {
+  const m = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (test(x, y, y * w + x)) m[y * w + x] = 1;
+  return m;
+}
+
+/** Square max filter of radius r (separable), so a mask grows r pixels each way. */
+function grow(m, w, h, r) {
+  const tmp = new Uint8Array(w * h), out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let v = 0;
+    for (let dx = -r; dx <= r && !v; dx++) { const xx = x + dx; if (xx >= 0 && xx < w && m[y * w + xx]) v = 1; }
+    tmp[y * w + x] = v;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let v = 0;
+    for (let dy = -r; dy <= r && !v; dy++) { const yy = y + dy; if (yy >= 0 && yy < h && tmp[yy * w + x]) v = 1; }
+    out[y * w + x] = v;
+  }
+  return out;
+}
+
+/** Four-connected components of the mask; components smaller than min pixels are dropped. */
+function dropSpecks(m, w, h, min) {
+  const out = new Uint8Array(m), seen = new Uint8Array(w * h), stack = [];
+  for (let s = 0; s < w * h; s++) {
+    if (!m[s] || seen[s]) continue;
+    const comp = [];
+    stack.push(s);
+    seen[s] = 1;
+    while (stack.length) {
+      const p = stack.pop();
+      comp.push(p);
+      const x = p % w, y = (p / w) | 0;
+      for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) {
+        if (q >= 0 && m[q] && !seen[q]) { seen[q] = 1; stack.push(q); }
+      }
+    }
+    if (comp.length < min) for (const p of comp) out[p] = 0;
+  }
+  return out;
+}
+
+/** Fills every hole: background not four-connected to the image border becomes part of the mask. */
+function fillHoles(m, w, h) {
+  const out = new Uint8Array(m), outside = new Uint8Array(w * h), stack = [];
+  for (let x = 0; x < w; x++) for (const y of [0, h - 1]) if (!m[y * w + x]) stack.push(y * w + x);
+  for (let y = 0; y < h; y++) for (const x of [0, w - 1]) if (!m[y * w + x]) stack.push(y * w + x);
+  for (const p of stack) outside[p] = 1;
+  while (stack.length) {
+    const p = stack.pop();
+    const x = p % w, y = (p / w) | 0;
+    for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) {
+      if (q >= 0 && !m[q] && !outside[q]) { outside[q] = 1; stack.push(q); }
+    }
+  }
+  for (let p = 0; p < w * h; p++) if (!outside[p]) out[p] = 1;
+  return out;
+}
+
+/** A layer: the source's premultiplied pixels where the mask is set, clear elsewhere. */
+function layerOf(src, mask) {
+  const out = img(src.w, src.h, 4);
+  for (let p = 0; p < src.w * src.h; p++) if (mask[p]) for (let k = 0; k < 4; k++) out.px[p * 4 + k] = src.px[p * 4 + k];
+  return out;
+}
+
+/** Premultiplied source-over of the layers, bottom first. */
+function stack(layers) {
+  const out = img(layers[0].w, layers[0].h, 4);
+  for (const l of layers) {
+    for (let p = 0; p < out.w * out.h; p++) {
+      const a = l.px[p * 4 + 3] / 255;
+      for (let k = 0; k < 4; k++) out.px[p * 4 + k] = l.px[p * 4 + k] + out.px[p * 4 + k] * (1 - a);
+    }
+  }
+  return out;
+}
+
+/** Share of the figure's pixels (alpha above 0 in either image) where the two differ by more than each threshold. */
+function stackReport(a, b) {
+  let figure = 0;
+  const over = { 2: 0, 8: 0, 24: 0 };
+  for (let p = 0; p < a.w * a.h; p++) {
+    if (a.px[p * 4 + 3] <= 0 && b.px[p * 4 + 3] <= 0) continue;
+    figure++;
+    const d = pxDiff(a, b, p);
+    for (const t of Object.keys(over)) if (d > Number(t)) over[t]++;
+  }
+  return `${figure} figure pixels, differing by more than 2 / 8 / 24: ${Object.values(over).map((n) => ((n / figure) * 100).toFixed(3) + '%').join(' / ')}`;
+}
+
+async function pip() {
+  const S = {};
+  for (const n of PIP_SOURCES) S[n] = await loadPremultiplied(`pip/${n}.png`);
+  const base = S['pip-base'];
+  const { w, h } = base;
+  for (const n of PIP_SOURCES) if (S[n].w !== w || S[n].h !== h) throw new Error(`pip/${n}.png is ${S[n].w}x${S[n].h}, not ${w}x${h} like pip-base`);
+  const differs = (a, b, t) => (x, y, p) => pxDiff(S[a], S[b], p) > t;
+  const head = (test) => (x, y, p) => y < PIP_SPLIT && test(x, y, p);
+  const torso = (test) => (x, y, p) => y >= PIP_SPLIT && test(x, y, p);
+
+  // The split must lie in rows that no layer changes.
+  const pairs = [['pip-vest-bald', 'pip-base'], ['pip-jersey', 'pip-base'], ['pip-vest', 'pip-vest-bald'], ['pip-hardhat', 'pip-base']];
+  for (const [a, b] of pairs) {
+    const near = dropSpecks(maskWhere(w, h, (x, y, p) => Math.abs(y - PIP_SPLIT) <= PIP_SPLIT_GAP && pxDiff(S[a], S[b], p) > PIP_DIFF), w, h, 8);
+    if (near.some((v) => v)) throw new Error(`pip: ${a} differs from ${b} within ${PIP_SPLIT_GAP} rows of the split at y ${PIP_SPLIT}; move PIP_SPLIT`);
+  }
+
+  // Outfit region and the base's cut-out.
+  const vestD = differs('pip-vest-bald', 'pip-base', PIP_DIFF), jerseyD = differs('pip-jersey', 'pip-base', PIP_DIFF);
+  const outfitDiff = dropSpecks(maskWhere(w, h, torso((x, y, p) => vestD(x, y, p) || jerseyD(x, y, p))), w, h, PIP_SPECK);
+  const zone = grow(fillHoles(outfitDiff, w, h), w, h, PIP_ZONE_GROW);
+  const vestH = differs('pip-vest-bald', 'pip-base', PIP_HOLE_DIFF), jerseyH = differs('pip-jersey', 'pip-base', PIP_HOLE_DIFF);
+  const thinner = (n, p) => S[n].px[p * 4 + 3] < base.px[p * 4 + 3] - 2;
+  const hole = grow(maskWhere(w, h, (x, y, p) => zone[p] && (vestH(x, y, p) || jerseyH(x, y, p) || thinner('pip-vest-bald', p) || thinner('pip-jersey', p))), w, h, PIP_HOLE_GROW);
+  for (let p = 0; p < w * h; p++) hole[p] &= zone[p];
+  // The base keeps the region's edge band where it is opaque under both outfits; check that the band never shows
+  // the master where an outfit is see-through.
+  const baseMask = maskWhere(w, h, (x, y, p) => !hole[p]);
+
+  // Hair, hat and the hair under the hat.
+  const hairMask = grow(fillHoles(dropSpecks(maskWhere(w, h, head(differs('pip-vest', 'pip-vest-bald', PIP_DIFF))), w, h, PIP_SPECK), w, h), w, h, PIP_HEAD_GROW);
+  const hatMask = grow(fillHoles(dropSpecks(maskWhere(w, h, head(differs('pip-hardhat', 'pip-base', PIP_DIFF))), w, h, PIP_SPECK), w, h), w, h, PIP_HEAD_GROW);
+  const brim = new Int32Array(w).fill(-1);
+  for (let y = 0; y < PIP_SPLIT; y++) for (let x = 0; x < w; x++) if (hatMask[y * w + x] && S['pip-hardhat'].px[(y * w + x) * 4 + 3] >= 250) brim[x] = Math.max(brim[x], y);
+  const hairHatMask = maskWhere(w, h, (x, y, p) => hairMask[p] && brim[x] >= 0 && y > brim[x] - PIP_BRIM_TUCK);
+
+  const L = {
+    base: layerOf(base, baseMask),
+    vest: layerOf(S['pip-vest-bald'], zone),
+    jersey: layerOf(S['pip-jersey'], zone),
+    hair: layerOf(S['pip-vest'], hairMask),
+    'hair-hat': layerOf(S['pip-vest'], hairHatMask),
+    hardhat: layerOf(S['pip-hardhat'], hatMask),
+  };
+
+  // Hair under the hat never shows above the hat: every kept hair pixel lies under an opaque hat pixel or below the brim.
+  let hairAbove = 0;
+  for (let p = 0; p < w * h; p++) if (hairHatMask[p] && (p / w | 0) <= brim[p % w] && S['pip-hardhat'].px[p * 4 + 3] < 250) hairAbove++;
+  if (hairAbove) throw new Error(`pip: ${hairAbove} hair pixels under the hard hat are not covered by the brim`);
+  // No master pixel shows through an outfit: wherever the base layer is left inside the outfit region, both outfit
+  // layers are at least as opaque as the base there and match it.
+  let peek = 0;
+  for (let p = 0; p < w * h; p++) {
+    if (!zone[p] || !baseMask[p] || base.px[p * 4 + 3] === 0) continue;
+    for (const o of [L.vest, L.jersey]) if (o.px[p * 4 + 3] < base.px[p * 4 + 3] - 2 || pxDiff(o, base, p) > PIP_HOLE_DIFF) peek++;
+  }
+  if (peek) throw new Error(`pip: ${peek} master pixels inside the outfit region would show through an outfit`);
+
+  // Stacks against the sources, at full size.
+  report.push('pip stacks against the sources (source pixels):');
+  report.push(`  base + vest + hair      vs pip-vest       ${stackReport(stack([L.base, L.vest, L.hair]), S['pip-vest'])}`);
+  report.push(`  base + vest             vs pip-vest-bald  ${stackReport(stack([L.base, L.vest]), S['pip-vest-bald'])}`);
+  report.push(`  base + jersey + hair    vs pip-jersey     ${stackReport(stack([L.base, L.jersey, L.hair]), S['pip-jersey'])}`);
+  report.push(`  master + hardhat        vs pip-hardhat    ${stackReport(stack([base, L.hardhat]), S['pip-hardhat'])}`);
+
+  // One crop for every layer: the union of every source's visible pixels (alpha above PIP_VISIBLE), padded.
+  let x0 = w, x1 = 0, y0 = h, y1 = 0, soleY = 0, bx0 = w, bx1 = 0, hairTop = h;
+  for (const n of PIP_SOURCES) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const a = S[n].px[(y * w + x) * 4 + 3];
+    if (a > PIP_VISIBLE) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    if (a > 128 && n === 'pip-base') { soleY = Math.max(soleY, y + 1); bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x + 1); }
+    if (a > 128) hairTop = Math.min(hairTop, y); // the top of any look: the hair's tips or the hard hat
+  }
+  x0 = Math.max(0, x0 - PIP_PAD); y0 = Math.max(0, y0 - PIP_PAD); x1 = Math.min(w - 1, x1 + PIP_PAD); y1 = Math.min(h - 1, y1 + PIP_PAD);
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+  const anchorX = (bx0 + bx1) / 2;
+  for (const res of [1, 2]) {
+    const ow = Math.round((cw * PIP_FILE_PX_PER_UNIT * res) / PIP_PX_PER_UNIT), oh = Math.round((ch * PIP_FILE_PX_PER_UNIT * res) / PIP_PX_PER_UNIT);
+    for (const [name, layer] of Object.entries(L)) {
+      const rel = at(`pip/${name}.webp`, res);
+      const ratio = noUpscale(rel, cw, ch, ow, oh);
+      const out = unpremultiply(resize(crop(layer, x0, y0, cw, ch), ow, oh));
+      const bytes = await save(out, rel, { lossless: true, effort: 6, exact: false });
+      report.push(`${rel.padEnd(25)} ${ow}x${oh}  ${(bytes / 1024).toFixed(1).padStart(6)} KB  crop ${cw}x${ch} at ${x0},${y0}; ${ratio}`);
+    }
+  }
+  // Every opaque pixel of any look, in units from the anchor: what the dialogue stage needs to keep figures apart.
+  let rx0 = w, rx1 = 0;
+  for (const n of PIP_SOURCES) for (let p = 0; p < w * h; p++) if (S[n].px[p * 4 + 3] > 128) { rx0 = Math.min(rx0, p % w); rx1 = Math.max(rx1, (p % w) + 1); }
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const layout = {
+    note: 'Written by npm run art (tools/process-art.mjs) for the painted front-view Pip. Do not edit by hand.',
+    pxPerUnit: PIP_PX_PER_UNIT,
+    width: r2(cw / PIP_PX_PER_UNIT),
+    height: r2(ch / PIP_PX_PER_UNIT),
+    originX: r2((anchorX - x0) / cw * 10000) / 10000,
+    originY: r2((soleY - y0) / ch * 10000) / 10000,
+    reach: { left: r2((anchorX - rx0) / PIP_PX_PER_UNIT), right: r2((rx1 - anchorX) / PIP_PX_PER_UNIT), top: r2((soleY - hairTop) / PIP_PX_PER_UNIT) },
+  };
+  writeFileSync(join(ROOT, 'src', 'data', 'pip-art.json'), JSON.stringify(layout, null, 2) + '\n');
+  report.push(`src/data/pip-art.json     ${layout.width} x ${layout.height} units, origin ${layout.originX}, ${layout.originY}, reach left ${layout.reach.left} right ${layout.reach.right} top ${layout.reach.top}`);
+}
+
+await pip();
+
 console.log(report.join('\n'));
