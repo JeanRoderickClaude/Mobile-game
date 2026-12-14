@@ -4,6 +4,7 @@ import { ART_RES, scaleTextureCamera } from './renderScale';
 import type { GroundRect, LevelData, LightData, Obstacle, RoofPropData } from '../levels/types';
 import { curbEdges, groundRects } from '../levels/ground';
 import { paintStreetMarks, type StreetLevel } from './street';
+import { fx } from './fx';
 
 // Painted ground (levels listed in ART.painted): the tiles made by tools/process-art.mjs, laid on the level's
 // existing geometry and baked once at create. Road tile on the road, sidewalk tile on the two sidewalk strips
@@ -55,6 +56,8 @@ function profileOf(levelId: string): string {
  */
 function leveled(scene: Phaser.Scene, key: keyof typeof ART_FILES, levelId: string): string {
   const profile = profileOf(levelId);
+  // `?fx=-levels` (diagnostic): the raw file, without the lift and warm passes.
+  if (!fx('levels')) return key;
   const out = `${key}:lv:${profile}`;
   if (scene.textures.exists(out)) return out;
   const { lift, gain } = ART.levels[profile][LEVELS_OF[key]];
@@ -303,7 +306,7 @@ export function bakeGround(scene: Phaser.Scene, level: StreetLevel & { id: strin
     // Lane marks, start pad, finish and lamp pools: the drawn street's marks, unchanged.
     tex.draw(marks, 0, -top);
     tex.render();
-    for (const l of pools) {
+    for (const l of fx('pools') ? pools : []) {
       if (l.y + l.radius < top || l.y - l.radius > top + h) continue;
       tex.stamp(light, 'pool', l.x, l.y - top, { scale: (2 * l.radius) / (RADIAL * LIGHT_RES), tint: ART.light.sodium, alpha: ART.light.poolAlpha });
     }
@@ -502,7 +505,7 @@ export function vehiclePainter(o: Obstacle, index: number, levelWidth: number, l
     tex.stamp(key, undefined, o.x + o.width / 2 + dx, o.y + o.height / 2 + dy, {
       scaleX: across / bodyW, scaleY: along / bodyH, angle, tint,
     });
-    outline(tex, dx, dy, g, o, van ? 6 : 8);
+    if (fx('outline')) outline(tex, dx, dy, g, o, van ? 6 : 8);
   };
 }
 

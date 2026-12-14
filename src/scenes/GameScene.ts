@@ -32,6 +32,7 @@ import { bakeGround, drawGroundDebug, loadPaintedArt, paintedArtReady, posterTex
 import { Bar } from '../ui/bar';
 import { HintCard, hintRing } from '../ui/hintCard';
 import { Atmosphere } from '../systems/atmosphere';
+import { fx } from '../systems/fx';
 import { StandSpots } from '../entities/StandSpots';
 import { NavGrid } from '../systems/nav';
 import { addCoins, completeChapter, equippedLook, getCoins, getDifficulty, getFlags, getShowFps, hasSeenHint, markHintSeen, setFlags } from '../systems/save';
@@ -346,16 +347,18 @@ export class GameScene extends Phaser.Scene {
     const roofProps = this.level.roofProps ?? [];
     // A painted car or van gets 8 units of room round its rectangle in the atlas for the mirrors that overhang it.
     const items: BakeItem[] = this.level.obstacles.map((o, i) => {
-      if (painted && o.type === 'car') {
+      if (painted && o.type === 'car' && fx('vehicles')) {
         return { x: o.x - 8, y: o.y - 8, width: o.width + 16, height: o.height + 16, draw: (g) => drawObstacle(g, o, i), paint: vehiclePainter(o, i, width, this.level.id) };
       }
       return {
         x: o.x, y: o.y, width: o.width + 5, height: o.height + 6, draw: (g) => drawObstacle(g, o, i),
-        paint: painted && o.type === 'building' && !o.style ? roofPainter(o, i, roofProps, this.level.id) : undefined,
+        paint: painted && fx('roofs') && o.type === 'building' && !o.style ? roofPainter(o, i, roofProps, this.level.id) : undefined,
       };
     });
     for (const l of this.level.night?.lights ?? []) items.push({ x: l.x - 6, y: l.y - 6, width: 12, height: 12, draw: (g) => this.paintLampPost(g, l) });
-    bakeAtlas(this, 'obstacles', 10, items);
+    const atlas = bakeAtlas(this, 'obstacles', 10, items);
+    // `?fx=-atlas` (diagnostic): the atlas is not drawn at all; the obstacles still block as before.
+    if (!fx('atlas')) for (const img of atlas) img.setVisible(false);
     for (const o of this.level.obstacles) if (o.style === 'cityhall') this.layFacade(o);
     this.spots = new StandSpots(this, this.level.posters?.spots ?? [], this.level.tags ?? [], painted && this.level.posters ? posterTexture(this, this.level.id) : undefined);
     if (this.level.posters || this.level.dossiers?.length) this.gate = this.buildGate();
@@ -364,7 +367,7 @@ export class GameScene extends Phaser.Scene {
     this.officers = this.level.officers.map((d) => new PoliceOfficer(this, { ...d, visionRange: d.visionRange * rangeFactor }));
     // Painted levels listed in ART.legibility: the hiding disc gets a light edge, the open bars' guide and the
     // security cameras' cones more alpha.
-    const legible = painted ? ART.legibility[this.level.id] : undefined;
+    const legible = painted && fx('legibility') ? ART.legibility[this.level.id] : undefined;
     this.secCams = (this.level.cameras ?? []).map((d) => new SecurityCamera(this, d, legible?.cameraConeAlpha));
     if (this.level.dossiers?.length) this.dossiers = new Dossiers(this, this.level.dossiers);
 
@@ -1675,7 +1678,8 @@ export class GameScene extends Phaser.Scene {
     const { finish } = this.level;
     // The drawn street is flat colour over the whole screen: as live Graphics it fills faster than a full-screen
     // texture would. The painted ground is baked into chunks once.
-    if (painted) bakeGround(this, this.level);
+    // `?fx=-ground` (diagnostic) draws the drawn street under the painted roofs and lights.
+    if (painted && fx('ground')) bakeGround(this, this.level);
     else paintStreet(this.add.graphics().setDepth(0), this.level);
     const sq = 18;
     this.add

@@ -4,6 +4,7 @@ import {
 import type { LightData, NoirZone, Rect } from '../levels/types';
 import { addGradeFilter, MAX_RINGS, MAX_ZONES, type GradeState } from './gradeFilter';
 import type { PoliceOfficer } from '../entities/PoliceOfficer';
+import { fx } from './fx';
 
 interface Zone extends NoirZone {
   colored: boolean;
@@ -66,7 +67,8 @@ export class Noir {
       spread: 1,
     }));
     // Filters need WebGL; on the canvas renderer the level simply stays in colour and unlit.
-    this.enabled = scene.game.renderer.type === Phaser.WEBGL;
+    // `?fx=-grade` (diagnostic) leaves the pass out the same way.
+    this.enabled = scene.game.renderer.type === Phaser.WEBGL && fx('grade');
     if (!this.enabled) return;
     const KEY = 'night-beams';
     if (scene.textures.exists(KEY)) scene.textures.remove(KEY);

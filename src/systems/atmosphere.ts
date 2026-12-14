@@ -3,6 +3,7 @@ import { ART, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import type { ResolvedLevel } from '../levels/types';
 import type { Noir } from './noir';
 import { lightTexture, rimLines } from './painted';
+import { fx } from './fx';
 
 /**
  * The light that survives the gray: lit windows, neon signs and the wet-street reflections under lamps and
@@ -67,7 +68,7 @@ export class Atmosphere {
       this.lightKey = lightTexture(scene);
       this.buildPaintedLights(scene, base);
     }
-    if (level.night) {
+    if (level.night && fx('rain')) {
       for (let i = 0; i < RAIN_DROPS; i++) {
         this.drops.push(this.newDrop(true));
         const drop = painted
@@ -83,7 +84,9 @@ export class Atmosphere {
   private light(scene: Phaser.Scene, depth: number, frame: 'radial' | 'streak', x: number, y: number, w: number, h: number, color: number, alpha: number, angle = 0): Phaser.GameObjects.Image {
     const img = scene.add.image(x, y, this.lightKey, frame).setBlendMode(Phaser.BlendModes.ADD).setDepth(depth).setTint(color).setAlpha(alpha).setAngle(angle);
     if (frame === 'streak') img.setOrigin(0, 0.5);
-    return img.setDisplaySize(w, h);
+    img.setDisplaySize(w, h);
+    if (fx('cull')) cullToView(img, frame === 'streak' ? streakBox(x, y, w, h, angle) : [x - w / 2, y - h / 2, x + w / 2, y + h / 2]);
+    return img;
   }
 
   /**
@@ -102,26 +105,28 @@ export class Atmosphere {
       for (let y = o.y + 18; y < o.y + o.height - 14; y += 24) {
         if (this.hash(Math.round(o.x) + Math.round(y), Math.round(o.y)) < 0.34) continue;
         const wx = edge - (left ? 11 : -3);
-        this.light(scene, depth, 'radial', wx + 4, y + 2.5, 26, 20, L.sodium, L.windowGlowAlpha);
+        if (fx('windows')) this.light(scene, depth, 'radial', wx + 4, y + 2.5, 26, 20, L.sodium, L.windowGlowAlpha);
         const len = (24 + this.hash(Math.round(y), Math.round(o.x)) * 26) * 1.5;
-        tone(this.light(scene, depth, 'streak', edge, y + 2.5, len, L.windowReflectWidth, 0xffffff, L.windowReflectAlpha, left ? 0 : 180), edge + dir * 14, y);
+        if (fx('streaks')) tone(this.light(scene, depth, 'streak', edge, y + 2.5, len, L.windowReflectWidth, 0xffffff, L.windowReflectAlpha, left ? 0 : 180), edge + dir * 14, y);
       }
     }
     for (const n of this.level.neon ?? []) {
       const c = Phaser.Display.Color.HexStringToColor(n.color).color;
       const left = n.x + n.width / 2 < mid;
       const cx = n.x + n.width / 2, cy = n.y + n.height / 2;
-      this.light(scene, depth, 'radial', cx, cy, n.width + 70, n.height + 46, c, L.neonHaloAlpha);
-      this.light(scene, depth, 'radial', cx, cy, n.width + 26, n.height + 18, c, L.neonInnerAlpha);
+      if (fx('neon')) {
+        this.light(scene, depth, 'radial', cx, cy, n.width + 70, n.height + 46, c, L.neonHaloAlpha);
+        this.light(scene, depth, 'radial', cx, cy, n.width + 26, n.height + 18, c, L.neonInnerAlpha);
+      }
       // The spill on the wet road and a reflection running out from the wall, on the street side of the sign.
       const out = left ? n.x + n.width : n.x;
-      this.light(scene, depth, 'radial', out + (left ? 40 : -40), cy, 110, n.height * 1.2, c, L.neonSpillAlpha);
-      this.light(scene, depth, 'streak', out, cy, L.neonReflectLength, n.height * 0.55, c, L.neonReflectAlpha, left ? 0 : 180);
+      if (fx('neon')) this.light(scene, depth, 'radial', out + (left ? 40 : -40), cy, 110, n.height * 1.2, c, L.neonSpillAlpha);
+      if (fx('streaks')) this.light(scene, depth, 'streak', out, cy, L.neonReflectLength, n.height * 0.55, c, L.neonReflectAlpha, left ? 0 : 180);
     }
     for (const l of this.level.night?.lights ?? []) {
-      tone(this.light(scene, depth, 'radial', l.x, l.y, 2 * l.radius * L.haloSize, 2 * l.radius * L.haloSize, 0xffffff, L.haloAlpha), l.x, l.y);
-      this.light(scene, depth, 'radial', l.x, l.y, L.coreSize, L.coreSize, L.sodium, L.coreAlpha);
-      for (let k = -2; k <= 2; k++) {
+      if (fx('halo')) tone(this.light(scene, depth, 'radial', l.x, l.y, 2 * l.radius * L.haloSize, 2 * l.radius * L.haloSize, 0xffffff, L.haloAlpha), l.x, l.y);
+      if (fx('core')) this.light(scene, depth, 'radial', l.x, l.y, L.coreSize, L.coreSize, L.sodium, L.coreAlpha);
+      if (fx('streaks')) for (let k = -2; k <= 2; k++) {
         const len = l.radius * (L.streakLength - Math.abs(k) * 0.12);
         tone(this.light(scene, depth, 'streak', l.x + k * 6, l.y + 4, len, L.streakWidth, 0xffffff, L.streakAlpha * (1 - Math.abs(k) * 0.2), 90), l.x, l.y);
       }
@@ -179,7 +184,7 @@ export class Atmosphere {
     }
     // Rim light on parked cars and the van, on the side facing the nearest lamp.
     const lamps = this.level.night?.lights ?? [];
-    for (const o of this.level.obstacles) {
+    for (const o of fx('rims') ? this.level.obstacles : []) {
       if (o.type !== 'car') continue;
       for (const [x1, y1, x2, y2, a] of rimLines(o, lamps)) glow.lineStyle(ART.vehicle.rimWidth, ART.vehicle.rimColor, a).lineBetween(x1, y1, x2, y2);
     }
@@ -192,7 +197,8 @@ export class Atmosphere {
 
   /** The golden grade: a warm additive wash over every fully coloured zone, strongest at the top of each. */
   private drawWash(glow: Phaser.GameObjects.Graphics): void {
-    const zones = this.noir.coloredZones();
+    // `?fx=-wash` (diagnostic): no wash in either look.
+    const zones = fx('wash') ? this.noir.coloredZones() : [];
     this.washed = zones.length;
     for (const z of zones) {
       const bands = 10;
@@ -276,4 +282,29 @@ export class Atmosphere {
       this.rain[i].setPosition(d.x, d.y).setDisplaySize(this.painted ? ART.light.rainWidth : 1.3, d.len * RAIN_STRETCH);
     });
   }
+}
+
+/** A streak image's world box: from its foot (x, y) `len` along `angle` degrees, `h` wide across. */
+function streakBox(x: number, y: number, len: number, h: number, angle: number): [number, number, number, number] {
+  const a = (angle * Math.PI) / 180;
+  const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len;
+  return [Math.min(x, ex) - h / 2, Math.min(y, ey) - h / 2, Math.max(x, ex) + h / 2, Math.max(y, ey) + h / 2];
+}
+
+/** Room round the view for culling: more than the camera shake moves it, so nothing at the edge is ever cut. */
+const CULL_MARGIN = 24;
+
+/**
+ * Painted lights are hundreds of fixed images, most of them off screen; Phaser submits every visible image to the
+ * batch each frame whether or not it is in view. This skips one whose world box lies outside the camera's view (the
+ * view of this frame: willRender runs after the camera's preRender). Off-screen pixels only, so nothing on screen changes.
+ */
+function cullToView(img: Phaser.GameObjects.Image, box: [number, number, number, number]): void {
+  const base = img.willRender.bind(img);
+  const [x0, y0, x1, y1] = box;
+  img.willRender = (camera: Phaser.Cameras.Scene2D.Camera) => {
+    if (!base(camera)) return false;
+    const v = camera.worldView;
+    return x1 > v.x - CULL_MARGIN && x0 < v.right + CULL_MARGIN && y1 > v.y - CULL_MARGIN && y0 < v.bottom + CULL_MARGIN;
+  };
 }
