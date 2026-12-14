@@ -28,7 +28,7 @@
  ],
  "lines": [
   {
-   "text": "The harbor at last: wet planks, tarred boats, and Harmon's upturned hull fifty steps away. The smell of warm bread drifts across the quay."
+   "text": "The harbor at last: wet planks, tarred boats, and Harmon's upturned hull fifty steps away. The smell of warm bread drifts across the pier."
   },
   {
    "speaker": "teun",
@@ -56,7 +56,7 @@
   },
   {
    "speaker": "pip",
-   "text": "[Fifty steps, and two flashlights between us and the door. We are not going to get there together.]"
+   "text": "[Fifty steps, and two flashlights between us and the door. We're not going to get there together.]"
   },
   {
    "speaker": "teun",
@@ -87,14 +87,14 @@
   },
   {
    "speaker": "jonas",
-   "text": "Sit down, son, and keep away from the window. They will want something for that boy now. Names, most likely. Yours, mine, anyone who ever played a note.",
+   "text": "Sit down, son, and keep away from the window. They'll want something for that boy now. Names, most likely. Yours, mine, anyone who ever played a note.",
    "enter": [
     "jonas"
    ]
   },
   {
    "speaker": "pip",
-   "text": "[He drummed so I could stay quiet. I will never be able to say that out loud.]"
+   "text": "[He drummed so I could stay quiet. I'll never be able to say that out loud.]"
   }
  ]
 }

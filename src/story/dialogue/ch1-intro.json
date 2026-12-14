@@ -13,7 +13,7 @@
     {"speaker": "pip", "text": "[Okay. Nobody's here. One song before the Act notices me.]"},
     {"speaker": "gus", "text": "Pip! You're playing? Today? Then play the sad one. My haddock love the sad one."},
     {"speaker": "pip", "text": "Um, hi, Gil. Just a quiet one. I put a sock in it."},
-    {"speaker": "pip", "text": "[There is no sock. There has never been a sock.]"},
+    {"speaker": "pip", "text": "[There's no sock. There has never been a sock.]"},
     {"text": "Pip plays the sad one. Three people stop, then ten, and a toddler starts dancing very badly. For a moment, it is a good morning."},
     {"text": "A white van mounts the pavement. Two officers in gray step out, decibel meters raised like holy relics.", "enter": ["hush", "mute"], "tone": "gray"},
     {"speaker": "hush", "text": "Civic Calm Unit. Nobody move. Nobody hum. Officer Baffle, a reading."},

@@ -10,7 +10,7 @@
  ],
  "lines": [
   { "text": "Officers file out of the side streets and form a line across the foot of the steps. The march stays where it is, packed shoulder to shoulder." },
-  { "speaker": "pip", "text": "[Nobody's leaving. Nobody's pushing either. It's the quietest loud thing I have ever seen.]" },
+  { "speaker": "pip", "text": "[Nobody's leaving. Nobody's pushing either. It's the quietest loud thing I've ever seen.]" },
   { "speaker": "teun", "text": "I'm not drumming, Pip. I'm just holding the sticks where they can see them.", "enter": ["teun"], "if": { "gaveNames": true } },
   { "speaker": "ruby", "text": "Steady, kid. A line of uniforms is just a queue that forgot what it's waiting for.", "enter": ["ruby"], "if": { "helpedRuby": true } },
   { "text": "High above the doors, the balcony opens. Mayor Vane steps out, and beside her a tall man in a long dark coat that costs more than the Cellar.", "exit": ["ruby", "teun"], "enter": ["quill", "drone"] },

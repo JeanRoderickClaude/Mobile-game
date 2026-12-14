@@ -61,7 +61,7 @@
   },
   {
    "speaker": "pip",
-   "text": "[I should say something. I say nothing. I am very good at it.]",
+   "text": "[I should say something. I say nothing. I'm very good at it.]",
    "if": {
     "helpedRuby": false
    }

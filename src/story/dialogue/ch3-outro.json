@@ -6,7 +6,7 @@
   ],
   "lines": [
     {"text": "The last tram of the night rattles up to the stop. Pip sits down with glue on both hands and one sleeve. The driver keeps a police scanner on the dashboard, turned down to a legal mutter."},
-    {"speaker": "pip", "text": "[I put up posters. On walls. In the dark. Past the police. I am going to sleep for a week.]"},
+    {"speaker": "pip", "text": "[I put up posters. On walls. In the dark. Past the police. I'm going to sleep for a week.]"},
     {"speaker": "pip", "text": "[Ruby will be pleased. Ruby might even smile. It's hard to tell with Ruby.]"},
     {"text": "Through the tram window, the Unit van glows under its lamp. The new paint shines like a wink.", "if": {"vanTagged": true}},
     {"speaker": "pip", "text": "[The van's still spotless. Probably for the best. Probably.]", "if": {"vanTagged": false}},

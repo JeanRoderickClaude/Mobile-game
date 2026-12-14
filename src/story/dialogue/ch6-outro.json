@@ -23,7 +23,7 @@
   },
   {
    "speaker": "pip",
-   "text": "[Through. All of them. I did not know my legs could do that.]"
+   "text": "[Through. All of them. I didn't know my legs could do that.]"
   },
   {
    "text": "A long black car glides up and stops without a sound. The rear door opens, and a woman in a gray suit steps out, clipboard first.",
@@ -138,7 +138,7 @@
   },
   {
    "speaker": "pip",
-   "text": "[Tom is still inside. I kept quiet, and he pays for it. I will have to be loud enough for both of us.]",
+   "text": "[Tom is still inside. I kept quiet, and he pays for it. I'll have to be loud enough for both of us.]",
    "if": {
     "gaveNames": false
    }
