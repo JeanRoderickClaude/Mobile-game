@@ -201,29 +201,7 @@ export class Crowd {
    * know about it.
    */
   private addEdge(scene: Phaser.Scene, edge: { alpha: number; width: number }): void {
-    const R = this.radius, res = 2;
-    const key = `crowd-edge:${R}:${edge.width}:${edge.alpha}`;
-    if (!scene.textures.exists(key)) {
-      const size = Math.ceil(2 * R * res);
-      const tex = scene.textures.createCanvas(key, size, size)!;
-      const ctx = tex.getContext();
-      ctx.strokeStyle = `rgba(255,255,255,${edge.alpha})`;
-      ctx.lineWidth = edge.width * res;
-      ctx.beginPath();
-      ctx.arc(size / 2, size / 2, (R - edge.width / 2) * res, 0, Math.PI * 2);
-      ctx.stroke();
-      tex.refresh();
-    }
-    const ring = scene.add.image(this.x, this.y, key).setDisplaySize(2 * R, 2 * R).setDepth(4);
-    const sync = () => ring.setPosition(this.ground.x, this.ground.y).setAlpha(this.ground.alpha).setVisible(this.ground.visible);
-    sync();
-    scene.events.on(Phaser.Scenes.Events.POST_UPDATE, sync);
-    const stop = () => scene.events.off(Phaser.Scenes.Events.POST_UPDATE, sync);
-    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
-    this.ground.once(Phaser.GameObjects.Events.DESTROY, () => {
-      stop();
-      ring.destroy();
-    });
+    addDiscEdge(scene, this.ground, this.radius, edge);
   }
 
   update(deltaMs: number): void {
@@ -538,4 +516,36 @@ export class Crowd {
     this.scene.tweens.killTweensOf(targets);
     this.scene.tweens.add({ targets, alpha: { from: 0, to: 1 }, duration: FADE_MS });
   }
+}
+
+/**
+ * A hiding disc's light edge (ART.legibility's `discEdge`): a ring covering the last `width` units inside a disc of
+ * `radius`, baked once per size into a canvas texture (a stroked arc in WebGL shows seams where its segments overlap).
+ * It copies the disc's place, alpha and visibility after every update (the disc's fades are tweens), so no code that
+ * moves or fades the disc needs to know about it. Used by crowds and by the bystanders' gathered group.
+ */
+export function addDiscEdge(scene: Phaser.Scene, disc: Phaser.GameObjects.Arc, radius: number, edge: { alpha: number; width: number }): void {
+  const R = radius, res = 2;
+  const key = `crowd-edge:${R}:${edge.width}:${edge.alpha}`;
+  if (!scene.textures.exists(key)) {
+    const size = Math.ceil(2 * R * res);
+    const tex = scene.textures.createCanvas(key, size, size)!;
+    const ctx = tex.getContext();
+    ctx.strokeStyle = `rgba(255,255,255,${edge.alpha})`;
+    ctx.lineWidth = edge.width * res;
+    ctx.beginPath();
+    ctx.arc(size / 2, size / 2, (R - edge.width / 2) * res, 0, Math.PI * 2);
+    ctx.stroke();
+    tex.refresh();
+  }
+  const ring = scene.add.image(disc.x, disc.y, key).setDisplaySize(2 * R, 2 * R).setDepth(4);
+  const sync = () => ring.setPosition(disc.x, disc.y).setAlpha(disc.alpha).setVisible(disc.visible);
+  sync();
+  scene.events.on(Phaser.Scenes.Events.POST_UPDATE, sync);
+  const stop = () => scene.events.off(Phaser.Scenes.Events.POST_UPDATE, sync);
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
+  disc.once(Phaser.GameObjects.Events.DESTROY, () => {
+    stop();
+    ring.destroy();
+  });
 }

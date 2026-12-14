@@ -8,6 +8,26 @@
   "finishLabel": "CELLAR",
   "parTimeSec": 32,
   "trumpet": true,
+  "ground": [
+    {"kind": "water", "x": 0, "y": 0, "width": 80, "height": 2880},
+    {"kind": "plaza", "x": 80, "y": 0, "width": 460, "height": 1340},
+    {"kind": "sidewalk", "x": 80, "y": 1340, "width": 45, "height": 650},
+    {"kind": "street", "x": 125, "y": 1340, "width": 290, "height": 650},
+    {"kind": "sidewalk", "x": 415, "y": 1340, "width": 125, "height": 650},
+    {"kind": "plaza", "x": 80, "y": 1990, "width": 460, "height": 890}
+  ],
+  "roofProps": [
+    {"kind": "ac-unit", "x": 130, "y": 90},
+    {"kind": "vent", "x": 180, "y": 300, "size": 18},
+    {"kind": "ac-unit", "x": 390, "y": 110, "angle": 90},
+    {"kind": "vent", "x": 480, "y": 290, "size": 18},
+    {"kind": "ac-unit", "x": 500, "y": 2120, "angle": 180},
+    {"kind": "vent", "x": 495, "y": 2560, "size": 18},
+    {"kind": "ac-unit", "x": 505, "y": 1400},
+    {"kind": "vent", "x": 505, "y": 1720, "size": 18},
+    {"kind": "ac-unit", "x": 508, "y": 640, "angle": 90},
+    {"kind": "vent", "x": 505, "y": 1020, "size": 18}
+  ],
   "obstacles": [
     {"type": "building", "style": "water", "x": 0, "y": 0, "width": 80, "height": 2880},
     {"type": "building", "x": 80, "y": 0, "width": 150, "height": 420, "color": "#8a6f5a"},
@@ -15,14 +35,14 @@
     {"type": "building", "x": 450, "y": 1960, "width": 90, "height": 920, "color": "#6f7f8c"},
     {"type": "building", "x": 460, "y": 1300, "width": 80, "height": 560, "color": "#7f6f8c"},
     {"type": "building", "x": 470, "y": 520, "width": 70, "height": 680, "color": "#6f8c7f"},
-    {"type": "building", "x": 120, "y": 2660, "width": 60, "height": 50, "color": "#a07a4a"},
-    {"type": "building", "x": 380, "y": 2690, "width": 50, "height": 60, "color": "#a07a4a"},
+    {"type": "building", "style": "stall", "x": 120, "y": 2660, "width": 60, "height": 50, "color": "#a07a4a"},
+    {"type": "building", "style": "stall", "x": 380, "y": 2690, "width": 50, "height": 60, "color": "#a07a4a"},
     {"type": "car", "x": 130, "y": 2200, "width": 70, "height": 36},
-    {"type": "building", "x": 170, "y": 1720, "width": 80, "height": 40, "color": "#c96f53"},
-    {"type": "building", "x": 330, "y": 1640, "width": 80, "height": 40, "color": "#d9a05b"},
-    {"type": "building", "x": 140, "y": 1460, "width": 70, "height": 40, "color": "#7f9c96"},
-    {"type": "building", "x": 320, "y": 1420, "width": 60, "height": 40, "color": "#a77fb0"},
-    {"type": "building", "x": 240, "y": 820, "width": 60, "height": 60, "color": "#9aa7b0"}
+    {"type": "building", "style": "stall", "x": 170, "y": 1720, "width": 80, "height": 40, "color": "#c96f53"},
+    {"type": "building", "style": "stall", "x": 330, "y": 1640, "width": 80, "height": 40, "color": "#d9a05b"},
+    {"type": "building", "style": "stall", "x": 140, "y": 1460, "width": 70, "height": 40, "color": "#7f9c96"},
+    {"type": "building", "style": "stall", "x": 320, "y": 1420, "width": 60, "height": 40, "color": "#a77fb0"},
+    {"type": "building", "style": "stall", "x": 240, "y": 820, "width": 60, "height": 60, "color": "#9aa7b0"}
   ],
   "officers": [
     {"patrol": [{"x": 120, "y": 1880}, {"x": 420, "y": 1880}], "mode": "pingpong", "speed": 55, "pauseMs": 800, "visionRange": 190, "visionAngle": 55},

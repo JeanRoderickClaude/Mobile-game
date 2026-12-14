@@ -28,7 +28,7 @@ import { slideAxis } from '../systems/geometry';
 import { drawObstacle, paintStreet } from '../systems/street';
 import { Noir } from '../systems/noir';
 import { bakeAtlas, type BakeItem } from '../systems/bake';
-import { bakeGround, drawGroundDebug, loadPaintedArt, paintedArtReady, posterTexture, roofPainter, vehiclePainter, wantsGroundDebug, wantsPainted } from '../systems/painted';
+import { bakeGround, drawGroundDebug, loadPaintedArt, paintedArtReady, posterTexture, roofPainter, stallPainter, vehiclePainter, wantsGroundDebug, wantsPainted } from '../systems/painted';
 import { Bar } from '../ui/bar';
 import { HintCard, hintRing } from '../ui/hintCard';
 import { Atmosphere } from '../systems/atmosphere';
@@ -346,14 +346,20 @@ export class GameScene extends Phaser.Scene {
     // Buildings, cars and lamp posts: baked once into one small atlas, each shown as an image where it stands.
     const roofProps = this.level.roofProps ?? [];
     // A painted car or van gets 8 units of room round its rectangle in the atlas for the mirrors that overhang it.
-    const items: BakeItem[] = this.level.obstacles.map((o, i) => {
+    // With painted ground, water lies in the ground chunks (water ground rects, with the quay edge), not in the atlas.
+    const groundWater = painted && fx('ground') && (this.level.ground ?? []).some((r) => r.kind === 'water');
+    const items: BakeItem[] = [];
+    this.level.obstacles.forEach((o, i) => {
+      if (groundWater && o.style === 'water') return;
       if (painted && o.type === 'car' && fx('vehicles')) {
-        return { x: o.x - 8, y: o.y - 8, width: o.width + 16, height: o.height + 16, draw: (g) => drawObstacle(g, o, i), paint: vehiclePainter(o, i, width, this.level.id) };
+        items.push({ x: o.x - 8, y: o.y - 8, width: o.width + 16, height: o.height + 16, draw: (g) => drawObstacle(g, o, i), paint: vehiclePainter(o, i, width, this.level.id) });
+        return;
       }
-      return {
+      const roof = painted && fx('roofs') && o.type === 'building';
+      items.push({
         x: o.x, y: o.y, width: o.width + 5, height: o.height + 6, draw: (g) => drawObstacle(g, o, i),
-        paint: painted && fx('roofs') && o.type === 'building' && !o.style ? roofPainter(o, i, roofProps, this.level.id) : undefined,
-      };
+        paint: roof && !o.style ? roofPainter(o, i, roofProps, this.level.id) : roof && o.style === 'stall' ? stallPainter(o, i, this.level.id) : undefined,
+      });
     });
     for (const l of this.level.night?.lights ?? []) items.push({ x: l.x - 6, y: l.y - 6, width: 12, height: 12, draw: (g) => this.paintLampPost(g, l) });
     const atlas = bakeAtlas(this, 'obstacles', 10, items);
@@ -381,7 +387,7 @@ export class GameScene extends Phaser.Scene {
       this.coinIndex.push(i);
     });
 
-    this.bystanders = new Bystanders(this, this.level.bystanders ?? [], this.blockers, this.level.bystanderReactMs, new Set(this.joinedIdx));
+    this.bystanders = new Bystanders(this, this.level.bystanders ?? [], this.blockers, this.level.bystanderReactMs, new Set(this.joinedIdx), legible?.gatherEdge);
     if (this.level.barricades?.length) this.barricades = new Barricades(this, this.level.barricades, this.difficulty, this.blockers, legible?.guideAlpha);
     this.ringGfx = this.add.graphics().setDepth(6);
 

@@ -4,7 +4,7 @@ import { crowdReach } from '../entities/Crowd';
 import { hasLineOfSight } from '../systems/geometry';
 import { NAV_MARGIN } from '../systems/nav';
 import { groundProblem } from './ground';
-import { MODIFIER_FACTORS, type LevelData, type MarchingCrowdData, type Point } from './types';
+import { MODIFIER_FACTORS, type LevelData, type MarchingCrowdData, type Point, type Rect } from './types';
 
 /** A roof prop's distance from a camera's lens beyond its half size: the bracket's 18 units into the wall, the housing round the lens and a margin. */
 const CAMERA_MOUNT_CLEAR = 30;
@@ -110,8 +110,8 @@ function validate(level: LevelData, path: string): LevelData {
   });
   if (level.bystanders.length > 0 && !level.trumpet) fail('"bystanders" only come when Pip plays; set "trumpet": true');
   level.obstacles.forEach((o, i) => {
-    const ok = o.style === undefined || ((o.style === 'water' || o.style === 'cityhall') && o.type === 'building') || (o.style === 'squad-van' && o.type === 'car');
-    if (!ok) fail(`obstacle ${i} "style" must be "water" or "cityhall" on a building, or "squad-van" on a car`);
+    const ok = o.style === undefined || ((o.style === 'water' || o.style === 'cityhall' || o.style === 'stall') && o.type === 'building') || (o.style === 'squad-van' && o.type === 'car');
+    if (!ok) fail(`obstacle ${i} "style" must be "water", "cityhall" or "stall" on a building, or "squad-van" on a car`);
   });
   const isPoint = (p: { x: unknown; y: unknown }) => typeof p.x === 'number' && typeof p.y === 'number';
   if (level.night !== undefined) {
@@ -202,7 +202,7 @@ function validate(level: LevelData, path: string): LevelData {
       const half = (r.size ?? 30) / 2 + 3;
       // On a roof: the whole prop (rotated any way) inside one building, so walls hide it from every cone and it
       // can never sit in the street.
-      const roof = level.obstacles.find((o) => o.type === 'building' && o.style !== 'water' && r.x - half >= o.x && r.x + half <= o.x + o.width && r.y - half >= o.y && r.y + half <= o.y + o.height);
+      const roof = level.obstacles.find((o) => o.type === 'building' && !o.style && r.x - half >= o.x && r.x + half <= o.x + o.width && r.y - half >= o.y && r.y + half <= o.y + o.height);
       if (!roof) fail(`roofProps ${i} must lie fully on a building's roof`);
       // A thin wall's roof (short side under ART.thinWall.ventsOnlyUnder) has room for a vent inside its coping, not an AC unit.
       if (r.kind !== 'vent' && Math.min(roof!.width, roof!.height) < ART.thinWall.ventsOnlyUnder) fail(`roofProps ${i} is on a roof under ${ART.thinWall.ventsOnlyUnder} units wide: only vents fit there`);
@@ -222,6 +222,15 @@ function validate(level: LevelData, path: string): LevelData {
   if (level.ground !== undefined) {
     const problem = groundProblem(level.ground, level.width, level.height);
     if (problem) fail(problem);
+    // Water ground only over the harbor (a "water" building, which blocks), and every such building under water ground,
+    // so the painted water always matches what blocks.
+    const basins = level.obstacles.filter((o) => o.type === 'building' && o.style === 'water');
+    const inside = (r: Rect, o: Rect) => r.x >= o.x && r.y >= o.y && r.x + r.width <= o.x + o.width && r.y + r.height <= o.y + o.height;
+    level.ground.forEach((r, i) => r.kind === 'water' && !basins.some((o) => inside(r, o)) && fail(`ground ${i} is water but lies outside every "water" building`));
+    basins.forEach((o) => {
+      const covered = level.ground!.filter((r) => r.kind === 'water' && inside(r, o)).reduce((sum, r) => sum + r.width * r.height, 0);
+      if (Math.abs(covered - o.width * o.height) > 0.5) fail(`the water building at ${o.x},${o.y} needs "water" ground rects over all of it`);
+    });
   }
   if (level.neon !== undefined) {
     if (!Array.isArray(level.neon)) fail('"neon" must be an array');

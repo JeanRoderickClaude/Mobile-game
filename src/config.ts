@@ -456,7 +456,7 @@ export interface ArtLevel {
   lift: number;
   gain: number;
 }
-export type ArtSurface = 'road' | 'sidewalk' | 'plaza' | 'curb' | 'coping' | 'roof' | 'props' | 'car' | 'van' | 'poster';
+export type ArtSurface = 'road' | 'sidewalk' | 'plaza' | 'curb' | 'coping' | 'roof' | 'props' | 'car' | 'van' | 'poster' | 'water' | 'stall';
 
 /**
  * Level 3's levels (Night Street): the painted values are darker than the drawn street's flat colours, and the noir
@@ -478,11 +478,14 @@ const NIGHT_ART_LEVELS: Record<ArtSurface, ArtLevel> = {
   van: { lift: 45, gain: 1.1 },
   /** The planted poster, drawn as delivered: its pink already sits by the drawn poster's 0xff3fa4. */
   poster: { lift: 0, gain: 1 },
+  /** Harbor water and the market stall canopy are not used at night; listed so every level has a value. */
+  water: { lift: 0, gain: 1 },
+  stall: { lift: 0, gain: 1 },
 };
 const NIGHT_ART_WARM: Partial<Record<ArtSurface, number>> = { road: 6, sidewalk: 8, curb: 8, roof: 28, props: 28 };
 
 export const ART = {
-  painted: ['level-01', 'level-03', 'level-06', 'level-07'] as readonly string[],
+  painted: ['level-01', 'level-02', 'level-03', 'level-06', 'level-07'] as readonly string[],
   /**
    * Levels for the painted art, per level id, applied once to each loaded file before it is laid: out = in * gain +
    * lift, per colour channel in 0..255, clamped. Each level's values bring its in-game gray to the drawn look's
@@ -539,6 +542,24 @@ export const ART = {
       props: { lift: 70, gain: 1 },
       car: { lift: 36, gain: 1.7 },
     },
+    /**
+     * Level 2 (Harbor Pier, by day): road, sidewalk, curb, plaza and cars as levels 1 and 6. The water tile (very dark
+     * navy) takes a gain instead of a lift, so it keeps its blue in colour, to the drawn water's gray; the stall canopy
+     * (near white) is lifted to just under white before each stall's colour multiplies it (`ART.stall`). Roofs as
+     * level 7 (the day roof at 0.95 of each building's colour).
+     */
+    'level-02': {
+      ...NIGHT_ART_LEVELS,
+      road: { lift: 27, gain: 1 },
+      sidewalk: { lift: 83, gain: 1 },
+      plaza: { lift: 34, gain: 1 },
+      curb: { lift: 57, gain: 1 },
+      roof: { lift: 82, gain: 1 },
+      props: { lift: 70, gain: 1 },
+      car: { lift: 36, gain: 1.7 },
+      water: { lift: 12, gain: 2.2 },
+      stall: { lift: 36, gain: 1 },
+    },
   } as Record<string, Record<ArtSurface, ArtLevel>>,
   /**
    * Warm grade for colour zones, per level id and painted surface: each pixel of the file moves by `shift` (0..255
@@ -556,6 +577,8 @@ export const ART = {
     'level-06': { ...NIGHT_ART_WARM, plaza: 8, coping: 8, roof: 2, props: 14 },
     /** Level 7: as level 6. */
     'level-07': { ...NIGHT_ART_WARM, plaza: 8, coping: 8, roof: 2, props: 14 },
+    /** Level 2: as level 6; the water moves the other way (cooler: red down, green and blue up), toward the drawn blue. */
+    'level-02': { ...NIGHT_ART_WARM, plaza: 8, roof: 2, props: 14, water: -25 },
   } as Record<string, Partial<Record<ArtSurface, number>>>,
   /**
    * Roof tint per level id, 0 to 1: each painted roof is multiplied (like a parked car's tint) by its building's
@@ -566,6 +589,7 @@ export const ART = {
     'level-01': 0.9,
     'level-06': 0.9,
     'level-07': 0.95,
+    'level-02': 0.95,
   } as Record<string, number>,
   /**
    * The roof tile per level id: 'tar' (tiles/roof-tar.webp, the dark night membrane, the default) or 'day'
@@ -588,18 +612,34 @@ export const ART = {
    * halt on the plazas, which read lighter than the drawn road under them, so the faint hiding disc and the open
    * bars' yellow guide lose contrast there: `discEdge` adds a light band just inside each crowd's disc, `guideAlpha`
    * raises the guide's alpha (0.45 in the drawn look). Level 7's plazas do the same to the thin cyan camera cones:
-   * `cameraConeAlpha` multiplies their fill and scan arcs (fill capped at 0.3). Measured in CLAUDE.md (Painted day
-   * look, levels 6 and 7).
+   * `cameraConeAlpha` multiplies their fill and scan arcs (fill capped at 0.3). Level 2's bystanders gather on the
+   * plaza in the pier and the square: `gatherEdge` gives the gathered group's disc the same light band. Measured in
+   * CLAUDE.md (Painted day look, levels 2, 6 and 7).
    */
   legibility: {
     'level-06': { discEdge: { alpha: 0.07, width: 12 }, guideAlpha: 0.85 },
     'level-07': { discEdge: { alpha: 0.07, width: 12 }, cameraConeAlpha: 1.8 },
-  } as Record<string, { discEdge?: { alpha: number; width: number }; guideAlpha?: number; cameraConeAlpha?: number }>,
+    'level-02': { gatherEdge: { alpha: 0.07, width: 12 } },
+  } as Record<string, { discEdge?: { alpha: number; width: number }; gatherEdge?: { alpha: number; width: number }; guideAlpha?: number; cameraConeAlpha?: number }>,
   roofTile: {
     'level-01': 'day',
     'level-06': 'day',
     'level-07': 'day',
+    'level-02': 'day',
   } as Record<string, 'tar' | 'day'>,
+  /**
+   * Market stalls and crates (buildings with style "stall", level 2): each is drawn with props/stall.webp stretched
+   * onto its rectangle (the canopy's long side along the rectangle's long side), multiplied by its own colour mixed
+   * with white by `tint` (1: the full colour), with a dark outline on the rectangle's edge as the vehicles have.
+   */
+  stall: { tint: 0.92, outlineWidth: 1.25, outlineColor: 0x07080d, outlineAlpha: 0.8 },
+  /**
+   * The quay edge of painted harbor water (ground rects of kind "water"): drawn in code inside the water, along every
+   * side that meets land, where the drawn look has its brown quay line: a light stone cap `cap` units wide, a dark line
+   * `shadow` units wide on its water side and a thin dark joint `joint` units wide on its land side, so the edge reads
+   * against the dark water and the light pier alike.
+   */
+  quay: { cap: 4, capColor: 0xcdbd98, shadow: 2, shadowColor: 0x0a1018, shadowAlpha: 0.85, joint: 1, jointColor: 0x2a2218, jointAlpha: 0.7 },
   /**
    * Parked car colours per level id. The car file is neutral gray and each car multiplies it by one colour of its
    * level's list: `pick` 'seed' takes one per car from a fixed seed (mulberry32 from 0xca75 plus the obstacle index
@@ -618,6 +658,8 @@ export const ART = {
     'level-06': { pick: 'index', colors: [0xff5d5a, 0x5aa1ff, 0xffffff, 0x78ff95, 0xffd450] },
     /** Level 7 (day): the same as level 1, by index. */
     'level-07': { pick: 'index', colors: [0xff5d5a, 0x5aa1ff, 0xffffff, 0x78ff95, 0xffd450] },
+    /** Level 2 (day): the same as level 1, by index. */
+    'level-02': { pick: 'index', colors: [0xff5d5a, 0x5aa1ff, 0xffffff, 0x78ff95, 0xffd450] },
   } as Record<string, { pick: 'seed' | 'index'; colors: number[] }>,
   /**
    * The code-drawn light over the painted ground (painted levels only; the drawn look keeps its own). Every light

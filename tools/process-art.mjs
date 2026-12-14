@@ -395,12 +395,13 @@ async function vehicle(src, rel1, short1, long1, res = 1) {
 }
 
 /**
- * The stalls and kiosks (buildings without a style in the level data): level 2's four fish stalls and level 8's two
- * kiosks, named here by position. The tool reads their sizes from the level files, so the file always covers the
+ * The stalls and kiosks: level 2's seven buildings with style "stall" (four fish stalls, two crates on the pier and
+ * the 60 by 60 in the square) and level 8's two kiosks, named here by position. The tool reads their sizes from the level files, so the file always covers the
  * largest; it stops if one is no longer there.
  */
 const STALLS = [
   ['level-02', 170, 1720], ['level-02', 330, 1640], ['level-02', 140, 1460], ['level-02', 320, 1420],
+  ['level-02', 120, 2660], ['level-02', 380, 2690], ['level-02', 240, 820],
   ['level-08', 110, 1020], ['level-08', 380, 1020],
 ];
 

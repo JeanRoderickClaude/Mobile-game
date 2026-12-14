@@ -6,6 +6,7 @@ import {
 import type { BystanderData, Rect } from '../levels/types';
 import { overlaps } from '../systems/geometry';
 import { Character } from './Character';
+import { addDiscEdge } from './Crowd';
 import { commuterLook, randomProtestorLook } from './cosmetics';
 
 const BODY_HALF = 8; // collision half-size against obstacles
@@ -65,8 +66,10 @@ export class Bystanders {
 
   /** reactMs, when given (the level's bystanderReactMs), replaces every bystander's music-before-coming time. */
   /** skip: indices into data of bystanders left out (chapter 8: those who had joined the march before a checkpoint). */
-  constructor(scene: Phaser.Scene, data: BystanderData[], private blockers: Rect[], reactMs?: number, skip?: ReadonlySet<number>) {
+  /** edge: the disc's light edge (ART.legibility's `discEdge`, painted levels that list it), as crowds have it. */
+  constructor(scene: Phaser.Scene, data: BystanderData[], private blockers: Rect[], reactMs?: number, skip?: ReadonlySet<number>, edge?: { alpha: number; width: number }) {
     this.ground = scene.add.circle(0, 0, CROWD_RADIUS, 0xffffff, 0.07).setDepth(4).setVisible(false);
+    if (edge) addDiscEdge(scene, this.ground, CROWD_RADIUS, edge);
     data.forEach((d, i) => {
       if (skip?.has(i)) return;
       const rand = seeded(i + 1);

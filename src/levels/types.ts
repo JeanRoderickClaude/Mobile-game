@@ -24,9 +24,10 @@ export interface Obstacle extends Rect, Conditional {
   /**
    * Optional drawing style. Buildings: "water" draws a harbor basin; it still blocks like a building, so keep it at the
    * level edge. "cityhall" draws city hall's facade (the painted city-hall backdrop over a drawn fallback). Cars:
-   * "squad-van" draws a Quiet Squad van.
+   * "squad-van" draws a Quiet Squad van. "stall" (buildings) marks a market stall or crate: drawn as a plain building
+   * in the drawn look, and with the painted stall canopy (stallPainter) in a painted level. It blocks like any building.
    */
-  style?: 'water' | 'squad-van' | 'cityhall';
+  style?: 'water' | 'squad-van' | 'cityhall' | 'stall';
 }
 
 /**
@@ -162,12 +163,14 @@ export interface RoofPropData extends Point {
 
 /**
  * A rectangle of ground for the painted art (see bakeGround in painted.ts): what surface lies there. "street" is the
- * road tile, "sidewalk" the sidewalk tile, "plaza" an open square in the plaza tile. A sidewalk or plaza gets a curb
+ * road tile, "sidewalk" the sidewalk tile, "plaza" an open square in the plaza tile, "water" the harbor water tile
+ * (only over a building with style "water", which still blocks; its quay edge is drawn along every side that meets
+ * land). A sidewalk or plaza gets a curb
  * along every edge it shares with a street rect (on its own side, gutter toward the street), and none elsewhere.
  * The rects must lie inside the level, must not overlap and must cover it whole. Gameplay never reads them.
  */
 export interface GroundRect extends Rect {
-  kind: 'street' | 'sidewalk' | 'plaza';
+  kind: 'street' | 'sidewalk' | 'plaza' | 'water';
 }
 
 /** A street lamp's pool of light, at night. */

@@ -26,6 +26,8 @@ export const ART_FILES = {
   'art-car': 'props/car.webp',
   'art-van': 'props/van.webp',
   'art-poster': 'props/poster.webp',
+  'art-water': 'tiles/water.webp',
+  'art-stall': 'props/stall.webp',
 } as const;
 
 /** Which entry of ART.levels each file takes. */
@@ -42,6 +44,8 @@ const LEVELS_OF: Record<keyof typeof ART_FILES, ArtSurface> = {
   'art-car': 'car',
   'art-van': 'van',
   'art-poster': 'poster',
+  'art-water': 'water',
+  'art-stall': 'stall',
 };
 
 /** The level whose ART.levels and ART.warm a painted level uses: its own entry, else level 3's. */
@@ -156,11 +160,11 @@ export function wantsGroundDebug(): boolean {
 }
 
 /** The debug overlay's colours per ground kind. */
-export const GROUND_DEBUG_COLORS = { street: 0xff6a3d, sidewalk: 0x3d9bff, plaza: 0x4fdc6a } as const;
+export const GROUND_DEBUG_COLORS = { street: 0xff6a3d, sidewalk: 0x3d9bff, plaza: 0x4fdc6a, water: 0x9a6bff } as const;
 
 /**
  * The ground debug overlay (`?ground=debug`, any level, painted or drawn): every ground rect filled see-through and
- * outlined in its kind's colour (street orange, sidewalk blue, plaza green), each curb strip as a white bar on the
+ * outlined in its kind's colour (street orange, sidewalk blue, plaza green, water violet), each curb strip as a white bar on the
  * side it is laid, and a legend at the top of the screen. Drawn above the gray layer, so the colours stay true.
  * Debugging only: nothing reads it.
  */
@@ -180,11 +184,11 @@ export function drawGroundDebug(scene: Phaser.Scene, level: { width: number; hei
     else g.fillRect(e.from, e.at, e.to - e.from, CURB_H);
   }
   const legend = scene.add.graphics().setScrollFactor(0).setDepth(96);
-  legend.fillStyle(0x000000, 0.7).fillRoundedRect(8, 104, 404, 34, 6);
-  const items: [string, number][] = [['street', GROUND_DEBUG_COLORS.street], ['sidewalk', GROUND_DEBUG_COLORS.sidewalk], ['plaza', GROUND_DEBUG_COLORS.plaza], ['curb', 0xffffff]];
+  legend.fillStyle(0x000000, 0.7).fillRoundedRect(8, 104, 444, 34, 6);
+  const items: [string, number][] = [['street', GROUND_DEBUG_COLORS.street], ['sidewalk', GROUND_DEBUG_COLORS.sidewalk], ['plaza', GROUND_DEBUG_COLORS.plaza], ['water', GROUND_DEBUG_COLORS.water], ['curb', 0xffffff]];
   items.forEach(([name, c], i) => {
-    legend.fillStyle(c, 1).fillRect(18 + i * 100, 113, 16, 16);
-    scene.add.text(40 + i * 100, 121, name, { fontFamily: 'Arial, sans-serif', fontSize: '16px', color: '#ffffff' }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(97);
+    legend.fillStyle(c, 1).fillRect(18 + i * 88, 113, 16, 16);
+    scene.add.text(40 + i * 88, 121, name, { fontFamily: 'Arial, sans-serif', fontSize: '16px', color: '#ffffff' }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(97);
   });
 }
 
@@ -195,7 +199,8 @@ type ArtLevelData = { id: string; width: number; height: number; ground?: Ground
  * The painted files a level draws, and no others: the tile of each ground kind it has (road on street rects, the
  * sidewalk and plaza tiles), the curb when a sidewalk or plaza meets a street, its roof tile (night tar or the day
  * roof) when it has a plain building, the coping when it has a thin wall, the roof props it places, the car file
- * for parked cars, the van file for the squad van, and the poster when it has poster spots.
+ * for parked cars, the van file for the squad van, the water tile for water ground, the stall canopy for stalls,
+ * and the poster when it has poster spots.
  */
 export function paintedFiles(level: ArtLevelData): (keyof typeof ART_FILES)[] {
   const keys = new Set<keyof typeof ART_FILES>();
@@ -203,6 +208,7 @@ export function paintedFiles(level: ArtLevelData): (keyof typeof ART_FILES)[] {
   if (rects.some((r) => r.kind === 'street')) keys.add('art-road');
   if (rects.some((r) => r.kind === 'sidewalk')) keys.add('art-sidewalk');
   if (rects.some((r) => r.kind === 'plaza')) keys.add('art-plaza');
+  if (rects.some((r) => r.kind === 'water')) keys.add('art-water');
   if (curbEdges(rects).length) keys.add('art-curb');
   const roofs = level.obstacles.filter((o) => o.type === 'building' && !o.style);
   if (roofs.length) keys.add(ART.roofTile[level.id] === 'day' ? 'art-roof-day' : 'art-roof');
@@ -210,6 +216,7 @@ export function paintedFiles(level: ArtLevelData): (keyof typeof ART_FILES)[] {
   for (const p of level.roofProps ?? []) keys.add(p.kind === 'vent' ? 'art-vent' : 'art-ac-unit');
   if (level.obstacles.some((o) => o.type === 'car' && o.style !== 'squad-van')) keys.add('art-car');
   if (level.obstacles.some((o) => o.type === 'car' && o.style === 'squad-van')) keys.add('art-van');
+  if (level.obstacles.some((o) => o.type === 'building' && o.style === 'stall')) keys.add('art-stall');
   if (level.posters) keys.add('art-poster');
   return [...keys];
 }
@@ -249,12 +256,15 @@ export function bakeGround(scene: Phaser.Scene, level: StreetLevel & { id: strin
   const streets = rects.filter((r) => r.kind === 'street');
   const walks = rects.filter((r) => r.kind === 'sidewalk');
   const plazas = rects.filter((r) => r.kind === 'plaza');
+  const waters = rects.filter((r) => r.kind === 'water');
   const curbs = curbEdges(rects);
+  const quays = quayEdges(rects);
   // Only the files the level uses are loaded (paintedFiles), so each is levelled only when its surface is there.
   const road = streets.length ? leveled(scene, 'art-road', level.id) : '';
   const walk = walks.length ? leveled(scene, 'art-sidewalk', level.id) : '';
   const curb = curbs.length ? leveled(scene, 'art-curb', level.id) : '';
   const plaza = plazas.length ? leveled(scene, 'art-plaza', level.id) : '';
+  const water = waters.length ? leveled(scene, 'art-water', level.id) : '';
   const images: Phaser.GameObjects.Image[] = [];
   for (let top = 0, n = 0; top < height; top += CHUNK_H, n++) {
     const h = Math.min(CHUNK_H, height - top);
@@ -284,6 +294,34 @@ export function bakeGround(scene: Phaser.Scene, level: StreetLevel & { id: strin
     for (const r of plazas) {
       const c = clip(r);
       if (c) repeat(tex, plaza, r.x, c[0] - top, r.width, c[1] - c[0], { tilePositionX: r.x, tilePositionY: c[0] });
+    }
+    // Harbor water (the "water" building's rect, which still blocks), anchored to the world like the other tiles.
+    for (const r of waters) {
+      const c = clip(r);
+      if (c) repeat(tex, water, r.x, c[0] - top, r.width, c[1] - c[0], { tilePositionX: r.x, tilePositionY: c[0] });
+    }
+    // The quay edge, in code, inside the water along every side that meets land (ART.quay): a thin dark joint against
+    // the land, a light stone cap, and a dark line on its water side, where the drawn look has its brown quay line.
+    if (quays.length) {
+      const q = ART.quay;
+      const qg = scene.make.graphics({}, false);
+      for (const e of quays) {
+        const along = (a: number, b: number, depth0: number, depth1: number, color: number, alpha: number) => {
+          // depth0..depth1: distance from the edge into the water.
+          const d0 = Math.min(depth0, depth1), d1 = Math.max(depth0, depth1);
+          qg.fillStyle(color, alpha);
+          if (e.land === 'east') qg.fillRect(e.at - d1, a, d1 - d0, b - a);
+          else if (e.land === 'west') qg.fillRect(e.at + d0, a, d1 - d0, b - a);
+          else if (e.land === 'south') qg.fillRect(a, e.at - d1, b - a, d1 - d0);
+          else qg.fillRect(a, e.at + d0, b - a, d1 - d0);
+        };
+        along(e.from, e.to, 0, q.joint, q.jointColor, q.jointAlpha);
+        along(e.from, e.to, q.joint, q.joint + q.cap, q.capColor, 1);
+        along(e.from, e.to, q.joint + q.cap, q.joint + q.cap + q.shadow, q.shadowColor, q.shadowAlpha);
+      }
+      tex.draw(qg, 0, -top);
+      tex.render();
+      qg.destroy();
     }
     // Curbs on the sidewalk side of each edge, the gutter (the strip's bottom edge) toward the road. The strip runs
     // left to right in its file and is turned about its top-left corner: -90 degrees runs it up with the gutter on
@@ -317,6 +355,37 @@ export function bakeGround(scene: Phaser.Scene, level: StreetLevel & { id: strin
   }
   marks.destroy();
   return images;
+}
+
+/** A side of a water rect that meets land: the edge (`at`), its extent along it, and which side the land is on. */
+interface QuayEdge {
+  land: 'west' | 'east' | 'north' | 'south';
+  at: number;
+  from: number;
+  to: number;
+}
+
+/** Every stretch where a water rect touches a rect of another kind: the quay. */
+function quayEdges(rects: GroundRect[]): QuayEdge[] {
+  const out: QuayEdge[] = [];
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.5;
+  for (const w of rects) {
+    if (w.kind !== 'water') continue;
+    for (const r of rects) {
+      if (r.kind === 'water') continue;
+      const y0 = Math.max(w.y, r.y), y1 = Math.min(w.y + w.height, r.y + r.height);
+      const x0 = Math.max(w.x, r.x), x1 = Math.min(w.x + w.width, r.x + r.width);
+      if (y1 > y0) {
+        if (near(w.x + w.width, r.x)) out.push({ land: 'east', at: r.x, from: y0, to: y1 });
+        if (near(w.x, r.x + r.width)) out.push({ land: 'west', at: w.x, from: y0, to: y1 });
+      }
+      if (x1 > x0) {
+        if (near(w.y + w.height, r.y)) out.push({ land: 'south', at: r.y, from: x0, to: x1 });
+        if (near(w.y, r.y + r.height)) out.push({ land: 'north', at: w.y, from: x0, to: x1 });
+      }
+    }
+  }
+  return out;
 }
 
 /** Size of the radial frame in the light texture; its gradient reaches zero at the frame's inscribed circle. */
@@ -518,6 +587,45 @@ function outline(tex: Phaser.Textures.DynamicTexture, dx: number, dy: number, g:
   g.clear();
   g.lineStyle(v.outlineWidth, v.outlineColor, v.outlineAlpha).strokeRoundedRect(o.x, o.y, o.width, o.height, radius);
   tex.draw(g, dx, dy).render();
+}
+
+/** Transparent pixels round the canopy in props/stall.webp (2 at 1x, 4 at @2x; PAD in tools/process-art.mjs). */
+const STALL_PAD = 2;
+
+/**
+ * Paints one market stall or crate (a building with style "stall") into the obstacle atlas from props/stall.webp:
+ * the drawn look's drop shadow, then the canopy multiplied by the stall's colour (mixed with white by
+ * `ART.stall.tint`), its long side along the rectangle's long side and stretched onto the whole rectangle, and a thin
+ * dark outline on the rectangle's edge. The canopy is plain cloth with one ridge and a hem, so stretching it reads as
+ * a longer or squarer tent, not as a distorted picture (level 2's rectangles stretch it from 0.67 to 1.33 times its
+ * own aspect). The collision rectangle is the one in the data, unchanged.
+ */
+export function stallPainter(o: Obstacle, index: number, levelId: string) {
+  const s = ART.stall;
+  const c = o.color ? Phaser.Display.Color.HexStringToColor(o.color).color : COLORS.building[index % COLORS.building.length];
+  const tint = mixWhite(c, s.tint);
+  const vertical = o.height > o.width;
+  return (tex: Phaser.Textures.DynamicTexture, dx: number, dy: number, g: Phaser.GameObjects.Graphics) => {
+    const key = leveled(g.scene, 'art-stall', levelId);
+    const src = g.scene.textures.get(key).getSourceImage();
+    const fw = src.width - 2 * STALL_PAD * ART_RES, fh = src.height - 2 * STALL_PAD * ART_RES;
+    g.clear();
+    g.fillStyle(0x000000, 0.25).fillRoundedRect(o.x + 4, o.y + 5, o.width, o.height, 2);
+    tex.draw(g, dx, dy).render();
+    // The file's long side is x; a taller rectangle turns it a quarter.
+    tex.stamp(key, undefined, o.x + o.width / 2 + dx, o.y + o.height / 2 + dy, {
+      scaleX: Math.max(o.width, o.height) / fw, scaleY: Math.min(o.width, o.height) / fh, angle: vertical ? 90 : 0, tint,
+    });
+    g.clear();
+    g.lineStyle(s.outlineWidth, s.outlineColor, s.outlineAlpha).strokeRoundedRect(o.x, o.y, o.width, o.height, 2);
+    tex.draw(g, dx, dy).render();
+  };
+}
+
+/** A colour mixed with white: share 1 is the colour, 0 is white. */
+function mixWhite(c: number, share: number): number {
+  const mix = (v: number) => Math.round(255 + (v - 255) * share);
+  return (mix((c >> 16) & 255) << 16) | (mix((c >> 8) & 255) << 8) | mix(c & 255);
 }
 
 /** One rim light line: its ends and its alpha. */

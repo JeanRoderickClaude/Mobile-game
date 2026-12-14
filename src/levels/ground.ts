@@ -69,7 +69,7 @@ export function groundProblem(ground: unknown, width: number, height: number): s
   if (!Array.isArray(ground) || ground.length === 0) return '"ground" must be a non-empty array of rects';
   const rects = ground as GroundRect[];
   for (const [i, r] of rects.entries()) {
-    if (!r || !['street', 'sidewalk', 'plaza'].includes(r.kind)) return `ground ${i} "kind" must be "street", "sidewalk" or "plaza"`;
+    if (!r || !['street', 'sidewalk', 'plaza', 'water'].includes(r.kind)) return `ground ${i} "kind" must be "street", "sidewalk", "plaza" or "water"`;
     if (![r.x, r.y, r.width, r.height].every((v) => typeof v === 'number' && Number.isFinite(v)) || !(r.width > 0 && r.height > 0)) return `ground ${i} needs "x", "y" and positive "width" and "height"`;
     if (r.x < 0 || r.y < 0 || r.x + r.width > width || r.y + r.height > height) return `ground ${i} reaches outside the level (0,0 to ${width},${height})`;
   }
