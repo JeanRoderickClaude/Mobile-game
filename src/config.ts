@@ -526,7 +526,7 @@ export const ART = {
     },
     /**
      * Level 7 (Felton Heights, by day): road, sidewalk, curb and cars as levels 1 and 6; the plaza as level 6. Roofs
-     * use the day tile multiplied by 0.9 of each tower's own gray (`roofTint`), so the four tower grays stay apart.
+     * use the day tile multiplied by 0.95 of each tower's own gray (`roofTint`) at lift 82, so the four tower grays stay apart.
      */
     'level-07': {
       ...NIGHT_ART_LEVELS,
@@ -587,7 +587,9 @@ export const ART = {
    * Legibility on light painted ground, per level id (levels not listed are unchanged). Level 6's crowds walk and
    * halt on the plazas, which read lighter than the drawn road under them, so the faint hiding disc and the open
    * bars' yellow guide lose contrast there: `discEdge` adds a light band just inside each crowd's disc, `guideAlpha`
-   * raises the guide's alpha (0.45 in the drawn look). Measured in CLAUDE.md (Painted day look, level 6).
+   * raises the guide's alpha (0.45 in the drawn look). Level 7's plazas do the same to the thin cyan camera cones:
+   * `cameraConeAlpha` multiplies their fill and scan arcs (fill capped at 0.3). Measured in CLAUDE.md (Painted day
+   * look, levels 6 and 7).
    */
   legibility: {
     'level-06': { discEdge: { alpha: 0.07, width: 12 }, guideAlpha: 0.85 },
