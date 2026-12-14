@@ -4,25 +4,25 @@
  "cast": [
   {
    "id": "pip",
-   "x": 100
+   "x": 60
   },
   {
    "id": "teun",
-   "x": 210
+   "x": 186
   },
   {
    "id": "hush",
-   "x": 325,
+   "x": 314,
    "offstage": true
   },
   {
    "id": "mute",
-   "x": 435,
+   "x": 462,
    "offstage": true
   },
   {
    "id": "jonas",
-   "x": 325,
+   "x": 388,
    "offstage": true
   }
  ],

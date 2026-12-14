@@ -2,7 +2,7 @@
   "stage": "night",
   "tone": "gray",
   "cast": [
-    {"id": "pip", "x": 150}
+    {"id": "pip", "x": 270}
   ],
   "lines": [
     {"text": "The last tram of the night rattles up to the stop. Pip sits down with glue on both hands and one sleeve. The driver keeps a police scanner on the dashboard, turned down to a legal mutter."},

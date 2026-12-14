@@ -4,11 +4,11 @@
  "cast": [
   {
    "id": "pip",
-   "x": 120
+   "x": 161
   },
   {
    "id": "jonas",
-   "x": 340,
+   "x": 379,
    "offstage": true
   }
  ],

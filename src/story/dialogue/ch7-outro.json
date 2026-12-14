@@ -2,8 +2,8 @@
  "stage": "velvet",
  "tone": "gray",
  "cast": [
-  { "id": "pip", "x": 120 },
-  { "id": "teun", "x": 290, "offstage": true }
+  { "id": "pip", "x": 158 },
+  { "id": "teun", "x": 386, "offstage": true }
  ],
  "lines": [
   { "text": "The service door at the back of the last tower clicks shut behind Pip. Three folders are pressed flat against his chest." },

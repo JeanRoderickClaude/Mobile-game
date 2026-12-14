@@ -2,7 +2,7 @@
  "stage": "velvet",
  "tone": "gray",
  "cast": [
-  { "id": "pip", "x": 120 }
+  { "id": "pip", "x": 270 }
  ],
  "lines": [
   { "text": "Past the last barricade the street climbs into Felton Heights. Gray towers, gray glass, and gray suits walking in step." },

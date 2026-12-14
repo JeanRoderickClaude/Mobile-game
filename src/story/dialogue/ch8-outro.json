@@ -2,7 +2,7 @@
  "stage": "cityhall",
  "tone": "gray",
  "cast": [
-  { "id": "pip", "x": 120 }
+  { "id": "pip", "x": 270 }
  ],
  "lines": [
   { "text": "The march spills out of the last street into the square before city hall. However many made it, they walk until the steps stop them." },

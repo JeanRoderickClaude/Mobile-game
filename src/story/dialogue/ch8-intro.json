@@ -2,10 +2,10 @@
  "stage": "harbor",
  "tone": "gray",
  "cast": [
-  { "id": "pip", "x": 100 },
-  { "id": "jonas", "x": 215 },
+  { "id": "pip", "x": 72 },
+  { "id": "jonas", "x": 202 },
   { "id": "ruby", "x": 330, "offstage": true },
-  { "id": "teun", "x": 445, "offstage": true }
+  { "id": "teun", "x": 471, "offstage": true }
  ],
  "lines": [
   { "text": "The harbor pier is packed and very quiet. Fishermen, market vendors and Cellar regulars stand shoulder to shoulder, all looking at one shy trumpeter." },

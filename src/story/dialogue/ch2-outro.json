@@ -2,8 +2,8 @@
   "stage": "cellar",
   "tone": "color",
   "cast": [
-    {"id": "pip", "x": 120},
-    {"id": "ruby", "x": 360, "offstage": true}
+    {"id": "pip", "x": 162},
+    {"id": "ruby", "x": 380, "offstage": true}
   ],
   "lines": [
     {"text": "Two knocks. One hummed B-flat, slightly flat. The door with no handle swings open onto stairs that smell of brass polish and old fish."},

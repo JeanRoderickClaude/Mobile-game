@@ -3,9 +3,11 @@ import { COLORS, GAME_HEIGHT, GAME_WIDTH, PAINTED_GRAY_STRENGTH } from '../confi
 import { noirMatrix } from '../systems/noir';
 import { Character } from '../entities/Character';
 import { frontReach, loadPaintedPip } from '../entities/paintedPip';
+import { castArtOf, castFigure, loadPaintedCast, paintedCastKey } from '../entities/paintedCast';
 import { matches } from '../story/flags';
+import { BASE_SCALE, FLOOR_Y, STAGE_SCALE, STEP_FORWARD, STEP_SCALE, fitScale } from '../story/stageFit';
 import { backdropKey, backdropUrl } from '../story/backdrops';
-import { CAST, DIALOGUES, PLAYER_CAST_ID, castLook, type Dialogue, type DialogueLine, type StageName, type Tone } from '../story/story';
+import { CAST, DIALOGUES, PLAYER_CAST_ID, castLook, type DialogueLine, type StageName, type Tone } from '../story/story';
 import type { PlayerLook } from '../entities/cosmetics';
 import { equippedLook, getFlags, setFlags } from '../systems/save';
 import { FONT, FONT_BOLD, makeButton, type Button } from '../ui/widgets';
@@ -32,15 +34,9 @@ const INPUT_DELAY_MS = 300;
 // The top half is the stage: a background strip with the characters in
 // front view, feet on FLOOR_Y. The dialogue box sits below it.
 const STAGE_H = 480;
-const FLOOR_Y = 452;
-const BASE_SCALE = 2.7; // the stage scale before the painted Pip
-const STAGE_SCALE = BASE_SCALE * 1.5; // characters are drawn 1.5 times that, where the scene leaves room (fitScale)
-const NEIGHBOUR_GAP = 6; // at least this many pixels between two characters on stage together
-const EDGE_GAP = 2; // ...and between a character and the screen's side
-const SKIP_CLEAR = 6; // ...and between a head (or a raised sign) and the Skip button
-const STEP_FORWARD = 16; // the speaker moves this far down (toward the viewer)...
-const STEP_SCALE = 1.07; // ...and grows by this much
-const DIM = 0.42; // brightness of everyone who is not speaking
+// Feet on FLOOR_Y; sizes, steps and spacing rules are in story/stageFit.ts.
+const DIM = 0.42; // brightness of a drawn character who is not speaking
+const DIM_PAINTED = 0.62; // ...and of a painted one (Pip, Ruby, Harmon, Tom), so dark trousers stay visible at night
 const MOVE_MS = 450; // walking on or off
 const SHADE_MAX = 0.5; // darkest point of the gradient at the foot of a painted backdrop
 
@@ -91,6 +87,7 @@ export class DialogueScene extends Phaser.Scene {
   private painted = false;
 
   private stage: StageName | null = null;
+  private castIds: string[] = [];
   /** This scene's character scale: STAGE_SCALE, or less where the cast would overlap (fitScale). */
   private stageScale = STAGE_SCALE;
 
@@ -100,11 +97,13 @@ export class DialogueScene extends Phaser.Scene {
 
   init(data: DialogueSceneData): void {
     this.stage = DIALOGUES[data.dialogueId]?.stage ?? null;
+    this.castIds = DIALOGUES[data.dialogueId]?.cast.map((p) => p.id) ?? [];
   }
 
   /** Loads the stage's painted backdrop if it is not loaded yet; if the file is missing the drawn backdrop is used. */
   preload(): void {
     loadPaintedPip(this);
+    loadPaintedCast(this, this.castIds);
     if (!this.stage || this.textures.exists(backdropKey(this.stage))) return;
     this.load.image(backdropKey(this.stage), backdropUrl(this.stage));
   }
@@ -137,12 +136,13 @@ export class DialogueScene extends Phaser.Scene {
     this.setTone(dialogue.tone ?? 'color', false);
 
     const looks = new Map<string, PlayerLook>(dialogue.cast.map((place) => [place.id, place.id === PLAYER_CAST_ID ? equippedLook() : castLook(place.id)]));
-    const reach = new Map([...looks].map(([id, look]) => [id, frontReach(this.textures, look)]));
+    // A painted cast picture's measured reach (Tom's drum included), else the look's (the painted Pip or a drawn look).
+    const reach = new Map([...looks].map(([id, look]) => [id, paintedCastKey(this.textures, id) ? { ...castFigure(castArtOf(id)!).reach } : frontReach(this.textures, look)]));
     this.stageScale = fitScale(dialogue, reach);
     if (import.meta.env.DEV && this.stageScale < STAGE_SCALE) console.info(`Dialogue ${data.dialogueId}: characters at ${(this.stageScale / BASE_SCALE).toFixed(2)} times the old size (1.5 does not fit)`);
     for (const place of dialogue.cast) {
       const isPip = place.id === PLAYER_CAST_ID;
-      const character = new Character(this, place.x, FLOOR_Y, looks.get(place.id)!, { view: 'front', pip: isPip }).setScale(this.stageScale).setDepth(10);
+      const character = new Character(this, place.x, FLOOR_Y, looks.get(place.id)!, { view: 'front', pip: isPip, cast: place.id }).setScale(this.stageScale).setDepth(10);
       character.setVisible(!place.offstage);
       this.actors.set(place.id, { character, x: place.x, reach: reach.get(place.id)!, on: !place.offstage, brightness: this.addBrightness(character) });
     }
@@ -316,7 +316,7 @@ export class DialogueScene extends Phaser.Scene {
     for (const [id, a] of this.actors) {
       const lit = id === speaker && a.on;
       a.character.setDepth(lit ? 11 : 10);
-      if (a.brightness) a.brightness.brightness(lit ? 1 : DIM);
+      if (a.brightness) a.brightness.brightness(lit ? 1 : a.character.isPainted() ? DIM_PAINTED : DIM);
       else a.character.setAlpha(lit ? 1 : 0.55);
       // Only y and scale here, so a walk-on tween on x keeps running.
       this.tweens.add({
@@ -345,59 +345,6 @@ export class DialogueScene extends Phaser.Scene {
       this.scene.start(key, data);
     }
   }
-}
-
-/** The Skip button's box (makeButton at GAME_WIDTH - 80, 45, 120 by 50). */
-const SKIP_BOX = { left: GAME_WIDTH - 140, right: GAME_WIDTH - 20, bottom: 70 };
-
-/**
- * The largest scale up to STAGE_SCALE (and at least BASE_SCALE) at which no two characters that can stand on stage together overlap (with the
- * speaker's step forward, STEP_SCALE, on either of them), nobody leaves the screen at the sides, and no head or sign
- * reaches the Skip button. Who can stand together comes from the scene's lines with the flags as they are when it
- * opens, following every choice (each choice's flags apply to the lines after it), so it is the same set the scene
- * can show.
- */
-function fitScale(dialogue: Dialogue, reach: Map<string, { left: number; right: number; top: number }>): number {
-  const x = new Map(dialogue.cast.map((p) => [p.id, p.x]));
-  const pairs = new Set<string>();
-  const seen = new Set<string>();
-  const record = (on: Set<string>) => {
-    for (const id of on) seen.add(id);
-    const ids = [...on];
-    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) pairs.add(x.get(ids[i])! <= x.get(ids[j])! ? `${ids[i]}|${ids[j]}` : `${ids[j]}|${ids[i]}`);
-  };
-  const walk = (from: number, flags: ReturnType<typeof getFlags>, on: Set<string>): void => {
-    record(on);
-    for (let i = from; i < dialogue.lines.length; i++) {
-      const line = dialogue.lines[i];
-      if (!matches(line.if, flags)) continue;
-      for (const id of line.exit ?? []) on.delete(id);
-      for (const id of line.enter ?? []) on.add(id);
-      record(on);
-      if (line.choices) {
-        for (const c of line.choices) walk(i + 1, { ...flags, ...c.set }, new Set(on));
-        return;
-      }
-    }
-  };
-  walk(0, getFlags(), new Set(dialogue.cast.filter((p) => !p.offstage).map((p) => p.id)));
-
-  let scale = STAGE_SCALE;
-  for (const key of pairs) {
-    const [a, b] = key.split('|');
-    const ra = reach.get(a)!.right, lb = reach.get(b)!.left;
-    const room = x.get(b)! - x.get(a)! - NEIGHBOUR_GAP;
-    scale = Math.min(scale, room / Math.max(ra * STEP_SCALE + lb, ra + lb * STEP_SCALE));
-  }
-  for (const id of seen) {
-    const r = reach.get(id)!, cx = x.get(id)!;
-    scale = Math.min(scale, (cx - EDGE_GAP) / (r.left * STEP_SCALE), (GAME_WIDTH - EDGE_GAP - cx) / (r.right * STEP_SCALE));
-    // A head under the Skip button: keep it below the button at the largest width it can reach.
-    const wide = Math.max(r.left, r.right) * STEP_SCALE * STAGE_SCALE;
-    if (cx + wide > SKIP_BOX.left && cx - wide < SKIP_BOX.right) scale = Math.min(scale, (FLOOR_Y + STEP_FORWARD - SKIP_BOX.bottom - SKIP_CLEAR) / (r.top * STEP_SCALE));
-  }
-  // Never below the size before this change: a scene whose cast already touched at BASE_SCALE keeps it.
-  return Math.max(scale, BASE_SCALE);
 }
 
 /**

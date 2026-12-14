@@ -4,20 +4,20 @@
  "cast": [
   {
    "id": "pip",
-   "x": 110
+   "x": 59
   },
   {
    "id": "ruby",
-   "x": 235
+   "x": 174
   },
   {
    "id": "hush",
-   "x": 360,
+   "x": 308,
    "offstage": true
   },
   {
    "id": "mute",
-   "x": 470,
+   "x": 462,
    "offstage": true
   }
  ],

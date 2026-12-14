@@ -2,10 +2,10 @@
  "stage": "cityhall",
  "tone": "gray",
  "cast": [
-  { "id": "pip", "x": 100 },
-  { "id": "teun", "x": 215, "offstage": true },
-  { "id": "ruby", "x": 330, "offstage": true },
-  { "id": "quill", "x": 445, "offstage": true }
+  { "id": "pip", "x": 65 },
+  { "id": "teun", "x": 199, "offstage": true },
+  { "id": "ruby", "x": 317, "offstage": true },
+  { "id": "quill", "x": 456, "offstage": true }
  ],
  "lines": [
   { "text": "Pip opens the first folder and reads it out. The march answers every line, louder each time, until the square is one big noise." },

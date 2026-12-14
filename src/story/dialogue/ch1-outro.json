@@ -2,8 +2,8 @@
   "stage": "harbor",
   "tone": "gray",
   "cast": [
-    {"id": "pip", "x": 120},
-    {"id": "stranger", "x": 390, "offstage": true}
+    {"id": "pip", "x": 162},
+    {"id": "stranger", "x": 380, "offstage": true}
   ],
   "lines": [
     {"text": "Pip stumbles down the harbor steps and sits on a bench, clutching the trumpet case like a life jacket."},

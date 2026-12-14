@@ -5,6 +5,7 @@ import { BODIES, DEFAULT_LOOK, FRONT, HAIR_COLORS, HAIRSTYLES, HATS, OUTFITS, SI
 import { INK, inkify } from './ink';
 import { bakeRes } from '../systems/renderScale';
 import { PIP_ART, paintedPipLayers, paintedPipReady, pipKey } from './paintedPip';
+import { castArtOf, castFigure, paintedCastKey } from './paintedCast';
 
 /**
  * A protestor: the player or a crowd member. Drawn from stacked layers so each
@@ -47,6 +48,11 @@ export interface CharacterOptions {
    * (entities/paintedPip.ts) instead of the drawn layers, whole, never mixed.
    */
   pip?: boolean;
+  /**
+   * Front view only: the cast id of a speaker with a painted picture (Ma Ruby, the Stranger, Old Harmon, Tom,
+   * entities/paintedCast.ts). When the picture is loaded it is shown whole instead of the drawn layers.
+   */
+  cast?: string;
 }
 
 const OUTLINE_TOP = 1.25; // outline thickness in authored units, top-down
@@ -82,6 +88,8 @@ export class Character extends Phaser.GameObjects.Container implements Figure {
   /** The painted Pip's four layer images (base, outfit, hair, hat), front view with `pip` only. */
   private pipImages: Phaser.GameObjects.Image[] = [];
   private painted = false;
+  /** A painted cast picture is shown (front view with `cast`); the look never changes it. */
+  private castPainted = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number, look: PlayerLook = DEFAULT_LOOK, options: CharacterOptions = {}) {
     super(scene, x, y);
@@ -127,6 +135,13 @@ export class Character extends Phaser.GameObjects.Container implements Figure {
             .setDisplaySize(PIP_ART.width, PIP_ART.height),
         );
         this.add(this.pipImages);
+        this.updatePainted();
+      }
+      const castKey = options.cast ? paintedCastKey(scene.textures, options.cast) : null;
+      if (castKey) {
+        const fig = castFigure(castArtOf(options.cast!)!);
+        this.add(new Phaser.GameObjects.Image(scene, 0, 0, castKey).setOrigin(fig.originX, fig.originY).setDisplaySize(fig.width, fig.height));
+        this.castPainted = true;
         this.updatePainted();
       }
     } else if (options.baked || this.animated) {
@@ -361,13 +376,18 @@ export class Character extends Phaser.GameObjects.Container implements Figure {
     return this;
   }
 
-  /** True while the painted Pip is shown instead of the drawn layers. */
+  /** True while the painted Pip or a painted cast picture is shown instead of the drawn layers. */
   isPainted(): boolean {
     return this.painted;
   }
 
   /** Front view with `pip`: shows the painted layers when the whole look has painted art, else the drawn layers. */
   private updatePainted(): void {
+    if (this.castPainted) {
+      this.painted = true;
+      for (const g of [this.signLayer, this.bodyLayer, this.outfitLayer, this.hairBackLayer, this.headLayer, this.hairLayer, this.hatLayer]) g.setVisible(false);
+      return;
+    }
     if (!this.pipImages.length) return;
     const layers = paintedPipLayers(this.look);
     this.painted = layers !== null;

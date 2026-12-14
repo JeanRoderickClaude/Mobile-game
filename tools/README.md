@@ -227,3 +227,7 @@ Not a balance tool: turns the painted sources in `art-source/` into the game fil
 ## front-reach.mjs
 
 `node tools/front-reach.mjs` draws every front-view outfit, hat, sign and hairstyle on the default look over a green screen and measures how far it reaches left, right and up from the feet (units). It fails when a part reaches further than `FRONT_REACH` in `src/entities/cosmetics.ts` lists; the dialogue stage uses that table to keep characters apart. `--all` prints every part, not only those wider or taller than the plain body.
+
+## stage-layout.mjs
+
+`node tools/stage-layout.mjs` spreads every dialogue scene's cast across the stage. It finds who can stand on stage together under every combination of the story flags, takes each character's reach (the painted pictures' from `src/data/pip-art.json` and `src/data/cast-art.json`, Tom's drum included, else `FRONT_REACH`), picks the largest of `STAGE_SIZES` (`src/story/stageFit.ts`) at which the cast fits, and spaces the cast so every gap is as wide as it can be. It prints, per scene, the largest size that would fit, the size used, what `fitScale` gives in the game, the size with `?art=old`, and the old and new x positions. `--write` puts the positions into `src/story/dialogue/*.json`. Run it after replacing a cast picture or changing a scene's cast.

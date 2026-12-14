@@ -1,6 +1,6 @@
 # Art style guide
 
-Tacet is a bold comic with two kinds of light: cold noir in the places Sterling and Partners controls, and warm golden-hour light in the places the music has won back. Characters are drawn in code (Phaser Graphics and shapes), except the painted front-view Pip on the dialogue stage and in the locker; the levels' painted ground, roofs and props and the painted dialogue backdrops are images too. The values below are the ones in the code.
+Tacet is a bold comic with two kinds of light: cold noir in the places Sterling and Partners controls, and warm golden-hour light in the places the music has won back. Characters are drawn in code (Phaser Graphics and shapes), except the painted front-view Pip on the dialogue stage and in the locker and the painted Ma Ruby, Old Harmon and Tom on the dialogue stage; the levels' painted ground, roofs and props and the painted dialogue backdrops are images too. The values below are the ones in the code.
 
 ## Two zones, two palettes
 
@@ -65,11 +65,18 @@ The player stays findable: a magenta vest, a white ring, and the hair colour he 
 - His style is painterly and realistically proportioned (a head about a sixth of his height), where the drawn cast is a flat big-headed comic. He stands as tall as the drawn Pip (76 units from the hair to the soles against 80), so he reads slimmer beside them.
 - Under the hard hat his hair shows only below the brim (sideburns and the fringe in its shadow), never above or beside it.
 - Sources live in `art-source/pip/` on one shared 1024 by 1024 grid; `npm run art` cuts them into stacked layers (base, outfit, hair, hat). A new painted item is an edit of `pip-base` on that same grid; it needs a layer in `tools/process-art.mjs` and an entry in `paintedPipLayers` (`src/entities/paintedPip.ts`).
-- His dark cargo trousers and boots read against the night street while he speaks; dimmed (when someone else speaks) they sink into the dark pavement and only his outline and the boots' teal soles mark them.
+- Painted characters who are not speaking dim to 62 percent brightness (drawn ones to 42), so his dark cargo trousers still read against the night pavement (ch5-intro, Tom speaking: Pip's trousers mean luma 10.3 against 8.6 for the pavement beside him) while the speaker stays obvious (Pip's vest 41.7 speaking against 23.7 dimmed, plus the speaker's step forward and growth).
+
+## Painted cast (dialogue)
+
+- Ma Ruby (also the Stranger in chapter 1's outro), Old Harmon and Tom are painted on the dialogue stage, in Pip's painterly style. Each is one complete picture with no layers (`art-source/cast/cast-ruby.png`, `cast-jonas.png`, `cast-teun.png`); the rest of the cast (Gil, the Unit, the Mayor, Ms. Tally, Victor Sterling) is still drawn.
+- They share Pip's scale (11.75 source pixels per unit), so their heights against him are as painted: Ruby 76.8 units to the top of her bun, Harmon 74.9 to his hat, Tom 77.1 to his curls, Pip 76.8.
+- Tom carries his snare drum on his right hip (the viewer's left); it is part of his picture and of his width on the stage (16.1 units to his left, 12.3 to his right). The drawn Tom has no drum, so nothing is drawn twice.
+- `?art=old`, or a picture that fails to load, gives that character's drawn look. Replacing a picture and running `npm run art` again is all a new version needs; then run `node tools/stage-layout.mjs` to check the spacing.
 
 ## Dialogue stage size
 
-Characters on the stage are drawn up to 1.5 times the old size (scale 4.05 instead of 2.7), as large as the scene's cast spacing allows without two of them touching, reaching off the screen or under the Skip button. Scenes with one or two characters get the full 1.5; scenes with three or four on stage at the cast's current positions get 1.04 to 1.33. The locker's preview is 3.55 (was 3.05), as large as the tallest sign allows under the header.
+Characters on the stage are drawn at 1.5 times the old size (scale 4.05 instead of 2.7) in 18 scenes and at 1.39 in the two tightest (ch1-intro and ch5-outro, four on stage at once, three of them drawn officers or Tom with his drum). `tools/stage-layout.mjs` spreads each scene's cast evenly at its size. With `?art=old` the drawn cast is wider, so the same positions give 1.05 to 1.5. The locker's preview is 3.55 (was 3.05), as large as the tallest sign allows under the header.
 
 ## Painted backdrops (dialogue)
 

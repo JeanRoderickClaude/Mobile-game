@@ -4,16 +4,16 @@
  "cast": [
   {
    "id": "pip",
-   "x": 100
+   "x": 99
   },
   {
    "id": "teun",
-   "x": 215,
+   "x": 269,
    "offstage": true
   },
   {
    "id": "ledger",
-   "x": 345,
+   "x": 358,
    "offstage": true
   }
  ],

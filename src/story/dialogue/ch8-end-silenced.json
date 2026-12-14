@@ -2,10 +2,10 @@
  "stage": "cityhall",
  "tone": "gray",
  "cast": [
-  { "id": "pip", "x": 100 },
-  { "id": "teun", "x": 220, "offstage": true },
-  { "id": "ruby", "x": 330, "offstage": true },
-  { "id": "ledger", "x": 440, "offstage": true }
+  { "id": "pip", "x": 99 },
+  { "id": "teun", "x": 269, "offstage": true },
+  { "id": "ruby", "x": 421, "offstage": true },
+  { "id": "ledger", "x": 421, "offstage": true }
  ],
  "lines": [
   { "text": "Not enough of them reach the steps. The square is too wide for them, and officers are already walking in from both sides." },

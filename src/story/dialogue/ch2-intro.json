@@ -2,9 +2,9 @@
   "stage": "harbor",
   "tone": "gray",
   "cast": [
-    {"id": "pip", "x": 100},
-    {"id": "gus", "x": 250, "offstage": true},
-    {"id": "mute", "x": 430, "offstage": true}
+    {"id": "pip", "x": 88},
+    {"id": "gus", "x": 252, "offstage": true},
+    {"id": "mute", "x": 433, "offstage": true}
   ],
   "lines": [
     {"text": "The next evening. Fog rolls in off the harbor, and Pip walks the pier holding the trumpet case very casually, like a normal bag for normal things."},

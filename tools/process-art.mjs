@@ -769,4 +769,61 @@ async function pip() {
 
 await pip();
 
+// --- Painted front-view cast (dialogue) -------------------------------------------------------------------------
+//
+// art-source/cast/ holds one 1024 x 1024 transparent PNG per painted cast member, each one complete figure with no
+// layers: cast-ruby (Ma Ruby, also drawn for the Stranger), cast-jonas (Old Harmon) and cast-teun (Tom, with his
+// snare drum). Each becomes cast/<name>.webp and cast/<name>@2x.webp, cropped to its visible pixels (alpha above
+// PIP_VISIBLE) plus PIP_PAD, at Pip's scale: PIP_PX_PER_UNIT source pixels make one unit and the files hold
+// PIP_FILE_PX_PER_UNIT (and twice that) pixels per unit, so every painted figure keeps its height against Pip.
+// The anchor is the middle of the feet: the opaque pixels (alpha above 128) in the lowest CAST_FEET_ROWS rows above
+// the soles, so a drum or a coat on one side does not pull it sideways. src/data/cast-art.json gets each figure's size,
+// origin and reach (left, right and up from the anchor, every opaque pixel: Tom's drum counts in his width).
+// Replacing one source and running npm run art again is all a new picture needs.
+
+const CAST_SOURCES = ['ruby', 'jonas', 'teun'];
+const CAST_FEET_ROWS = 40;
+
+async function cast() {
+  const layout = { note: 'Written by npm run art (tools/process-art.mjs) for the painted front-view cast. Do not edit by hand.', pxPerUnit: PIP_PX_PER_UNIT, figures: {} };
+  const r2 = (v) => Math.round(v * 100) / 100;
+  for (const name of CAST_SOURCES) {
+    const src = await loadPremultiplied(`cast/cast-${name}.png`);
+    const { w, h } = src;
+    const alpha = (p) => src.px[p * 4 + 3];
+    let x0 = w, x1 = 0, y0 = h, y1 = 0, soleY = 0, rx0 = w, rx1 = 0, top = h;
+    for (let p = 0; p < w * h; p++) {
+      const x = p % w, y = (p / w) | 0;
+      if (alpha(p) > PIP_VISIBLE) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      if (alpha(p) > 128) { soleY = Math.max(soleY, y + 1); rx0 = Math.min(rx0, x); rx1 = Math.max(rx1, x + 1); top = Math.min(top, y); }
+    }
+    let fx0 = w, fx1 = 0;
+    for (let y = soleY - CAST_FEET_ROWS; y < soleY; y++) for (let x = 0; x < w; x++) if (alpha(y * w + x) > 128) { fx0 = Math.min(fx0, x); fx1 = Math.max(fx1, x + 1); }
+    const anchorX = (fx0 + fx1) / 2;
+    x0 = Math.max(0, x0 - PIP_PAD); y0 = Math.max(0, y0 - PIP_PAD); x1 = Math.min(w - 1, x1 + PIP_PAD); y1 = Math.min(h - 1, y1 + PIP_PAD);
+    const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+    const cropped = crop(src, x0, y0, cw, ch);
+    for (const res of [1, 2]) {
+      const ow = Math.round((cw * PIP_FILE_PX_PER_UNIT * res) / PIP_PX_PER_UNIT), oh = Math.round((ch * PIP_FILE_PX_PER_UNIT * res) / PIP_PX_PER_UNIT);
+      const rel = at(`cast/${name}.webp`, res);
+      const ratio = noUpscale(rel, cw, ch, ow, oh);
+      const bytes = await save(unpremultiply(resize(cropped, ow, oh)), rel, { lossless: true, effort: 6, exact: false });
+      report.push(`${rel.padEnd(25)} ${ow}x${oh}  ${(bytes / 1024).toFixed(1).padStart(6)} KB  crop ${cw}x${ch} at ${x0},${y0}; ${ratio}`);
+    }
+    layout.figures[name] = {
+      width: r2(cw / PIP_PX_PER_UNIT),
+      height: r2(ch / PIP_PX_PER_UNIT),
+      originX: r2(((anchorX - x0) / cw) * 10000) / 10000,
+      originY: r2(((soleY - y0) / ch) * 10000) / 10000,
+      reach: { left: r2((anchorX - rx0) / PIP_PX_PER_UNIT), right: r2((rx1 - anchorX) / PIP_PX_PER_UNIT), top: r2((soleY - top) / PIP_PX_PER_UNIT) },
+    };
+    const f = layout.figures[name];
+    report.push(`  ${name}: ${f.width} x ${f.height} units, feet at x ${anchorX} (source), reach left ${f.reach.left} right ${f.reach.right} top ${f.reach.top}`);
+  }
+  writeFileSync(join(ROOT, 'src', 'data', 'cast-art.json'), JSON.stringify(layout, null, 2) + '\n');
+  report.push('src/data/cast-art.json written');
+}
+
+await cast();
+
 console.log(report.join('\n'));

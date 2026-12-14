@@ -1,0 +1,39 @@
+{
+  "note": "Written by npm run art (tools/process-art.mjs) for the painted front-view cast. Do not edit by hand.",
+  "pxPerUnit": 11.75,
+  "figures": {
+    "ruby": {
+      "width": 26.98,
+      "height": 78.21,
+      "originX": 0.501577,
+      "originY": 0.990207,
+      "reach": {
+        "left": 12.77,
+        "right": 12.77,
+        "top": 76.77
+      }
+    },
+    "jonas": {
+      "width": 27.83,
+      "height": 76.34,
+      "originX": 0.501529,
+      "originY": 0.989967,
+      "reach": {
+        "left": 13.19,
+        "right": 13.19,
+        "top": 74.89
+      }
+    },
+    "teun": {
+      "width": 29.87,
+      "height": 78.64,
+      "originX": 0.561254,
+      "originY": 0.99026,
+      "reach": {
+        "left": 16.09,
+        "right": 12.34,
+        "top": 77.11
+      }
+    }
+  }
+}
