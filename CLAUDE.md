@@ -290,6 +290,17 @@ Built 2026-12-14: level 4 (Harbor Back Streets, `level-04`) gets level 3's paint
 - Balance: `tools/chase.mjs` (spots 45,2340; 45,1380 with `--case`; 45,420 with `--flags vanTagged`), `tools/ride.mjs`, `tools/blind.mjs`, `tools/coins.mjs`, `tools/stand.mjs` and `tools/solve.mjs` on level 4, Normal and Relaxed: byte-identical before and after (16 outputs).
 - Frame rate (emulated iPhone 13, dev server, median of four 4 s windows, a fresh page each, before and after alternated, two runs each): standing at the start, before 26.6 and 25.9 fps (render 4.92 and 5.05 ms), after 26.1 and 27.8 (1.64 and 1.38 ms); Pip at 245,1500 with all six officers chasing round him (catches switched off), before 26.1 and 26.3 (5.04 and 4.87 ms), after 28.6 and 28.8 (1.43 and 1.33 ms). Render time drops by about 3.5 ms (not traced to a single cause; level 3 dropped by 0.5 ms). Frame rate is the same at the start and about 2.5 fps higher in the chase. Re-measure on a real phone.
 
+## Painted night look, level 5
+
+Built 2026-12-15: level 5 (Tanner's Row, `level-05`) gets level 4's painted night look. Visual only: no position, collision, navigation, lamp, zone, officer or Tom value changed. `?art=old` shows the drawn look.
+
+- Ground rects (`ground` in `level-05.json`, 11 rects): the start yard with plaza B and the mid plaza are `plaza` (full width, y 1700 to 2400 and 900 to 1450); each gate is a 70-wide `street` lane (x 235 to 305) with a `sidewalk` either side; the last stretch is a street x 125 to 415 with sidewalks. Curbs lie along each lane's sides and across its mouths on the plaza side.
+- Values (`ART.levels['level-05']`): level 4's night values with plaza lift 0 and gain 0.9 (level 4: lift 46), warm plaza 8. The plaza tile at lift 46 read 26 in the gray against the drawn look's 12.8 in the dark squares, which would make the dark pockets less dark by comparison; at lift 0 and gain 0.9 the dark squares read about 12 and the pockets 13 to 15 (drawn 15 to 16).
+- 34 `roofProps` (AC units and vents) under the existing checks. No cars, so no car values.
+- Not measured: Pip, Tom, officer and cone legibility against the painted ground, frame rate, download size, `?art=old` pixel identity. No `ART.legibility['level-05']` was set.
+- Balance: `tools/solve.mjs`, `stand.mjs`, `teun.mjs`, `chase.mjs` and `trumpet.mjs` on level 5, Normal and Relaxed: byte-identical before and after (10 outputs). `blind.mjs` and `coins.mjs` do not apply (no marching crowds).
+- Seen, not changed: the standing group at 420,1250 lies inside a building's rect.
+
 ## Golden wash timing
 
 Built 2026-12-14. `Noir.update` counts zones whose fill completes (`Noir.settled`: a coloured zone's spread reaching 1 for the first time adds one), and `Atmosphere.update`, which runs after it in the same frame, redraws the wash when `Noir.revision` or `Noir.settled` changed. The 1.6 s timer (`SETTLE_MS`, `settleAt`) is gone, so the wash shows in the frame the fill completes, also when a second zone turns coloured within 1.6 s of the first (the timer was reset by it). Checked (headless Chromium, stepped 16 ms frames, 20 runs per case, a second zone coloured 100 to 1525 ms after the first): a planted poster in level 3, the lobby music zone in level 7 and the teaching corridor in level 6, painted, and the same poster and lobby with `?art=old`, at res 1 and 1.5: in every run the wash covered every finished zone in its completion frame and in no frame did the washed zones differ from the finished coloured zones.
