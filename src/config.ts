@@ -485,7 +485,7 @@ const NIGHT_ART_LEVELS: Record<ArtSurface, ArtLevel> = {
 const NIGHT_ART_WARM: Partial<Record<ArtSurface, number>> = { road: 6, sidewalk: 8, curb: 8, roof: 28, props: 28 };
 
 export const ART = {
-  painted: ['level-01', 'level-02', 'level-03', 'level-04', 'level-06', 'level-07'] as readonly string[],
+  painted: ['level-01', 'level-02', 'level-03', 'level-04', 'level-05', 'level-06', 'level-07'] as readonly string[],
   /**
    * Levels for the painted art, per level id, applied once to each loaded file before it is laid: out = in * gain +
    * lift, per colour channel in 0..255, clamped. Each level's values bring its in-game gray to the drawn look's
@@ -577,6 +577,16 @@ export const ART = {
       plaza: { lift: 46, gain: 1 },
       water: { lift: 10, gain: 1.6 },
     },
+    /**
+     * Level 5 (Tanner's Row, night): the drawn look's layout kept (a dark road through the gate lanes and the last
+     * stretch, light sidewalks beside it), so the road, sidewalk, curb, roof and props are level 3's. The three open
+     * squares (the start yard with plaza B, and the mid plaza) are the plaza tile at level 4's night value (see
+     * Painted night look, level 5, in CLAUDE.md).
+     */
+    'level-05': {
+      ...NIGHT_ART_LEVELS,
+      plaza: { lift: 0, gain: 0.9 },
+    },
   } as Record<string, Record<ArtSurface, ArtLevel>>,
   /**
    * Warm grade for colour zones, per level id and painted surface: each pixel of the file moves by `shift` (0..255
@@ -598,6 +608,8 @@ export const ART = {
     'level-02': { ...NIGHT_ART_WARM, plaza: 8, coping: 8, roof: 2, props: 14, water: -25 },
     /** Level 4: level 3's, the plaza by 8 like the sidewalk and the water cooler, as level 2's. */
     'level-04': { ...NIGHT_ART_WARM, plaza: 8, water: -25 },
+    /** Level 5: level 3's, the plaza by 8 like the sidewalk. */
+    'level-05': { ...NIGHT_ART_WARM, plaza: 8 },
   } as Record<string, Partial<Record<ArtSurface, number>>>,
   /**
    * Roof tint per level id, 0 to 1: each painted roof is multiplied (like a parked car's tint) by its building's
