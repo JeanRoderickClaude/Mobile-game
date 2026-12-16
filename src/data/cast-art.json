@@ -67,6 +67,40 @@
         "right": 13.87,
         "top": 76.77
       }
+    },
+    "ledger": {
+      "width": 25.45,
+      "height": 75.83,
+      "originX": 0.5183949999999999,
+      "originY": 0.9910209999999999,
+      "reach": {
+        "left": 12.43,
+        "right": 11.57,
+        "top": 74.47
+      }
+    },
+    "quill": {
+      "width": 26.98,
+      "height": 76.26,
+      "originX": 0.542587,
+      "originY": 0.9899549999999999,
+      "reach": {
+        "left": 13.96,
+        "right": 11.66,
+        "top": 74.81
+      }
+    },
+    "drone": {
+      "width": 26.99,
+      "height": 80.25,
+      "originX": 0.5,
+      "originY": 0.989978,
+      "reach": {
+        "left": 12.69,
+        "right": 12.69,
+        "top": 78.64
+      },
+      "heightScale": 1.05
     }
   }
 }

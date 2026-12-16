@@ -2,11 +2,11 @@
  "stage": "cityhall",
  "tone": "gray",
  "cast": [
-  { "id": "pip", "x": 97 },
-  { "id": "ruby", "x": 241, "offstage": true },
-  { "id": "drone", "x": 270, "offstage": true },
-  { "id": "teun", "x": 401, "offstage": true },
-  { "id": "quill", "x": 442, "offstage": true }
+  { "id": "pip", "x": 105 },
+  { "id": "ruby", "x": 265, "offstage": true },
+  { "id": "drone", "x": 274, "offstage": true },
+  { "id": "teun", "x": 439, "offstage": true },
+  { "id": "quill", "x": 440, "offstage": true }
  ],
  "lines": [
   { "text": "Officers file out of the side streets and form a line across the foot of the steps. The march stays where it is, packed shoulder to shoulder." },

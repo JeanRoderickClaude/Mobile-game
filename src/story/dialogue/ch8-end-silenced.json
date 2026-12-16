@@ -4,8 +4,8 @@
  "cast": [
   { "id": "pip", "x": 99 },
   { "id": "teun", "x": 269, "offstage": true },
-  { "id": "ruby", "x": 421, "offstage": true },
-  { "id": "ledger", "x": 421, "offstage": true }
+  { "id": "ruby", "x": 431, "offstage": true },
+  { "id": "ledger", "x": 434, "offstage": true }
  ],
  "lines": [
   { "text": "Not enough of them reach the steps. The square is too wide for them, and officers are already walking in from both sides." },
