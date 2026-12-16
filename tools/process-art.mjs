@@ -772,8 +772,8 @@ await pip();
 // --- Painted front-view cast (dialogue) -------------------------------------------------------------------------
 //
 // art-source/cast/ holds one 1024 x 1024 transparent PNG per painted cast member, each one complete figure with no
-// layers: cast-ruby (Ma Ruby, also drawn for the Stranger), cast-jonas (Old Harmon) and cast-teun (Tom, with his
-// snare drum). Each becomes cast/<name>.webp and cast/<name>@2x.webp, cropped to its visible pixels (alpha above
+// layers: cast-ruby (Ma Ruby, also drawn for the Stranger), cast-jonas (Old Harmon), cast-teun (Tom, with his
+// snare drum), cast-gus (Gil), cast-hush (Sgt. Hush) and cast-mute (Officer Baffle, with his baton). Each becomes cast/<name>.webp and cast/<name>@2x.webp, cropped to its visible pixels (alpha above
 // PIP_VISIBLE) plus PIP_PAD, at Pip's scale: PIP_PX_PER_UNIT source pixels make one unit and the files hold
 // PIP_FILE_PX_PER_UNIT (and twice that) pixels per unit, so every painted figure keeps its height against Pip.
 // The anchor is the middle of the feet: the opaque pixels (alpha above 128) in the lowest CAST_FEET_ROWS rows above
@@ -781,7 +781,7 @@ await pip();
 // origin and reach (left, right and up from the anchor, every opaque pixel: Tom's drum counts in his width).
 // Replacing one source and running npm run art again is all a new picture needs.
 
-const CAST_SOURCES = ['ruby', 'jonas', 'teun'];
+const CAST_SOURCES = ['ruby', 'jonas', 'teun', 'gus', 'hush', 'mute'];
 const CAST_FEET_ROWS = 40;
 
 async function cast() {

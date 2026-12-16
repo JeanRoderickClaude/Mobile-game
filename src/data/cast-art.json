@@ -34,6 +34,39 @@
         "right": 12.34,
         "top": 77.11
       }
+    },
+    "gus": {
+      "width": 26.21,
+      "height": 77.53,
+      "originX": 0.5,
+      "originY": 0.9901209999999999,
+      "reach": {
+        "left": 12.34,
+        "right": 12.34,
+        "top": 76
+      }
+    },
+    "hush": {
+      "width": 29.19,
+      "height": 78.13,
+      "originX": 0.5,
+      "originY": 0.9912850000000001,
+      "reach": {
+        "left": 13.91,
+        "right": 13.83,
+        "top": 76.77
+      }
+    },
+    "mute": {
+      "width": 29.11,
+      "height": 78.21,
+      "originX": 0.5,
+      "originY": 0.991295,
+      "reach": {
+        "left": 13.87,
+        "right": 13.87,
+        "top": 76.77
+      }
     }
   }
 }
