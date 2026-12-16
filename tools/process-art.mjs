@@ -773,21 +773,29 @@ await pip();
 //
 // art-source/cast/ holds one 1024 x 1024 transparent PNG per painted cast member, each one complete figure with no
 // layers: cast-ruby (Ma Ruby, also drawn for the Stranger), cast-jonas (Old Harmon), cast-teun (Tom, with his
-// snare drum), cast-gus (Gil), cast-hush (Sgt. Hush) and cast-mute (Officer Baffle, with his baton). Each becomes cast/<name>.webp and cast/<name>@2x.webp, cropped to its visible pixels (alpha above
+// snare drum), cast-gus (Gil), cast-hush (Sgt. Hush), cast-mute (Officer Baffle, with his baton), cast-ledger
+// (Ms. Tally), cast-quill (Mayor Vane) and cast-drone (Victor Sterling). Each becomes cast/<name>.webp and
+// cast/<name>@2x.webp, cropped to its visible pixels (alpha above
 // PIP_VISIBLE) plus PIP_PAD, at Pip's scale: PIP_PX_PER_UNIT source pixels make one unit and the files hold
 // PIP_FILE_PX_PER_UNIT (and twice that) pixels per unit, so every painted figure keeps its height against Pip.
 // The anchor is the middle of the feet: the opaque pixels (alpha above 128) in the lowest CAST_FEET_ROWS rows above
 // the soles, so a drum or a coat on one side does not pull it sideways. src/data/cast-art.json gets each figure's size,
 // origin and reach (left, right and up from the anchor, every opaque pixel: Tom's drum counts in his width).
 // Replacing one source and running npm run art again is all a new picture needs.
+//
+// CAST_HEIGHT_SCALE (default 1) scales one figure against Pip's scale: its files and its units grow by that factor
+// (Victor Sterling, meant to be tall and lean, 1.05). The no-upscale check still applies to the scaled output.
 
-const CAST_SOURCES = ['ruby', 'jonas', 'teun', 'gus', 'hush', 'mute'];
+const CAST_SOURCES = ['ruby', 'jonas', 'teun', 'gus', 'hush', 'mute', 'ledger', 'quill', 'drone'];
+const CAST_HEIGHT_SCALE = { drone: 1.05 };
 const CAST_FEET_ROWS = 40;
 
 async function cast() {
   const layout = { note: 'Written by npm run art (tools/process-art.mjs) for the painted front-view cast. Do not edit by hand.', pxPerUnit: PIP_PX_PER_UNIT, figures: {} };
   const r2 = (v) => Math.round(v * 100) / 100;
   for (const name of CAST_SOURCES) {
+    const scale = CAST_HEIGHT_SCALE[name] ?? 1;
+    const ppu = PIP_PX_PER_UNIT / scale; // source pixels per unit for this figure
     const src = await loadPremultiplied(`cast/cast-${name}.png`);
     const { w, h } = src;
     const alpha = (p) => src.px[p * 4 + 3];
@@ -804,21 +812,22 @@ async function cast() {
     const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
     const cropped = crop(src, x0, y0, cw, ch);
     for (const res of [1, 2]) {
-      const ow = Math.round((cw * PIP_FILE_PX_PER_UNIT * res) / PIP_PX_PER_UNIT), oh = Math.round((ch * PIP_FILE_PX_PER_UNIT * res) / PIP_PX_PER_UNIT);
+      const ow = Math.round((cw * PIP_FILE_PX_PER_UNIT * res) / ppu), oh = Math.round((ch * PIP_FILE_PX_PER_UNIT * res) / ppu);
       const rel = at(`cast/${name}.webp`, res);
       const ratio = noUpscale(rel, cw, ch, ow, oh);
       const bytes = await save(unpremultiply(resize(cropped, ow, oh)), rel, { lossless: true, effort: 6, exact: false });
       report.push(`${rel.padEnd(25)} ${ow}x${oh}  ${(bytes / 1024).toFixed(1).padStart(6)} KB  crop ${cw}x${ch} at ${x0},${y0}; ${ratio}`);
     }
     layout.figures[name] = {
-      width: r2(cw / PIP_PX_PER_UNIT),
-      height: r2(ch / PIP_PX_PER_UNIT),
+      width: r2(cw / ppu),
+      height: r2(ch / ppu),
       originX: r2(((anchorX - x0) / cw) * 10000) / 10000,
       originY: r2(((soleY - y0) / ch) * 10000) / 10000,
-      reach: { left: r2((anchorX - rx0) / PIP_PX_PER_UNIT), right: r2((rx1 - anchorX) / PIP_PX_PER_UNIT), top: r2((soleY - top) / PIP_PX_PER_UNIT) },
+      reach: { left: r2((anchorX - rx0) / ppu), right: r2((rx1 - anchorX) / ppu), top: r2((soleY - top) / ppu) },
+      ...(scale === 1 ? {} : { heightScale: scale }),
     };
     const f = layout.figures[name];
-    report.push(`  ${name}: ${f.width} x ${f.height} units, feet at x ${anchorX} (source), reach left ${f.reach.left} right ${f.reach.right} top ${f.reach.top}`);
+    report.push(`  ${name}: ${f.width} x ${f.height} units${scale === 1 ? '' : ` (height scale ${scale})`}, figure ${soleY - top} px high, feet at x ${anchorX} (source), reach left ${f.reach.left} right ${f.reach.right} top ${f.reach.top}`);
   }
   writeFileSync(join(ROOT, 'src', 'data', 'cast-art.json'), JSON.stringify(layout, null, 2) + '\n');
   report.push('src/data/cast-art.json written');

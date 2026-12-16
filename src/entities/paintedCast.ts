@@ -11,7 +11,7 @@ import { wantsPaintedPip } from './paintedPip';
 export type CastArt = keyof typeof layout.figures;
 
 /** Which picture each speaker uses. The Stranger is Ma Ruby before she gives her name. */
-const CAST_ART: Record<string, CastArt> = { ruby: 'ruby', stranger: 'ruby', jonas: 'jonas', teun: 'teun', gus: 'gus', hush: 'hush', mute: 'mute' };
+const CAST_ART: Record<string, CastArt> = { ruby: 'ruby', stranger: 'ruby', jonas: 'jonas', teun: 'teun', gus: 'gus', hush: 'hush', mute: 'mute', ledger: 'ledger', quill: 'quill', drone: 'drone' };
 
 const castKey = (art: CastArt): string => `cast-art-${art}`;
 const castUrl = (art: CastArt): string => `${import.meta.env.BASE_URL}art/cast/${art}${ART_RES === 1 ? '' : `@${ART_RES}x`}.webp`;
