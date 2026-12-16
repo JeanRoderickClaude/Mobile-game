@@ -1,6 +1,6 @@
 # Tacet: game script
 
-Generated 2026-12-14 from commit 5e9cec5 by tools/export-script.mjs (npm run script). Do not edit by hand.
+Generated 2026-12-16 from commit ef58672 by tools/export-script.mjs (npm run script). Do not edit by hand.
 
 Ids: a dialogue line is scene:line, counted from 1 in the scene file. Data text is file:field. Code text is file:line in src. {…} marks a value filled in while playing.
 
@@ -721,12 +721,12 @@ Under every scene. A choice button reads "n. option". The signs from drawStage()
 
 - `DialogueScene.ts:156` Tap to continue (in create())
 - `DialogueScene.ts:159` Skip (in create())
-- `DialogueScene.ts:443` STERLING & PARTNERS (in drawStage())
-- `DialogueScene.ts:444` Focus pays. (in drawStage())
-- `DialogueScene.ts:465` STERLING & PARTNERS (in drawStage())
-- `DialogueScene.ts:466` Focus pays. (in drawStage())
-- `DialogueScene.ts:467` TRAM (in drawStage())
-- `DialogueScene.ts:481` STERLING & PARTNERS (in drawStage())
+- `DialogueScene.ts:391` STERLING & PARTNERS (in drawStage())
+- `DialogueScene.ts:392` Focus pays. (in drawStage())
+- `DialogueScene.ts:413` STERLING & PARTNERS (in drawStage())
+- `DialogueScene.ts:414` Focus pays. (in drawStage())
+- `DialogueScene.ts:415` TRAM (in drawStage())
+- `DialogueScene.ts:429` STERLING & PARTNERS (in drawStage())
 
 Speaker names, shown with a colon before each spoken line:
 
