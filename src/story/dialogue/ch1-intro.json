@@ -2,10 +2,10 @@
   "stage": "street",
   "tone": "color",
   "cast": [
-    {"id": "pip", "x": 55},
-    {"id": "gus", "x": 182},
-    {"id": "hush", "x": 324, "offstage": true},
-    {"id": "mute", "x": 467, "offstage": true}
+    {"id": "pip", "x": 72},
+    {"id": "gus", "x": 199},
+    {"id": "hush", "x": 329, "offstage": true},
+    {"id": "mute", "x": 464, "offstage": true}
   ],
   "lines": [
     {"text": "Sordin, nine in the morning. On a normal day the gulls, the foghorns and the fish sellers make this the loudest harbor on the coast."},

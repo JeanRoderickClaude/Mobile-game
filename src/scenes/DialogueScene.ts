@@ -36,7 +36,7 @@ const INPUT_DELAY_MS = 300;
 const STAGE_H = 480;
 // Feet on FLOOR_Y; sizes, steps and spacing rules are in story/stageFit.ts.
 const DIM = 0.42; // brightness of a drawn character who is not speaking
-const DIM_PAINTED = 0.62; // ...and of a painted one (Pip, Ruby, Harmon, Tom), so dark trousers stay visible at night
+const DIM_PAINTED = 0.62; // ...and of a painted one (Pip and the painted cast), so dark trousers stay visible at night
 const MOVE_MS = 450; // walking on or off
 const SHADE_MAX = 0.5; // darkest point of the gradient at the foot of a painted backdrop
 
