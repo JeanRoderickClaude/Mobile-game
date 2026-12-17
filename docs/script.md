@@ -1,6 +1,6 @@
 # Tacet: game script
 
-Generated 2026-12-17 from commit 5d21b8c by tools/export-script.mjs (npm run script). Do not edit by hand.
+Generated 2026-12-17 from commit c910f5d by tools/export-script.mjs (npm run script). Do not edit by hand.
 
 Ids: a dialogue line is scene:line, counted from 1 in the scene file. Data text is file:field. Code text is file:line in src. {…} marks a value filled in while playing.
 
@@ -645,14 +645,17 @@ Also shows the texts of security cameras (chapter 7), moving barricades (chapter
 
 The first screen.
 
-- `MenuScene.ts:21` TACET (in create())
-- `MenuScene.ts:23` Reach the finish. Avoid the police. (in create())
-- `MenuScene.ts:34` Play (in create())
-- `MenuScene.ts:35` Locker (in create())
-- `MenuScene.ts:42` Practice (in create())
-- `MenuScene.ts:60` Show FPS: {on ? 'On' : 'Off'} (in buildFpsToggle())
-- `MenuScene.ts:71` Difficulty (in buildDifficultyPicker())
-- `MenuScene.ts:93` Normal is the intended experience. / Relaxed is more forgiving. (in buildDifficultyPicker())
+- `MenuScene.ts:22` TACET (in create())
+- `MenuScene.ts:24` Reach the finish. Avoid the police. (in create())
+- `MenuScene.ts:35` Play (in create())
+- `MenuScene.ts:36` Locker (in create())
+- `MenuScene.ts:43` Practice (in create())
+- `MenuScene.ts:74` Show FPS: {on ? 'On' : 'Off'} (in buildFpsToggle())
+- `MenuScene.ts:85` Difficulty (in buildDifficultyPicker())
+- `MenuScene.ts:107` Normal is the intended experience. / Relaxed is more forgiving. (in buildDifficultyPicker())
+- `MenuScene.ts:120` Some items were taken out of the shop. (in shopCardText())
+- `MenuScene.ts:121` You got {coins} coins back for them. (in shopCardText())
+- `MenuScene.ts:122` What you wore from them is back to the default. (in shopCardText())
 - `config.ts:DIFFICULTIES.easy.label` Relaxed (difficulty button on the menu; also shown under the level name in the HUD)
 - `config.ts:DIFFICULTIES.normal.label` Normal (difficulty button on the menu; also shown under the level name in the HUD)
 
@@ -676,14 +679,18 @@ The shop. Tabs, default items and buttons; the items for sale follow.
 - `LockerScene.ts:10` Outfits (in TAB_LABELS)
 - `LockerScene.ts:10` Signs (in TAB_LABELS)
 - `LockerScene.ts:10` Hair (in TAB_LABELS)
-- `LockerScene.ts:70` Back (in create())
-- `LockerScene.ts:71` Locker (in create())
-- `LockerScene.ts:148` EQUIPPED (in refresh())
-- `LockerScene.ts:149` OWNED (in refresh())
-- `LockerScene.ts:150` {price} coins (in refresh())
-- `LockerScene.ts:157` Equipped (in refresh())
-- `LockerScene.ts:160` Equip (in refresh())
-- `LockerScene.ts:163` Buy for {entry.price} (in refresh())
+- `LockerScene.ts:78` Back (in create())
+- `LockerScene.ts:79` Locker (in create())
+- `LockerScene.ts:108` He (in create())
+- `LockerScene.ts:108` She (in create())
+- `LockerScene.ts:183` EQUIPPED (in refresh())
+- `LockerScene.ts:184` OWNED (in refresh())
+- `LockerScene.ts:185` {price} coins (in refresh())
+- `LockerScene.ts:195` Equipped (in refresh())
+- `LockerScene.ts:198` Equip (in refresh())
+- `LockerScene.ts:201` Buy for {entry.price} (in refresh())
+- `LockerScene.ts:213` Not for her yet (in notFor())
+- `LockerScene.ts:213` Not for him yet (in notFor())
 
 Default items (always owned; the default hat reads "No hat" where the painted Pip shows it bare-headed):
 
@@ -694,28 +701,8 @@ Default items (always owned; the default hat reads "No hat" where the painted Pi
 
 Items for sale (prices left out):
 
-- `shop.json:hat-bandana` Bandana (hat tab)
-- `shop.json:hat-beret` Beret (hat tab)
 - `shop.json:hat-hardhat` Hard hat (hat tab)
-- `shop.json:hat-crown` Crown (hat tab)
-- `shop.json:outfit-tracksuit` Tracksuit (outfit tab)
 - `shop.json:outfit-jersey` Jersey (outfit tab)
-- `shop.json:outfit-poncho` Poncho (outfit tab)
-- `shop.json:outfit-cape` Hero cape (outfit tab)
-- `shop.json:sign-placard` Cardboard sign (sign tab)
-- `shop.json:sign-lollipop` Round sign (sign tab)
-- `shop.json:sign-flag` Flag (sign tab)
-- `shop.json:sign-banner` Banner (sign tab)
-- `shop.json:hat-flowers` Flower crown (hat tab)
-- `shop.json:outfit-studded` Studded jacket (outfit tab)
-- `shop.json:outfit-scarf` Checkered scarf (outfit tab)
-- `shop.json:sign-star` Star sign (sign tab)
-- `shop.json:hc-pink` Pink hair (haircolor tab)
-- `shop.json:hc-teal` Teal hair (haircolor tab)
-- `shop.json:hc-lime` Lime hair (haircolor tab)
-- `shop.json:hc-orange` Orange hair (haircolor tab)
-- `shop.json:hc-violet` Violet hair (haircolor tab)
-- `shop.json:hc-blue` Blue hair (haircolor tab)
 
 ### Dialogue screen
 
@@ -812,7 +799,7 @@ A separate game mode from the menu. Texts in {…} are filled in from Police mod
 
 Button on the main menu (P on a keyboard).
 
-- `MenuScene.ts:37` Police mode (in create())
+- `MenuScene.ts:38` Police mode (in create())
 
 ### HUD and street labels
 
