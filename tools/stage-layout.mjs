@@ -3,7 +3,8 @@
 // For each scene in src/story/dialogue/ it finds who can stand on stage together under every combination of the
 // story flags (stagePairs in src/story/stageFit.ts, the rule DialogueScene's fitScale uses), with each character's
 // reach as the game measures it: a painted picture's (src/data/pip-art.json, src/data/cast-art.json; Tom's drum
-// counts), else the drawn look's (FRONT_REACH). Pip is measured in the default look.
+// counts), else the drawn look's (FRONT_REACH, whose shop-item entries come from src/data/shop.json). Pip is measured
+// in the default look.
 //
 // Then it picks the scene's size: the largest of STAGE_SIZES (stageFit.ts, times the old 2.7) at which the cast fits with the stage's
 // rules (no two characters who can stand together closer than NEIGHBOUR_GAP even with the speaker's step forward, none

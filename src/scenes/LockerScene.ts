@@ -2,19 +2,20 @@ import Phaser from 'phaser';
 import { COLORS, GAME_WIDTH } from '../config';
 import { Character } from '../entities/Character';
 import { loadPaintedPip } from '../entities/paintedPip';
-import { DEFAULT_ITEMS, DEFAULT_LOOK, LOOK_KEY, type PlayerLook } from '../entities/cosmetics';
-import { CATEGORIES, ITEMS, type ItemCategory, type ShopItem } from '../data/items';
+import { DEFAULT_LOOK, LOOK_KEY, type PlayerLook } from '../entities/cosmetics';
+import { CATEGORIES, DEFAULTS, ITEMS, type ItemCategory, type ShopItem } from '../data/items';
 import { buy, equip, equippedId, equippedLook, getCoins, owns } from '../systems/save';
 import { CoinLabel, FONT, FONT_BOLD, makeButton, type Button } from '../ui/widgets';
 
 const TAB_LABELS: Record<ItemCategory, string> = { hat: 'Hats', outfit: 'Outfits', sign: 'Signs', haircolor: 'Hair' };
-const DEFAULT_NAMES: Record<ItemCategory, string> = { hat: 'Beanie', outfit: 'Magenta vest', sign: 'No sign', haircolor: 'Brown hair' };
 
 /** A tile in the grid: the default item of a category or a shop item. */
 interface Entry {
   id: string;
   name: string;
   price: number; // 0 for defaults
+  /** The name where the painted Pip shows the item differently (the default hat: "No hat"). */
+  paintedName?: string;
 }
 
 interface Tile {
@@ -34,8 +35,6 @@ const TAB_Y = 506;
 // then ends at y 69, under the header's Back button and title.
 const PREVIEW_Y = 436;
 const PREVIEW_SCALE = 3.55;
-/** The default hat's name when the painted Pip shows it: he wears no beanie there. */
-const PAINTED_DEFAULT_HAT = 'No hat';
 
 /**
  * The locker room shop. The big character previews whatever tile is tapped;
@@ -95,7 +94,8 @@ export class LockerScene extends Phaser.Scene {
   }
 
   private entries(category: ItemCategory): Entry[] {
-    const defaults: Entry = { id: DEFAULT_ITEMS[category], name: DEFAULT_NAMES[category], price: 0 };
+    const d = DEFAULTS[category];
+    const defaults: Entry = { id: d.id, name: d.name, price: 0, paintedName: d.paintedName };
     const items = ITEMS.filter((item) => item.category === category).sort((a, b) => a.price - b.price);
     return [defaults, ...items.map((item: ShopItem) => ({ id: item.id, name: item.name, price: item.price }))];
   }
@@ -165,9 +165,9 @@ export class LockerScene extends Phaser.Scene {
     }
   }
 
-  /** The default hat reads "No hat" where the painted Pip wears it (bare-headed). */
+  /** The default hat reads "No hat" (its paintedName in shop.json) where the painted Pip wears it (bare-headed). */
   private nameOf(entry: Entry, shown: Character): string {
-    return this.category === 'hat' && entry.price === 0 && shown.isPainted() ? PAINTED_DEFAULT_HAT : entry.name;
+    return entry.paintedName && shown.isPainted() ? entry.paintedName : entry.name;
   }
 
   private onAction(): void {

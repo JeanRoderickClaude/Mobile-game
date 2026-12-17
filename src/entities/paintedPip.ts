@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import layout from '../data/pip-art.json';
 import { ART_RES } from '../systems/renderScale';
+import { BODIES, artFor } from '../data/items';
 import { FRONT_REACH, type PlayerLook } from './cosmetics';
 
 /**
@@ -9,18 +10,14 @@ import { FRONT_REACH, type PlayerLook } from './cosmetics';
  * every part of the look has painted art (`paintedPipLayers`); any other look draws the whole character in code.
  * `?art=old` or a layer that fails to load also gives the drawn character.
  */
-export const PIP_LAYERS = ['base', 'vest', 'jersey', 'hair', 'hair-hat', 'hardhat'] as const;
-export type PipLayer = (typeof PIP_LAYERS)[number];
+export const PIP_LAYERS: readonly string[] = BODIES.male.layers; // from src/data/shop.json
+export type PipLayer = string;
 
 export const pipKey = (layer: PipLayer): string => `pip-art-${layer}`;
 const pipUrl = (layer: PipLayer): string => `${import.meta.env.BASE_URL}art/pip/${layer}${ART_RES === 1 ? '' : `@${ART_RES}x`}.webp`;
 
 /** The crop and anchor of the layers (src/data/pip-art.json, written by npm run art), in front-view units. */
 export const PIP_ART = layout;
-
-/** The outfits and hats that have painted art, and the layer each uses. The default beanie shows as a bare head. */
-const PIP_OUTFITS: Record<string, PipLayer> = { 'vest-magenta': 'vest', 'outfit-jersey': 'jersey' };
-const PIP_HATS: Record<string, PipLayer | null> = { beanie: null, none: null, 'hat-hardhat': 'hardhat' };
 
 /** False with `?art=old` in the URL: every character is drawn. */
 export function wantsPaintedPip(): boolean {
@@ -43,15 +40,20 @@ export function paintedPipReady(textures: Phaser.Textures.TextureManager): boole
 }
 
 /**
- * The layers for a look, bottom first, or null when any part has no painted art: light skin, spiky brown hair,
- * no sign, the magenta vest or the jersey, and the beanie (shown bare-headed), no hat (the locker's hair preview)
- * or the hard hat. Under the hard hat the hair is the cut that stays below its brim.
+ * The layers for a look, bottom first, or null when any part has no painted art: light skin, spiky hair, and an
+ * outfit, hat, sign and hair colour whose entry in src/data/shop.json has art for the male body (today the magenta vest
+ * or the jersey, the beanie shown bare-headed, no hat (the locker's hair preview) or the hard hat, no sign and brown
+ * hair). Under a hat with a hair-under layer the hair is the cut that stays below its brim.
  */
 export function paintedPipLayers(look: PlayerLook): PipLayer[] | null {
-  const outfit = PIP_OUTFITS[look.outfit];
-  const hat = PIP_HATS[look.hat];
-  if (look.body !== 'light' || look.hair !== 'spiky' || look.hairColor !== 'hc-brown' || look.sign !== 'none' || !outfit || hat === undefined) return null;
-  return hat ? ['base', outfit, 'hair-hat', hat] : ['base', outfit, 'hair'];
+  const outfit = artFor(look.outfit, 'male');
+  const hat = artFor(look.hat, 'male');
+  const sign = artFor(look.sign, 'male');
+  const hair = artFor(look.hairColor, 'male');
+  if (look.body !== 'light' || look.hair !== 'spiky' || !outfit?.layer || !hat || !sign || !hair?.layer) return null;
+  const hairLayer = hat.layer ? hat.hairUnder : hair.layer;
+  if (!hairLayer) return null;
+  return ['base', outfit.layer, hairLayer, ...(hat.layer ? [hat.layer] : []), ...(sign.layer ? [sign.layer] : [])];
 }
 
 /** Whether this look is shown painted right now (eligible, art loaded, not ?art=old). */

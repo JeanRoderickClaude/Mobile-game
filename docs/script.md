@@ -1,6 +1,6 @@
 # Tacet: game script
 
-Generated 2026-12-17 from commit daeec5c by tools/export-script.mjs (npm run script). Do not edit by hand.
+Generated 2026-12-17 from commit 5d21b8c by tools/export-script.mjs (npm run script). Do not edit by hand.
 
 Ids: a dialogue line is scene:line, counted from 1 in the scene file. Data text is file:field. Code text is file:line in src. {…} marks a value filled in while playing.
 
@@ -676,13 +676,8 @@ The shop. Tabs, default items and buttons; the items for sale follow.
 - `LockerScene.ts:10` Outfits (in TAB_LABELS)
 - `LockerScene.ts:10` Signs (in TAB_LABELS)
 - `LockerScene.ts:10` Hair (in TAB_LABELS)
-- `LockerScene.ts:11` Beanie (in DEFAULT_NAMES)
-- `LockerScene.ts:11` Magenta vest (in DEFAULT_NAMES)
-- `LockerScene.ts:11` No sign (in DEFAULT_NAMES)
-- `LockerScene.ts:11` Brown hair (in DEFAULT_NAMES)
-- `LockerScene.ts:38` No hat (in PAINTED_DEFAULT_HAT)
-- `LockerScene.ts:71` Back (in create())
-- `LockerScene.ts:72` Locker (in create())
+- `LockerScene.ts:70` Back (in create())
+- `LockerScene.ts:71` Locker (in create())
 - `LockerScene.ts:148` EQUIPPED (in refresh())
 - `LockerScene.ts:149` OWNED (in refresh())
 - `LockerScene.ts:150` {price} coins (in refresh())
@@ -690,30 +685,37 @@ The shop. Tabs, default items and buttons; the items for sale follow.
 - `LockerScene.ts:160` Equip (in refresh())
 - `LockerScene.ts:163` Buy for {entry.price} (in refresh())
 
+Default items (always owned; the default hat reads "No hat" where the painted Pip shows it bare-headed):
+
+- `shop.json:beanie` Beanie (hat tab); No hat with the painted Pip
+- `shop.json:vest-magenta` Magenta vest (outfit tab)
+- `shop.json:none` No sign (sign tab)
+- `shop.json:hc-brown` Brown hair (haircolor tab)
+
 Items for sale (prices left out):
 
-- `items.json:hat-bandana` Bandana (hat tab)
-- `items.json:hat-beret` Beret (hat tab)
-- `items.json:hat-hardhat` Hard hat (hat tab)
-- `items.json:hat-crown` Crown (hat tab)
-- `items.json:outfit-tracksuit` Tracksuit (outfit tab)
-- `items.json:outfit-jersey` Jersey (outfit tab)
-- `items.json:outfit-poncho` Poncho (outfit tab)
-- `items.json:outfit-cape` Hero cape (outfit tab)
-- `items.json:sign-placard` Cardboard sign (sign tab)
-- `items.json:sign-lollipop` Round sign (sign tab)
-- `items.json:sign-flag` Flag (sign tab)
-- `items.json:sign-banner` Banner (sign tab)
-- `items.json:hat-flowers` Flower crown (hat tab)
-- `items.json:outfit-studded` Studded jacket (outfit tab)
-- `items.json:outfit-scarf` Checkered scarf (outfit tab)
-- `items.json:sign-star` Star sign (sign tab)
-- `items.json:hc-pink` Pink hair (haircolor tab)
-- `items.json:hc-teal` Teal hair (haircolor tab)
-- `items.json:hc-lime` Lime hair (haircolor tab)
-- `items.json:hc-orange` Orange hair (haircolor tab)
-- `items.json:hc-violet` Violet hair (haircolor tab)
-- `items.json:hc-blue` Blue hair (haircolor tab)
+- `shop.json:hat-bandana` Bandana (hat tab)
+- `shop.json:hat-beret` Beret (hat tab)
+- `shop.json:hat-hardhat` Hard hat (hat tab)
+- `shop.json:hat-crown` Crown (hat tab)
+- `shop.json:outfit-tracksuit` Tracksuit (outfit tab)
+- `shop.json:outfit-jersey` Jersey (outfit tab)
+- `shop.json:outfit-poncho` Poncho (outfit tab)
+- `shop.json:outfit-cape` Hero cape (outfit tab)
+- `shop.json:sign-placard` Cardboard sign (sign tab)
+- `shop.json:sign-lollipop` Round sign (sign tab)
+- `shop.json:sign-flag` Flag (sign tab)
+- `shop.json:sign-banner` Banner (sign tab)
+- `shop.json:hat-flowers` Flower crown (hat tab)
+- `shop.json:outfit-studded` Studded jacket (outfit tab)
+- `shop.json:outfit-scarf` Checkered scarf (outfit tab)
+- `shop.json:sign-star` Star sign (sign tab)
+- `shop.json:hc-pink` Pink hair (haircolor tab)
+- `shop.json:hc-teal` Teal hair (haircolor tab)
+- `shop.json:hc-lime` Lime hair (haircolor tab)
+- `shop.json:hc-orange` Orange hair (haircolor tab)
+- `shop.json:hc-violet` Violet hair (haircolor tab)
+- `shop.json:hc-blue` Blue hair (haircolor tab)
 
 ### Dialogue screen
 

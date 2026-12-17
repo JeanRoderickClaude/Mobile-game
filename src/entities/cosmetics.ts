@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ITEMS, type ItemCategory, type ShopItem } from '../data/items';
+import { DEFAULTS, ITEMS, type ItemCategory, type ShopItem } from '../data/items';
 
 type G = Phaser.GameObjects.Graphics;
 
@@ -17,7 +17,7 @@ type G = Phaser.GameObjects.Graphics;
 // right-hand side hand at (13, -24) and may reach up to y -100.
 //
 // Built-in items live in the tables below; shop items come from
-// src/data/items.json and are drawn by the shape recipes at the bottom.
+// src/data/shop.json and are drawn by the shape recipes at the bottom.
 
 // Front-view anchor points, shared by the body and the recipes.
 export const FRONT = { headY: -53, headR: 9, handX: 13, handY: -24, torsoTop: -44, torsoBottom: -18 } as const;
@@ -31,28 +31,19 @@ export const FRONT = { headY: -53, headR: 9, handX: 13, handY: -24, torsoTop: -4
  */
 export const FRONT_REACH: { body: readonly [number, number, number]; parts: Record<string, readonly [number, number, number]> } = {
   body: [17.5, 17.5, 81],
+  // The shop items' own entries come from their "reach" in src/data/shop.json (added below the table).
   parts: {
     'gray-suit': [17.5, 18.8, 81],
     'ledger-suit': [21.8, 17.5, 81],
-    'outfit-poncho': [19.8, 19.8, 81],
-    'outfit-cape': [22.8, 22.8, 81],
     bucket: [19.3, 19.3, 81],
     'bucket-olive': [19.3, 19.3, 81],
-    'hat-bandana': [17.5, 21.5, 81],
-    'hat-beret': [20.5, 17.5, 81],
-    'hat-hardhat': [20.5, 20.5, 81],
-    'hat-crown': [17.5, 17.5, 85.3],
-    'hat-flowers': [18.3, 18.8, 81],
     curly: [20, 20, 81],
     mohawk: [17.5, 17.5, 89.3],
     ponytail: [17.5, 20.5, 81],
-    'sign-placard': [17.5, 30.8, 92.8],
-    'sign-lollipop': [17.5, 25.8, 94.8],
-    'sign-flag': [17.5, 36.5, 100.8],
-    'sign-banner': [22.8, 22.8, 86.8],
-    'sign-star': [17.5, 27.5, 103.3],
   },
 };
+
+for (const item of ITEMS) if (item.reach) (FRONT_REACH.parts as Record<string, readonly [number, number, number]>)[item.id] = item.reach;
 
 export interface BodyStyle {
   skin: number;
@@ -397,7 +388,7 @@ export interface PlayerLook {
   hairColor: keyof typeof HAIR_COLORS;
 }
 
-export const DEFAULT_LOOK: PlayerLook = { body: 'light', outfit: 'vest-magenta', hat: 'beanie', sign: 'none', hair: 'spiky', hairColor: 'hc-brown' };
+export const DEFAULT_LOOK: PlayerLook = { body: 'light', outfit: DEFAULTS.outfit.id, hat: DEFAULTS.hat.id, sign: DEFAULTS.sign.id, hair: 'spiky', hairColor: DEFAULTS.haircolor.id };
 
 /** The key of PlayerLook that a shop category sets. */
 export const LOOK_KEY: Record<ItemCategory, keyof PlayerLook> = { hat: 'hat', outfit: 'outfit', sign: 'sign', haircolor: 'hairColor' };
@@ -883,10 +874,17 @@ for (const item of ITEMS) {
 
 /** The item each category starts with, always owned. */
 export const DEFAULT_ITEMS: Record<ItemCategory, string> = {
-  hat: DEFAULT_LOOK.hat, outfit: DEFAULT_LOOK.outfit, sign: DEFAULT_LOOK.sign, haircolor: DEFAULT_LOOK.hairColor,
+  hat: DEFAULTS.hat.id, outfit: DEFAULTS.outfit.id, sign: DEFAULTS.sign.id, haircolor: DEFAULTS.haircolor.id,
 };
 
 /** True when id names something that category can draw. */
 export function isKnownItem(category: ItemCategory, id: string): boolean {
   return Object.hasOwn(category === 'haircolor' ? HAIR_COLORS : TABLES[category], id);
+}
+
+// Every default in src/data/shop.json (and every alias) must be something the built-in tables can draw.
+for (const item of Object.values(DEFAULTS)) {
+  for (const id of [item.id, ...(item.aliases ?? [])]) {
+    if (!isKnownItem(item.category, id)) throw new Error(`src/data/shop.json, item "${id}": the default ${item.category} is not in the ${item.category} table in cosmetics.ts`);
+  }
 }

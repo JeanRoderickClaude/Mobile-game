@@ -1,66 +1,43 @@
-import data from './items.json';
+import manifest from './shop.json';
+import {
+  BODY_IDS, CATEGORIES, FRONT_SHAPES, SHAPES, checkShop,
+  type ArtEntry, type BodyDef, type BodyId, type ItemCategory, type ManifestItem, type ShopItem,
+} from './shopSchema';
 
-// Shop items. Each one is an entry in items.json; cosmetics.ts turns its
-// "shape" (top-down, in the game) and "front" (front view, in dialogue and
-// the locker) recipes and colours into drawings. A haircolor item is only a colour. Default items (beanie,
-// magenta vest, no sign, brown hair) are always owned and are not listed here.
+// The shop manifest (shop.json): the painted bodies and every item, the defaults included. cosmetics.ts turns an
+// item's "shape" (top-down, in the game) and "front" (front-view) recipes and colours into drawings; a haircolor item is
+// only a colour. The default of each category (beanie, magenta vest, no sign, brown hair) is a real entry with
+// "default": true and price 0: always owned, drawn by the built-in tables in cosmetics.ts, not for sale. `ITEMS` is the
+// items for sale only. Checked at startup (and when the dev server or the build starts, see vite.config.ts).
 
-export type ItemCategory = 'hat' | 'outfit' | 'sign' | 'haircolor';
+export { BODY_IDS, CATEGORIES, FRONT_SHAPES, SHAPES };
+export type { ArtEntry, BodyDef, BodyId, ItemCategory, ManifestItem, ShopItem };
 
-export interface ShopItem {
-  id: string;
-  name: string;
-  category: ItemCategory;
-  /** Cost in coins. */
-  price: number;
-  /** Top-down drawing recipe, one of SHAPES[category]. */
-  shape: string;
-  /** Front-view drawing recipe, one of FRONT_SHAPES[category]. */
-  front: string;
-  /** Main and secondary colour, as "#rrggbb". */
-  color: string;
-  accent: string;
-}
+/** Repository paths of the files in art-source/ and public/art/, put in by vite.config.ts. */
+declare const __ART_FILES__: string[];
 
-export const CATEGORIES: ItemCategory[] = ['hat', 'outfit', 'sign', 'haircolor'];
+const checked = checkShop(manifest, new Set(__ART_FILES__));
 
-/** Top-down shapes cosmetics.ts knows how to draw, per category. */
-export const SHAPES: Record<ItemCategory, string[]> = {
-  hat: ['bandana', 'beret', 'hardhat', 'crown', 'flowers'],
-  outfit: ['tracksuit', 'jersey', 'poncho', 'cape', 'studded', 'scarf'],
-  sign: ['placard', 'lollipop', 'flag', 'banner', 'star'],
-  haircolor: ['color'],
-};
+export const BODIES: Record<BodyId, BodyDef> = checked.bodies;
 
-/** Front-view shapes cosmetics.ts knows how to draw, per category. */
-export const FRONT_SHAPES: Record<ItemCategory, string[]> = {
-  hat: ['bandana', 'beret', 'hardhat', 'crown', 'flowers'],
-  outfit: ['tracksuit', 'jersey', 'poncho', 'cape', 'studded', 'scarf'],
-  sign: ['placard', 'lollipop', 'flag', 'banner', 'star'],
-  haircolor: ['color'],
-};
+/** Every manifest entry, defaults first. */
+export const ALL_ITEMS: ManifestItem[] = checked.items;
 
-export const ITEMS: ShopItem[] = (data as ShopItem[]).map((item, i) => validate(item, i));
+/** The default item of each category, always owned. */
+export const DEFAULTS = Object.fromEntries(CATEGORIES.map((c) => [c, ALL_ITEMS.find((i) => i.default && i.category === c)!])) as Record<ItemCategory, ManifestItem>;
 
-function validate(item: ShopItem, i: number): ShopItem {
-  const fail = (msg: string): never => {
-    throw new Error(`items.json entry ${i} (${item.id ?? '?'}): ${msg}`);
-  };
-  if (!item.id || !item.name) fail('needs "id" and "name"');
-  if (!CATEGORIES.includes(item.category)) fail(`"category" must be one of ${CATEGORIES.join(', ')}`);
-  if (!(Number.isInteger(item.price) && item.price > 0)) fail('"price" must be a positive whole number');
-  if (!SHAPES[item.category].includes(item.shape)) fail(`"shape" must be one of ${SHAPES[item.category].join(', ')}`);
-  if (!FRONT_SHAPES[item.category].includes(item.front)) fail(`"front" must be one of ${FRONT_SHAPES[item.category].join(', ')}`);
-  for (const key of ['color', 'accent'] as const) if (!/^#[0-9a-f]{6}$/i.test(item[key])) fail(`"${key}" must look like "#c0392b"`);
-  return item;
-}
-
-const ids = new Set<string>();
-for (const item of ITEMS) {
-  if (ids.has(item.id)) throw new Error(`items.json: duplicate id "${item.id}"`);
-  ids.add(item.id);
-}
+/** The items for sale. */
+export const ITEMS: ShopItem[] = ALL_ITEMS.filter((i): i is ShopItem => !i.default);
 
 export function itemById(id: string): ShopItem | undefined {
   return ITEMS.find((item) => item.id === id);
+}
+
+/**
+ * What the item adds to a painted body, or undefined when it has no art for that body (so it is unavailable there).
+ * A default's aliases (the bare head the hair preview uses) share its art.
+ */
+export function artFor(id: string, body: BodyId): ArtEntry | undefined {
+  const item = ALL_ITEMS.find((i) => i.id === id || i.aliases?.includes(id));
+  return item?.art?.[body];
 }

@@ -3,7 +3,7 @@
 //
 // Sources:
 // - Data: src/story (chapters, cast, dialogue), src/levels (names, finish labels, hint cards, tag and
-//   dossier labels), src/data/items.json (shop item names), src/config.ts (difficulty labels, ending thresholds).
+//   dossier labels), src/data/shop.json (shop item names), src/config.ts (difficulty labels, ending thresholds).
 // - Code: string literals in the scene, UI and entity files below, found by a small scanner that skips
 //   comments, developer errors and technical strings (keys, fonts, colours). A literal built from a template
 //   shows its ${...} parts as {...}. Text the scanner cannot see is in HAND_LISTED at the bottom of this file.
@@ -30,7 +30,9 @@ const dialogues = Object.fromEntries(
 const levelFiles = fs.readdirSync(path.join(ROOT, 'src/levels')).filter((f) => f.endsWith('.json')).sort();
 const levels = Object.fromEntries(levelFiles.map((f) => { const l = json(`src/levels/${f}`); return [l.id, { ...l, file: f }]; }));
 const devLevels = fs.readdirSync(path.join(ROOT, 'src/levels/dev')).filter((f) => f.endsWith('.json')).sort().map((f) => ({ ...json(`src/levels/dev/${f}`), file: `dev/${f}` }));
-const items = json('src/data/items.json');
+const shop = json('src/data/shop.json');
+const items = shop.items.filter((i) => !i.default);
+const defaultItems = shop.items.filter((i) => i.default);
 const config = read('src/config.ts');
 
 // ---------- Text helpers ----------
@@ -418,9 +420,13 @@ for (const [title, file, note] of blocks) {
   }
   if (file === 'LockerScene.ts') {
     w();
+    w('Default items (always owned; the default hat reads "No hat" where the painted Pip shows it bare-headed):');
+    w();
+    for (const it of defaultItems) w(`- \`shop.json:${it.id}\` ${plain(it.name)} (${it.category} tab)` + (it.paintedName ? `; ${plain(it.paintedName)} with the painted Pip` : ''));
+    w();
     w('Items for sale (prices left out):');
     w();
-    for (const it of items) w(`- \`items.json:${it.id}\` ${plain(it.name)} (${it.category} tab)`);
+    for (const it of items) w(`- \`shop.json:${it.id}\` ${plain(it.name)} (${it.category} tab)`);
   }
   if (file === 'DialogueScene.ts') {
     w();

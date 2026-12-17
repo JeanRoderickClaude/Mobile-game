@@ -1,5 +1,6 @@
 // Measures how far every drawn front-view character part reaches (left, right and up from the feet, in units) and
-// checks FRONT_REACH in src/entities/cosmetics.ts, which the dialogue stage uses to keep characters apart.
+// checks FRONT_REACH in src/entities/cosmetics.ts, which the dialogue stage uses to keep characters apart. The shop
+// items' entries come from their "reach" in src/data/shop.json; the cast and hairstyle entries are in cosmetics.ts.
 // node tools/front-reach.mjs   (exits with an error when a part reaches further than the table says)
 //
 // Each outfit, hat, sign and hairstyle is drawn on the default look (bare-headed for hairstyles) at scale 4 over a
@@ -60,7 +61,7 @@ try {
       console.log(`${over ? 'TOO SMALL' : 'ok       '} ${id.padEnd(18)} measured ${measured.map((v) => v.toFixed(1)).join(' / ')}   listed ${listed.join(' / ')}`);
     }
   }
-  console.log(failed ? `${failed} parts reach further than FRONT_REACH lists` : 'FRONT_REACH covers every part');
+  console.log(failed ? `${failed} parts reach further than FRONT_REACH lists (shop items: "reach" in src/data/shop.json; others: cosmetics.ts)` : 'FRONT_REACH covers every part');
 } finally {
   await browser.close();
   await server.close();
