@@ -1,0 +1,13 @@
+{
+  "note": "Written by npm run art (tools/process-art.mjs) for the painted front-view female Pip. Do not edit by hand.",
+  "pxPerUnit": 11.75,
+  "width": 26.81,
+  "height": 77.28,
+  "originX": 0.501587,
+  "originY": 0.990088,
+  "reach": {
+    "left": 12.68,
+    "right": 12.68,
+    "top": 75.74
+  }
+}
