@@ -1,0 +1,18 @@
+{
+  "note": "Per-layer regions for the painted Pip cutter (tools/process-art.mjs). A layer takes pixels only inside its region: x0, x1, y0 and y1 are source pixels (inclusive) and each may be left out. A bound is a number, or a measurement the tool makes on the sources and checks against `expect` (it stops when they differ by more than 1 pixel). `guards` are boxes [x0, y0, x1, y1] (inclusive) that the named layer must leave empty, or { box, forbid: \"teal\" } where hair may fall in front of a part but no pixel of the part's own colour may enter the layer. Add an entry per outfit when it is delivered.",
+  "pip-f": {
+    "vest": {
+      "y1": { "measure": "hemBottom", "source": "pip-f-vest", "columns": [450, 560], "rows": [566, 600], "expect": 580 }
+    },
+    "hair": {
+      "y1": { "measure": "lowestHair", "rows": [0, 330], "margin": 6 },
+      "guards": {
+        "eye-left": [470, 165, 502, 186],
+        "eye-right": [522, 165, 552, 186],
+        "mouth": [492, 212, 530, 234],
+        "ear-piece": { "box": [556, 169, 569, 199], "forbid": "teal" }
+      },
+      "eyebrowBox": [475, 150, 560, 172]
+    }
+  }
+}
