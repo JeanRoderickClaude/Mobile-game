@@ -1,26 +1,42 @@
 import Phaser from 'phaser';
-import layout from '../data/pip-art.json';
+import maleLayout from '../data/pip-art.json';
+import femaleLayout from '../data/pip-f-art.json';
 import { ART_RES } from '../systems/renderScale';
-import { FRONT_REACH, type PlayerLook } from './cosmetics';
+import { getGender } from '../systems/save';
+import { BODIES, DEFAULTS, artFor, availableFor, type BodyId, type ItemCategory } from '../data/items';
+import { FRONT_REACH, PIP_HAIRSTYLE, type PlayerLook } from './cosmetics';
 
 /**
- * The painted front-view Pip (dialogue stage and locker): layers cut from art-source/pip/ by `npm run art`
- * (public/art/pip/, see tools/process-art.mjs), stacked base, outfit, hair, hat on one shared crop. Used only when
- * every part of the look has painted art (`paintedPipLayers`); any other look draws the whole character in code.
- * `?art=old` or a layer that fails to load also gives the drawn character.
+ * The painted front-view Pip (dialogue stage and locker): layers cut from art-source/pip/ (him) and art-source/pip-f/
+ * (her) by `npm run art` (public/art/pip/ and public/art/pip-f/, see tools/process-art.mjs), stacked base, outfit,
+ * hair, hat on one shared crop per body. The layers, folders and layout files of each body come from src/data/shop.json.
+ * Used only when every part of the look has painted art (`paintedPipLayers`); any other look draws the whole character
+ * in code. `?art=old` or a layer that fails to load also gives the drawn character.
+ *
+ * The female Pip is behind the URL flag `?pipgender=1` (the locker's He / She switch); a saved gender of female also
+ * works without the flag.
  */
-export const PIP_LAYERS = ['base', 'vest', 'jersey', 'hair', 'hair-hat', 'hardhat'] as const;
-export type PipLayer = (typeof PIP_LAYERS)[number];
+export type PipLayer = string;
 
-export const pipKey = (layer: PipLayer): string => `pip-art-${layer}`;
-const pipUrl = (layer: PipLayer): string => `${import.meta.env.BASE_URL}art/pip/${layer}${ART_RES === 1 ? '' : `@${ART_RES}x`}.webp`;
+/** The layers of a body (src/data/shop.json). */
+export const pipLayers = (gender: BodyId): readonly string[] => BODIES[gender].layers;
 
-/** The crop and anchor of the layers (src/data/pip-art.json, written by npm run art), in front-view units. */
-export const PIP_ART = layout;
+/** The crop and anchor of a body's layers (src/data/pip-art.json and pip-f-art.json, written by npm run art), in front-view units. */
+export const pipArt = (gender: BodyId): typeof maleLayout => (gender === 'female' ? femaleLayout : maleLayout);
 
-/** The outfits and hats that have painted art, and the layer each uses. The default beanie shows as a bare head. */
-const PIP_OUTFITS: Record<string, PipLayer> = { 'vest-magenta': 'vest', 'outfit-jersey': 'jersey' };
-const PIP_HATS: Record<string, PipLayer | null> = { beanie: null, none: null, 'hat-hardhat': 'hardhat' };
+/** The texture key of a layer. His keep the names they always had. */
+export const pipKey = (layer: PipLayer, gender: BodyId = 'male'): string => (gender === 'female' ? `pip-f-art-${layer}` : `pip-art-${layer}`);
+const pipUrl = (layer: PipLayer, gender: BodyId): string =>
+  `${import.meta.env.BASE_URL}${BODIES[gender].out.replace(/^public\//, '')}/${layer}${ART_RES === 1 ? '' : `@${ART_RES}x`}.webp`;
+
+/** True with `?pipgender=1` in the URL: the locker shows the He / She switch and loads her layers. */
+export function wantsPipGender(): boolean {
+  try {
+    return new URLSearchParams(window.location.search).get('pipgender') === '1';
+  } catch {
+    return false;
+  }
+}
 
 /** False with `?art=old` in the URL: every character is drawn. */
 export function wantsPaintedPip(): boolean {
@@ -31,40 +47,67 @@ export function wantsPaintedPip(): boolean {
   }
 }
 
-/** Queues the layers that are not loaded yet (call from a scene's preload). Nothing with ?art=old. */
+/**
+ * Queues the layers that are not loaded yet (call from a scene's preload). Nothing with ?art=old. His layers always;
+ * hers only with `?pipgender=1` or when the save's gender is female, so the default game downloads nothing new.
+ */
 export function loadPaintedPip(scene: Phaser.Scene): void {
   if (!wantsPaintedPip()) return;
-  for (const layer of PIP_LAYERS) if (!scene.textures.exists(pipKey(layer))) scene.load.image(pipKey(layer), pipUrl(layer));
+  const genders: BodyId[] = wantsPipGender() || getGender() === 'female' ? ['male', 'female'] : ['male'];
+  for (const gender of genders) {
+    for (const layer of pipLayers(gender)) if (!scene.textures.exists(pipKey(layer, gender))) scene.load.image(pipKey(layer, gender), pipUrl(layer, gender));
+  }
 }
 
-/** Every layer loaded (a failed load leaves the key missing) and not switched off with ?art=old. */
-export function paintedPipReady(textures: Phaser.Textures.TextureManager): boolean {
-  return wantsPaintedPip() && PIP_LAYERS.every((layer) => textures.exists(pipKey(layer)));
+/** Every layer of the body loaded (a failed load leaves the key missing) and not switched off with ?art=old. */
+export function paintedPipReady(textures: Phaser.Textures.TextureManager, gender: BodyId = 'male'): boolean {
+  return wantsPaintedPip() && pipLayers(gender).every((layer) => textures.exists(pipKey(layer, gender)));
 }
 
 /**
- * The layers for a look, bottom first, or null when any part has no painted art: light skin, spiky brown hair,
- * no sign, the magenta vest or the jersey, and the beanie (shown bare-headed), no hat (the locker's hair preview)
- * or the hard hat. Under the hard hat the hair is the cut that stays below its brim.
+ * The look as the front view shows it. The male Pip's look is shown as it is (a part with no painted art draws the
+ * whole character in code). The female Pip has painted art only, so every slot whose item has no art for her shows the
+ * slot's default instead (the item stays owned and equipped, and the top-down figure still wears it).
+ */
+export function frontLook(look: PlayerLook): PlayerLook {
+  if (look.gender === 'male') return look;
+  const out = { ...look };
+  const slots: [ItemCategory, 'outfit' | 'hat' | 'sign' | 'hairColor'][] = [['hat', 'hat'], ['outfit', 'outfit'], ['sign', 'sign'], ['haircolor', 'hairColor']];
+  for (const [category, key] of slots) if (!availableFor(out[key], look.gender)) out[key] = DEFAULTS[category].id;
+  return out;
+}
+
+/**
+ * The layers for a look, bottom first, or null when any part has no painted art: light skin, the body's hairstyle
+ * (spiky for him, the bob for her), and an outfit, hat, sign and hair colour whose entry in src/data/shop.json has art
+ * for the body (for him today the magenta vest or the jersey, the beanie shown bare-headed, no hat (the locker's hair
+ * preview) or the hard hat, no sign and brown hair; for her the vest, the bob, the beanie as bare-headed and no sign).
+ * Under a hat with a hair-under layer the hair is the cut that stays below its brim.
  */
 export function paintedPipLayers(look: PlayerLook): PipLayer[] | null {
-  const outfit = PIP_OUTFITS[look.outfit];
-  const hat = PIP_HATS[look.hat];
-  if (look.body !== 'light' || look.hair !== 'spiky' || look.hairColor !== 'hc-brown' || look.sign !== 'none' || !outfit || hat === undefined) return null;
-  return hat ? ['base', outfit, 'hair-hat', hat] : ['base', outfit, 'hair'];
+  const g = look.gender;
+  const outfit = artFor(look.outfit, g);
+  const hat = artFor(look.hat, g);
+  const sign = artFor(look.sign, g);
+  const hair = artFor(look.hairColor, g);
+  if (look.body !== 'light' || look.hair !== PIP_HAIRSTYLE[g] || !outfit?.layer || !hat || !sign || !hair?.layer) return null;
+  const hairLayer = hat.layer ? hat.hairUnder : hair.layer;
+  if (!hairLayer) return null;
+  return ['base', outfit.layer, hairLayer, ...(hat.layer ? [hat.layer] : []), ...(sign.layer ? [sign.layer] : [])];
 }
 
 /** Whether this look is shown painted right now (eligible, art loaded, not ?art=old). */
 export function showsPaintedPip(textures: Phaser.Textures.TextureManager, look: PlayerLook): boolean {
-  return paintedPipLayers(look) !== null && paintedPipReady(textures);
+  return paintedPipLayers(look) !== null && paintedPipReady(textures, look.gender);
 }
 
 /**
  * How far a front-view character reaches left, right and up from its feet, in units (before the stage scale): the
- * painted Pip's measured reach, or the widest part of a drawn look (FRONT_REACH).
+ * painted Pip's measured reach (his or hers), or the widest part of a drawn look (FRONT_REACH).
  */
-export function frontReach(textures: Phaser.Textures.TextureManager, look: PlayerLook): { left: number; right: number; top: number } {
-  if (showsPaintedPip(textures, look)) return { ...PIP_ART.reach };
+export function frontReach(textures: Phaser.Textures.TextureManager, rawLook: PlayerLook): { left: number; right: number; top: number } {
+  const look = frontLook(rawLook);
+  if (showsPaintedPip(textures, look)) return { ...pipArt(look.gender).reach };
   let [left, right, top] = FRONT_REACH.body;
   for (const part of [look.outfit, look.hat, look.sign, look.hair]) {
     const r = FRONT_REACH.parts[part];

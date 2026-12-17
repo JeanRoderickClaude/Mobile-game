@@ -1,6 +1,7 @@
 // Measures how far every drawn front-view character part reaches (left, right and up from the feet, in units) and
-// checks FRONT_REACH in src/entities/cosmetics.ts, which the dialogue stage uses to keep characters apart.
-// node tools/front-reach.mjs   (exits with an error when a part reaches further than the table says)
+// checks FRONT_REACH in src/entities/cosmetics.ts, which the dialogue stage uses to keep characters apart. The shop
+// items' entries come from their "reach" in src/data/shop.json; the cast and hairstyle entries are in cosmetics.ts.
+// node tools/front-reach.mjs [--gender male|female]   (exits with an error when a part reaches further than the table says)
 //
 // Each outfit, hat, sign and hairstyle is drawn on the default look (bare-headed for hairstyles) at scale 4 over a
 // flat green screen; every pixel that is not the green counts. Parts that reach no further than the plain body
@@ -19,16 +20,19 @@ try {
   const page = await browser.newPage({ viewport: { width: 540, height: 960 } });
   await page.goto(server.resolvedUrls.local[0] + '?art=old');
   await page.waitForFunction(() => window.game?.scene?.getScene('menu')?.sys?.isActive());
-  const rows = await page.evaluate(async () => {
+  const gender = process.argv.includes('--gender') ? process.argv[process.argv.indexOf('--gender') + 1] : 'male';
+  if (!['male', 'female'].includes(gender)) throw new Error('--gender takes male or female');
+  const rows = await page.evaluate(async (gender) => {
     const { Character } = await import('/Mobile-game/src/entities/Character.ts');
     const cos = await import('/Mobile-game/src/entities/cosmetics.ts');
     const scene = window.game.scene.getScene('menu');
     const S = 4, X = 270, Y = 760;
-    const looks = [['body', cos.DEFAULT_LOOK]];
-    for (const id of Object.keys(cos.OUTFITS)) looks.push([id, { ...cos.DEFAULT_LOOK, outfit: id }]);
-    for (const id of Object.keys(cos.HATS)) looks.push([id, { ...cos.DEFAULT_LOOK, hat: id }]);
-    for (const id of Object.keys(cos.SIGNS)) looks.push([id, { ...cos.DEFAULT_LOOK, sign: id }]);
-    for (const id of Object.keys(cos.HAIRSTYLES)) looks.push([id, { ...cos.DEFAULT_LOOK, hat: 'none', hair: id }]);
+    const base = cos.defaultLook(gender);
+    const looks = [['body', base]];
+    for (const id of Object.keys(cos.OUTFITS)) looks.push([id, { ...base, outfit: id }]);
+    for (const id of Object.keys(cos.HATS)) looks.push([id, { ...base, hat: id }]);
+    for (const id of Object.keys(cos.SIGNS)) looks.push([id, { ...base, sign: id }]);
+    for (const id of Object.keys(cos.HAIRSTYLES)) looks.push([id, { ...base, hat: 'none', hair: id }]);
     scene.add.rectangle(270, 480, 540, 960, 0x00ff00).setDepth(1000);
     const out = [];
     for (const [id, look] of looks) {
@@ -51,7 +55,8 @@ try {
     }
     const table = cos.FRONT_REACH;
     return out.map(([id, l, r, t]) => ({ id, measured: [l, r, t], listed: id === 'body' ? table.body : table.parts[id] ?? table.body }));
-  });
+  }, gender);
+  console.log(`front-reach: ${gender} Pip's drawn look`);
   for (const { id, measured, listed } of rows) {
     const over = measured.some((v, k) => v > listed[k] + 0.3);
     const wider = measured.some((v, k) => v > rows[0].measured[k] + 0.3);
@@ -60,7 +65,7 @@ try {
       console.log(`${over ? 'TOO SMALL' : 'ok       '} ${id.padEnd(18)} measured ${measured.map((v) => v.toFixed(1)).join(' / ')}   listed ${listed.join(' / ')}`);
     }
   }
-  console.log(failed ? `${failed} parts reach further than FRONT_REACH lists` : 'FRONT_REACH covers every part');
+  console.log(failed ? `${failed} parts reach further than FRONT_REACH lists (shop items: "reach" in src/data/shop.json; others: cosmetics.ts)` : 'FRONT_REACH covers every part');
 } finally {
   await browser.close();
   await server.close();
