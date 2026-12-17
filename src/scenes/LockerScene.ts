@@ -30,7 +30,7 @@ const TILE_W = 124;
 const TILE_H = 150;
 const COLS = [74, 208, 342, 476]; // four tiles a row, two rows: up to eight tiles per tab
 const ROWS = [620, 784];
-const TAB_X = [74, 208, 342, 476];
+const TAB_STEP = 134;
 const TAB_Y = 506;
 // The large preview: feet on PREVIEW_Y at PREVIEW_SCALE (3.05 before the painted Pip). The tallest sign (103 units)
 // then ends at y 69, under the header's Back button and title.
@@ -87,8 +87,10 @@ export class LockerScene extends Phaser.Scene {
     this.preview = new Character(this, cx, PREVIEW_Y, equippedLook(), { view: 'front', pip: true }).setScale(PREVIEW_SCALE);
     this.previewName = this.add.text(cx, 463, '', { fontFamily: FONT_BOLD, fontSize: '26px', color: '#ffffff' }).setOrigin(0.5);
 
-    CATEGORIES.forEach((category, i) => {
-      const x = TAB_X[i];
+    // A tab shows only when the shop sells something in it besides the default; the visible ones are centred.
+    const shown = this.shownCategories();
+    shown.forEach((category, i) => {
+      const x = cx + (i - (shown.length - 1) / 2) * TAB_STEP;
       const bg = this.add.rectangle(x, TAB_Y, 124, 52, 0x34374a).setStrokeStyle(2, 0xffffff, 0.3).setInteractive({ useHandCursor: true });
       const label = this.add.text(x, TAB_Y, TAB_LABELS[category], { fontFamily: FONT_BOLD, fontSize: '20px', color: '#ffffff' }).setOrigin(0.5);
       bg.on('pointerup', () => this.showCategory(category));
@@ -113,7 +115,12 @@ export class LockerScene extends Phaser.Scene {
     }
 
     this.input.keyboard!.once('keydown-ESC', () => this.scene.start('menu'));
-    this.showCategory(this.startCategory);
+    this.showCategory(shown.includes(this.startCategory) ? this.startCategory : shown[0] ?? 'hat');
+  }
+
+  /** The categories with at least one item for sale (the defaults do not count). */
+  private shownCategories(): ItemCategory[] {
+    return CATEGORIES.filter((c) => ITEMS.some((item) => item.category === c));
   }
 
   private entries(category: ItemCategory): Entry[] {

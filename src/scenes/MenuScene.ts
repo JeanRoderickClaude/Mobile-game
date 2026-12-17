@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { COLORS, DIFFICULTIES, GAME_WIDTH, type Difficulty } from '../config';
 import { Character } from '../entities/Character';
 import { PRACTICE_LEVEL_INDEX } from '../levels';
-import { equippedLook, getCoins, getDifficulty, getShowFps, setDifficulty, setShowFps } from '../systems/save';
+import { clearNotices, equippedLook, getCoins, getDifficulty, getNotices, getShowFps, setDifficulty, setShowFps } from '../systems/save';
+import { HintCard } from '../ui/hintCard';
 import { CoinLabel, FONT, FONT_BOLD, makeButton } from '../ui/widgets';
 
 /** Police mode's menu button is on unless the build sets VITE_POLICE_MODE=off (store builds). */
@@ -42,11 +43,24 @@ export class MenuScene extends Phaser.Scene {
       makeButton(this, GAME_WIDTH - 72, 36, 'Practice', () => this.scene.start('game', { levelIndex: PRACTICE_LEVEL_INDEX }), 124, 44);
     }
 
-    const kb = this.input.keyboard!;
-    kb.once('keydown-ENTER', play);
-    kb.once('keydown-SPACE', play);
-    kb.once('keydown-L', () => this.scene.start('locker'));
-    if (POLICE_MODE_ON) kb.once('keydown-P', () => this.scene.start('police'));
+    const bindKeys = () => {
+      const kb = this.input.keyboard!;
+      kb.once('keydown-ENTER', play);
+      kb.once('keydown-SPACE', play);
+      kb.once('keydown-L', () => this.scene.start('locker'));
+      if (POLICE_MODE_ON) kb.once('keydown-P', () => this.scene.start('police'));
+    };
+    // One card, once, when a load took retired items out of the save. The keys wait until it is closed.
+    const text = shopCardText();
+    if (text) {
+      clearNotices();
+      // A layer under the card takes the closing tap, so it never presses a button below; it goes a moment after the card.
+      const blocker = this.add.rectangle(GAME_WIDTH / 2, 480, GAME_WIDTH, 960, 0x000000, 0.45).setDepth(119).setInteractive();
+      new HintCard(this, text, () => {
+        this.time.delayedCall(350, () => blocker.destroy());
+        bindKeys();
+      });
+    } else bindKeys();
   }
 
   /** A small "Show FPS" switch in the top left. The choice is saved at once and read by the game scene. */
@@ -92,4 +106,19 @@ export class MenuScene extends Phaser.Scene {
     const note = { fontFamily: FONT, fontSize: '18px', color: '#b5b7c0', align: 'center' };
     this.add.text(cx, y + 48, 'Normal is the intended experience.\nRelaxed is more forgiving.', note).setOrigin(0.5);
   }
+}
+
+/**
+ * The text of the menu's one-time card about items taken out of the shop, or null when the save has no notice.
+ * The coins are already in the balance: the card only says how many.
+ */
+function shopCardText(): string | null {
+  const notices = getNotices();
+  if (!notices.length) return null;
+  const coins = notices.reduce((sum, n) => sum + n.refunded.reduce((a, r) => a + r.coins, 0), 0);
+  const worn = notices.some((n) => n.reset.length > 0);
+  const lines = ['Some items were taken out of the shop.'];
+  if (coins > 0) lines.push(`You got ${coins} coins back for them.`);
+  if (worn) lines.push('What you wore from them is back to the default.');
+  return lines.join(' ');
 }

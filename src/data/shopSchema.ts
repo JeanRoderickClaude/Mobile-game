@@ -10,17 +10,17 @@ export const BODY_IDS: BodyId[] = ['male', 'female'];
 
 /** Top-down shapes cosmetics.ts knows how to draw, per category. */
 export const SHAPES: Record<ItemCategory, string[]> = {
-  hat: ['bandana', 'beret', 'hardhat', 'crown', 'flowers'],
-  outfit: ['tracksuit', 'jersey', 'poncho', 'cape', 'studded', 'scarf'],
-  sign: ['placard', 'lollipop', 'flag', 'banner', 'star'],
+  hat: ['hardhat'],
+  outfit: ['jersey'],
+  sign: [],
   haircolor: ['color'],
 };
 
 /** Front-view shapes cosmetics.ts knows how to draw, per category. */
 export const FRONT_SHAPES: Record<ItemCategory, string[]> = {
-  hat: ['bandana', 'beret', 'hardhat', 'crown', 'flowers'],
-  outfit: ['tracksuit', 'jersey', 'poncho', 'cape', 'studded', 'scarf'],
-  sign: ['placard', 'lollipop', 'flag', 'banner', 'star'],
+  hat: ['hardhat'],
+  outfit: ['jersey'],
+  sign: [],
   haircolor: ['color'],
 };
 
@@ -138,9 +138,27 @@ export interface ShopItem extends ManifestItem {
   accent: string;
 }
 
+/**
+ * An item taken out of the shop because it has no painted art in `art`. Keyed by the old item id in the manifest's
+ * "retired" object. Saves that still own one are refunded `price` when they load (src/systems/save.ts). `next` stays
+ * so npm run art keeps building the art that is made but not wired.
+ */
+export interface RetiredItem {
+  name: string;
+  slot: ItemCategory;
+  price: number;
+  next?: Partial<Record<BodyId, ArtEntry>>;
+}
+
 export interface ShopManifest {
   bodies: Record<BodyId, BodyDef>;
   items: ManifestItem[];
+  retired: Record<string, RetiredItem>;
+}
+
+/** The retired items as manifest entries (sharing their `next` objects with the manifest, so a normalised layer name shows in both). */
+export function retiredItems(manifest: ShopManifest): ManifestItem[] {
+  return Object.entries(manifest.retired ?? {}).map(([id, r]) => ({ id, name: r.name, category: r.slot, price: r.price, ...(r.next ? { next: r.next } : {}) }));
 }
 
 /** Repository paths of the files in art-source/ and public/art/ that exist (null skips the file checks). */
@@ -198,9 +216,19 @@ export function checkShop(input: unknown, files: FileList, options: CheckOptions
   }
 
   if (!Array.isArray(manifest.items)) fail('items', 'must be a list');
+  if (manifest.retired === undefined) manifest.retired = {};
+  if (!manifest.retired || typeof manifest.retired !== 'object' || Array.isArray(manifest.retired)) fail('retired', 'must be an object keyed by the old item id');
+  for (const [id, r] of Object.entries(manifest.retired)) {
+    const rw = `retired item "${id}"`;
+    if (!r || typeof r !== 'object' || typeof r.name !== 'string' || !r.name) fail(rw, 'needs "name"');
+    if (!CATEGORIES.includes(r.slot)) fail(rw, `unknown "slot" ${JSON.stringify(r.slot)}, expected one of ${CATEGORIES.join(', ')}`);
+    if (!(Number.isInteger(r.price) && r.price > 0)) fail(rw, `"price" must be a positive whole number, got ${JSON.stringify(r.price)}`);
+  }
+  const retiredList = retiredItems(manifest);
   const ids = new Set<string>();
   const defaults = new Map<ItemCategory, string[]>();
-  manifest.items.forEach((item, i) => {
+  [...manifest.items, ...retiredList].forEach((item, i) => {
+    const isRetired = i >= manifest.items.length;
     const what = `item ${i} ("${item?.id ?? '?'}")`;
     if (!item || typeof item.id !== 'string' || !item.id || typeof item.name !== 'string' || !item.name) fail(what, 'needs "id" and "name"');
     const w = `item "${item.id}"`;
@@ -214,9 +242,11 @@ export function checkShop(input: unknown, files: FileList, options: CheckOptions
       if (!(Number.isInteger(item.price) && item.price > 0)) fail(w, `"price" must be a positive whole number, got ${JSON.stringify(item.price)}`);
       if (item.aliases) fail(w, '"aliases" only belong on a default item');
       if (item.paintedName) fail(w, '"paintedName" only belongs on a default item');
+      if (!isRetired) {
       if (!SHAPES[item.category].includes(item.shape as string)) fail(w, `unknown top-down shape ${JSON.stringify(item.shape)}, expected one of ${SHAPES[item.category].join(', ')}`);
       if (!FRONT_SHAPES[item.category].includes(item.front as string)) fail(w, `unknown front-view shape ${JSON.stringify(item.front)}, expected one of ${FRONT_SHAPES[item.category].join(', ')}`);
       for (const key of ['color', 'accent'] as const) if (!/^#[0-9a-f]{6}$/i.test(item[key] as string)) fail(w, `"${key}" must look like "#c0392b", got ${JSON.stringify(item[key])}`);
+      }
     }
     if (item.reach && !(Array.isArray(item.reach) && item.reach.length === 3 && item.reach.every((v) => typeof v === 'number' && v > 0))) fail(w, '"reach" must be [left, right, up] in units');
     for (const [set, entries] of [['art', item.art], ['next', item.next]] as const) {
@@ -366,7 +396,7 @@ export function pipPlan(manifest: ShopManifest, bodyId: BodyId, fail: (msg: stri
   const key = set === 'next' ? 'next' : 'art';
   const baseName = set === 'next' ? NEXT_BASE : 'base';
   const withLayer = (category: ItemCategory) =>
-    manifest.items.filter((i) => i.category === category && typeof i[key]?.[bodyId]?.layer === 'string').map((i) => ({ item: i.id, ...(i[key] as Record<BodyId, ArtEntry>)[bodyId] }));
+    (set === 'next' ? [...manifest.items, ...retiredItems(manifest)] : manifest.items).filter((i) => i.category === category && typeof i[key]?.[bodyId]?.layer === 'string').map((i) => ({ item: i.id, ...(i[key] as Record<BodyId, ArtEntry>)[bodyId] }));
   const outfits = withLayer('outfit').map((a) => ({ item: a.item, layer: a.layer as string, source: a.source as string, ...(a.region ? { region: a.region } : {}) }));
   const hairs = withLayer('haircolor');
   const hats = withLayer('hat').map((a) => ({ item: a.item, layer: a.layer as string, source: a.source as string, ...(a.from ? { from: a.from } : {}), hair: a.hair ?? 'hidden', ...(a.hairUnder ? { hairUnder: a.hairUnder } : {}) }));

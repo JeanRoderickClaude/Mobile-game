@@ -596,156 +596,25 @@ Object.assign(HATS, CAST_HATS);
 
 type Recipe = (g: G, color: number, accent: number) => void;
 
-/** A five-pointed star as one outlined path. */
-function star(g: G, cx: number, cy: number, outer: number, inner: number): void {
-  g.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 === 0 ? outer : inner;
-    const a = -Math.PI / 2 + (i / 10) * Math.PI * 2;
-    if (i === 0) g.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
-    else g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
-  }
-  g.closePath();
-  g.fillPath();
-}
-
-/** Small squares in a checker pattern inside a box, for the scarf. */
-function checks(g: G, x: number, y: number, w: number, h: number, size: number, color: number): void {
-  g.fillStyle(color, 1);
-  for (let j = 0; j * size < h; j++) {
-    for (let i = 0; i * size < w; i++) {
-      if ((i + j) % 2 === 0) g.fillRect(x + i * size, y + j * size, Math.min(size, w - i * size), Math.min(size, h - j * size));
-    }
-  }
-}
-
 const HAT_SHAPES: Record<string, Recipe> = {
-  flowers: (g, c, a) => {
-    // A ring of flowers round the head, with leaves between.
-    for (let i = 0; i < 8; i++) {
-      const t = (i / 8) * Math.PI * 2;
-      g.fillStyle(0x3fae5a, 1).fillCircle(Math.cos(t + 0.4) * 8.6, Math.sin(t + 0.4) * 8.6, 3.2);
-    }
-    for (let i = 0; i < 7; i++) {
-      const t = (i / 7) * Math.PI * 2 - Math.PI / 2;
-      g.fillStyle(i % 2 === 0 ? c : a, 1).fillCircle(Math.cos(t) * 8.6, Math.sin(t) * 8.6, 4);
-      g.fillStyle(0xfff3c4, 1).fillCircle(Math.cos(t) * 8.6, Math.sin(t) * 8.6, 1.4);
-    }
-  },
-  bandana: (g, c, a) => {
-    g.fillStyle(c, 1).fillCircle(0, 0.5, 8.5);
-    // Knot and two tails at the back of the head.
-    g.fillStyle(c, 1).fillCircle(0, 8, 2.5);
-    g.fillTriangle(-1, 8, -6, 15, -2, 15).fillTriangle(1, 8, 6, 15, 2, 15);
-    g.fillStyle(a, 1);
-    for (const [x, y] of [[-4, -3], [3, -4], [-1, 2], [5, 2], [-5, 4]]) g.fillCircle(x, y, 1.2);
-  },
-  beret: (g, c, a) => {
-    g.fillStyle(c, 1).fillEllipse(-1.5, -0.5, 21, 18);
-    g.fillStyle(a, 1).fillCircle(-1.5, -0.5, 2);
-  },
   hardhat: (g, c, a) => {
     g.fillStyle(a, 1).fillEllipse(0, -1, 24, 22); // brim all round, wider at the front
     g.fillStyle(c, 1).fillCircle(0, 0.5, 8.5);
     g.fillStyle(a, 1).fillRect(-1.5, -8, 3, 16); // ridge
   },
-  crown: (g, c, a) => {
-    // Seen from above: a ring of five points with jewels.
-    for (let i = 0; i < 5; i++) {
-      const t = (i / 5) * Math.PI * 2 - Math.PI / 2;
-      g.fillStyle(c, 1).fillTriangle(
-        Math.cos(t - 0.45) * 7, Math.sin(t - 0.45) * 7,
-        Math.cos(t + 0.45) * 7, Math.sin(t + 0.45) * 7,
-        Math.cos(t) * 12.5, Math.sin(t) * 12.5,
-      );
-    }
-    g.lineStyle(3.5, c, 1).strokeCircle(0, 0, 7.5);
-    g.fillStyle(a, 1);
-    for (let i = 0; i < 5; i++) {
-      const t = (i / 5) * Math.PI * 2 - Math.PI / 2;
-      g.fillCircle(Math.cos(t) * 7.5, Math.sin(t) * 7.5, 1.6);
-    }
-  },
 };
 
 const OUTFIT_SHAPES: Record<string, Recipe> = {
-  studded: (g, c, a) => {
-    shirt(c, darken(c)).draw(g);
-    // Spiked shoulders, a zip and a row of studs across the back.
-    g.fillStyle(a, 1);
-    g.fillTriangle(-17, 0, -11, -5, -11, 4).fillTriangle(17, 0, 11, -5, 11, 4);
-    g.fillRect(-0.75, -6, 1.5, 15);
-    for (let x = -9; x <= 9; x += 4.5) g.fillCircle(x, 7, 1.4);
-  },
-  scarf: (g, c, a) => {
-    shirt(0x4a6fa5, 0x2f4a73).draw(g);
-    // Checkered scarf round the neck with a tail down the back.
-    g.fillStyle(c, 1).fillRect(-3.5, 6, 7, 11);
-    checks(g, -3.5, 6, 7, 11, 3.5, a);
-    g.fillStyle(c, 1).fillEllipse(0, 0, 22, 14);
-    for (const [x, y] of [[-8, -2], [-4, 2], [0, -4], [4, 2], [8, -2], [-4, -4], [4, -4]]) g.fillStyle(a, 1).fillRect(x - 1.7, y - 1.7, 3.4, 3.4);
-  },
-  tracksuit: (g, c, a) => {
-    shirt(c, darken(c)).draw(g);
-    g.fillStyle(a, 1);
-    g.fillRect(-12, -2, 2.5, 9).fillRect(9.5, -2, 2.5, 9); // stripes down the arms
-    g.fillRect(-0.75, -6, 1.5, 15); // zip
-  },
   jersey: (g, c, a) => {
     shirt(c, a).draw(g);
     // Big number circle on the back.
     g.fillStyle(a, 1).fillCircle(0, 6, 4.5);
     g.fillStyle(c, 1).fillRect(-0.9, 3.5, 1.8, 5);
   },
-  poncho: (g, c, a) => {
-    g.fillStyle(c, 1).fillRoundedRect(-17, -7, 34, 19, 7);
-    g.lineStyle(2, darken(c), 1).strokeRoundedRect(-17, -7, 34, 19, 7);
-    g.fillStyle(a, 1);
-    g.fillRect(-17, 1, 34, 2.5);
-    for (let x = -14; x <= 14; x += 7) g.fillTriangle(x - 2.5, 7, x + 2.5, 7, x, 10.5);
-  },
-  cape: (g, c, a) => {
-    // Cape flowing back behind the shoulders, then a plain top.
-    g.fillStyle(c, 1).fillTriangle(-14, 2, 14, 2, 0, 24);
-    g.fillEllipse(-7, 14, 14, 18).fillEllipse(7, 14, 14, 18);
-    shirt(a, darken(a)).draw(g);
-    g.fillStyle(c, 1).fillCircle(0, -2, 3);
-  },
 };
 
-const SIGN_SHAPES: Record<string, Recipe> = {
-  star: (g, c, a) => {
-    g.fillStyle(0x8a6a44, 1).fillRect(13.5, -18, 3, 20);
-    g.fillStyle(c, 1);
-    star(g, 15, -27, 12, 5.5);
-    g.fillStyle(a, 1).fillCircle(15, -27, 3);
-  },
-  placard: (g, c, a) => {
-    g.fillStyle(0x8a6a44, 1).fillRect(13.5, -24, 3, 26); // stick from the right hand
-    g.fillStyle(c, 1).fillRect(-6, -32, 26, 15);
-    g.lineStyle(1.5, darken(c), 1).strokeRect(-6, -32, 26, 15);
-    g.fillStyle(a, 1).fillRect(-3, -28.5, 20, 2.5).fillRect(-3, -23.5, 14, 2.5);
-  },
-  lollipop: (g, c, a) => {
-    g.fillStyle(0x6b6e78, 1).fillRect(13.5, -22, 3, 24);
-    g.fillStyle(c, 1).fillCircle(15, -24, 9);
-    g.lineStyle(3, a, 1).strokeCircle(15, -24, 7.5);
-    g.lineStyle(3, a, 1).lineBetween(10, -29, 20, -19);
-  },
-  flag: (g, c, a) => {
-    g.fillStyle(0xd8d8d8, 1).fillRect(14, -32, 2, 34);
-    g.fillStyle(c, 1).fillTriangle(16, -32, 16, -18, 32, -26);
-    g.fillStyle(a, 1).fillCircle(21, -25.5, 2.5);
-  },
-  banner: (g, c, a) => {
-    // Held by both hands, stretched across in front of the player.
-    g.fillStyle(0x8a6a44, 1).fillRect(-16.5, -22, 3, 24).fillRect(13.5, -22, 3, 24);
-    g.fillStyle(c, 1).fillRect(-18, -30, 36, 12);
-    g.lineStyle(1.5, darken(c), 1).strokeRect(-18, -30, 36, 12);
-    g.fillStyle(a, 1);
-    for (let x = -14; x <= 10; x += 6) g.fillRect(x, -26, 4, 4);
-  },
-};
+// No sign is for sale (the five drawn signs were retired, see "retired" in src/data/shop.json); "none" is the default.
+const SIGN_SHAPES: Record<string, Recipe> = {};
 
 function darken(color: number): number {
   const c = Phaser.Display.Color.IntegerToColor(color).darken(30);
@@ -754,116 +623,23 @@ function darken(color: number): number {
 
 // Front-view recipes, in the front-view space described at the top of the file.
 const FRONT_HAT_SHAPES: Record<string, Recipe> = {
-  flowers: (g, c, a) => {
-    for (let i = -4; i <= 4; i++) {
-      const x = i * 2.5;
-      const y = -61 + i * i * 0.2;
-      g.fillStyle(0x3fae5a, 1).fillCircle(x + 1.2, y + 1.8, 2.4);
-      g.fillStyle(i % 2 === 0 ? c : a, 1).fillCircle(x, y, 3.2);
-      g.fillStyle(0xfff3c4, 1).fillCircle(x, y, 1.1);
-    }
-  },
-  bandana: (g, c, a) => {
-    dome(g, c, 10, -53);
-    g.fillStyle(c, 1).fillRect(-10, -54, 20, 3);
-    // Knot and tails at the side of the head.
-    g.fillCircle(10, -53, 2.5).fillTriangle(10, -53, 16, -47, 13, -45).fillTriangle(10, -53, 15, -55, 16, -51);
-    g.fillStyle(a, 1);
-    for (const [x, y] of [[-5, -58], [2, -60], [6, -56], [-1, -55]]) g.fillCircle(x, y, 1.2);
-  },
-  beret: (g, c, a) => {
-    g.fillStyle(c, 1).fillEllipse(-2, -60, 26, 10);
-    g.fillRect(-9, -60, 18, 4);
-    g.fillStyle(a, 1).fillCircle(-2, -65.5, 1.8);
-  },
   hardhat: (g, c, a) => {
     dome(g, c, 11, -56);
     g.fillStyle(a, 1).fillRoundedRect(-15, -57, 30, 3.5, 1.5); // brim
     g.fillRect(-1.5, -67, 3, 10); // ridge
   },
-  crown: (g, c, a) => {
-    g.fillStyle(c, 1).fillRect(-9, -64, 18, 6);
-    g.fillTriangle(-9, -64, -5, -64, -8, -72).fillTriangle(-2.5, -64, 2.5, -64, 0, -74).fillTriangle(5, -64, 9, -64, 8, -72);
-    g.fillStyle(a, 1).fillCircle(-5, -61, 1.6).fillCircle(0, -61, 1.6).fillCircle(5, -61, 1.6).fillCircle(0, -74, 1.4);
-  },
 };
 
 const FRONT_OUTFIT_SHAPES: Record<string, Recipe> = {
-  studded: (g, c, a) => {
-    shirtFront(g, c, darken(c));
-    g.fillStyle(a, 1);
-    g.fillTriangle(-8, -44, -2, -44, -5, -33).fillTriangle(8, -44, 2, -44, 5, -33); // lapels
-    g.fillTriangle(-17, -43, -11, -47, -11, -40).fillTriangle(17, -43, 11, -47, 11, -40); // shoulder spikes
-    g.fillRect(-0.75, -34, 1.5, 17);
-    for (const [x, y] of [[-8, -30], [-8, -25], [-8, -20], [8, -30], [8, -25], [8, -20], [-14, -38], [14, -38]]) g.fillCircle(x, y, 1.4);
-    g.fillStyle(0x15111a, 1).fillRect(-11, -20, 22, 3);
-  },
-  scarf: (g, c, a) => {
-    shirtFront(g, 0x4a6fa5, 0x2f4a73);
-    g.fillStyle(c, 1).fillRect(2, -43, 7, 19);
-    checks(g, 2, -43, 7, 19, 3.5, a);
-    g.fillStyle(c, 1).fillRoundedRect(-10.5, -48, 21, 7, 3);
-    checks(g, -10.5, -48, 21, 7, 3.5, a);
-  },
-  tracksuit: (g, c, a) => {
-    shirtFront(g, c, darken(c));
-    g.fillStyle(a, 1);
-    g.fillRect(-14, -42, 2, 15).fillRect(12, -42, 2, 15); // stripes down the arms
-    g.fillRect(-0.75, -40, 1.5, 22); // zip
-  },
   jersey: (g, c, a) => {
     shirtFront(g, c, a);
     // Big number 7 on the chest.
     g.fillStyle(a, 1).fillRect(-4, -38, 8, 2.5).fillTriangle(4, -38, 1, -26, 3.5, -38);
     g.fillRect(-16, -31, 6, 2).fillRect(10, -31, 6, 2); // sleeve bands
   },
-  poncho: (g, c, a) => {
-    // Covers the arms; the hands poke out under it.
-    g.fillStyle(c, 1).fillTriangle(0, -46, -19, -24, 19, -24);
-    g.fillRect(-19, -30, 38, 6);
-    g.fillStyle(a, 1).fillRect(-17, -32, 34, 2.5);
-    for (let x = -16; x <= 16; x += 6.4) g.fillTriangle(x - 2.5, -24, x + 2.5, -24, x, -20);
-  },
-  cape: (g, c, a) => {
-    // Cape edges spread out behind the shoulders, then a plain top and a clasp.
-    g.fillStyle(c, 1).fillTriangle(-10, -44, -22, -8, -10, -8).fillTriangle(10, -44, 22, -8, 10, -8);
-    shirtFront(g, a, darken(a));
-    g.fillStyle(c, 1).fillCircle(-8, -42, 2.5).fillCircle(8, -42, 2.5);
-  },
 };
 
-const FRONT_SIGN_SHAPES: Record<string, Recipe> = {
-  star: (g, c, a) => {
-    g.fillStyle(0x8a6a44, 1).fillRect(11.5, -72, 3, 50);
-    g.fillStyle(c, 1);
-    star(g, 13, -88, 15, 7);
-    g.fillStyle(a, 1).fillCircle(13, -88, 4);
-  },
-  placard: (g, c, a) => {
-    g.fillStyle(0x8a6a44, 1).fillRect(11.5, -72, 3, 50);
-    g.fillStyle(c, 1).fillRect(-4, -92, 34, 22);
-    g.lineStyle(1.5, darken(c), 1).strokeRect(-4, -92, 34, 22);
-    g.fillStyle(a, 1).fillRect(0, -87, 26, 3).fillRect(0, -80, 18, 3);
-  },
-  lollipop: (g, c, a) => {
-    g.fillStyle(0x6b6e78, 1).fillRect(11.5, -72, 3, 50);
-    g.fillStyle(c, 1).fillCircle(13, -82, 12);
-    g.lineStyle(3, a, 1).strokeCircle(13, -82, 10).lineBetween(6, -89, 20, -75);
-  },
-  flag: (g, c, a) => {
-    g.fillStyle(0xd8d8d8, 1).fillRect(12, -100, 2.5, 78);
-    g.fillStyle(c, 1).fillTriangle(14.5, -100, 14.5, -80, 36, -90);
-    g.fillStyle(a, 1).fillCircle(21, -90, 3);
-  },
-  banner: (g, c, a) => {
-    // Held up in both hands, stretched across above the head.
-    g.fillStyle(0x8a6a44, 1).fillRect(-14.5, -70, 3, 48).fillRect(11.5, -70, 3, 48);
-    g.fillStyle(c, 1).fillRect(-22, -86, 44, 18);
-    g.lineStyle(1.5, darken(c), 1).strokeRect(-22, -86, 44, 18);
-    g.fillStyle(a, 1);
-    for (let x = -17; x <= 13; x += 7.5) g.fillRect(x, -79.5, 4, 5);
-  },
-};
+const FRONT_SIGN_SHAPES: Record<string, Recipe> = {};
 
 function hex(color: string): number {
   return Phaser.Display.Color.HexStringToColor(color).color;

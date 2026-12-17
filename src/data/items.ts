@@ -1,7 +1,7 @@
 import manifest from './shop.json';
 import {
   BODY_IDS, CATEGORIES, FRONT_SHAPES, SHAPES, checkShop,
-  type ArtEntry, type BodyDef, type BodyId, type ItemCategory, type ManifestItem, type ShopItem,
+  type ArtEntry, type BodyDef, type BodyId, type ItemCategory, type ManifestItem, type RetiredItem, type ShopItem,
 } from './shopSchema';
 
 // The shop manifest (shop.json): the painted bodies and every item, the defaults included. cosmetics.ts turns an
@@ -11,7 +11,7 @@ import {
 // items for sale only. Checked at startup (and when the dev server or the build starts, see vite.config.ts).
 
 export { BODY_IDS, CATEGORIES, FRONT_SHAPES, SHAPES };
-export type { ArtEntry, BodyDef, BodyId, ItemCategory, ManifestItem, ShopItem };
+export type { ArtEntry, BodyDef, BodyId, ItemCategory, ManifestItem, RetiredItem, ShopItem };
 
 /** Repository paths of the files in art-source/ and public/art/, put in by vite.config.ts. */
 declare const __ART_FILES__: string[];
@@ -25,6 +25,9 @@ export const ALL_ITEMS: ManifestItem[] = checked.items;
 
 /** The default item of each category, always owned. */
 export const DEFAULTS = Object.fromEntries(CATEGORIES.map((c) => [c, ALL_ITEMS.find((i) => i.default && i.category === c)!])) as Record<ItemCategory, ManifestItem>;
+
+/** Items taken out of the shop, by old id (name, slot, price): a save that still owns one is refunded its price on load. */
+export const RETIRED: Record<string, RetiredItem> = checked.retired;
 
 /** The items for sale. */
 export const ITEMS: ShopItem[] = ALL_ITEMS.filter((i): i is ShopItem => !i.default);
