@@ -26,9 +26,10 @@
 // neighbouring pixels inside, measured on a 2x2 tiling of the output. A seamless tile has a ratio near 1.
 
 import sharp from 'sharp';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BODY_IDS, checkPipLayers, checkShop, layerFiles, pipPlan } from '../src/data/shopSchema.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'art-source');
@@ -536,7 +537,7 @@ for (const res of [1, 2]) {
 // The same cut serves the female Pip (art-source/pip-f/: pip-f-base the master, pip-f-vest, pip-f-bob), written to
 // public/art/pip-f/ (base, vest, hair) and src/data/pip-f-art.json. Her vest and bob sources were painted on an older
 // master, so below the waist the vest source shows other trousers and boots. Each of her layers therefore has a region
-// in tools/pip-regions.json: the vest layer ends at the hoodie hem's lowest row (measured), the hair layer at the
+// in its item's art.region in src/data/shop.json: the vest layer ends at the hoodie hem's lowest row (measured), the hair layer at the
 // lowest hair pixel plus a margin (measured), and the hair is cut only where the bob differs from the master and is
 // hair-coloured or outside the master's silhouette, plus a thin edge halo, with guard boxes for eyes, mouth and ear
 // piece. The male Pip has no regions and is cut as before. PIP_DEBUG_DIR=<dir> also writes her full-size layers as PNGs.
@@ -678,44 +679,44 @@ const PIP_SIZE_WARN = 3; // pixels the female master may differ from the male on
 const PIP_F_MAX_SHARE = 0.5; // percent of figure pixels, at threshold PIP_STACK_DIFF, a female stack may differ from its source inside its region
 const PIP_STACK_DIFF = 8;
 
-// What each variant of the painted front-view Pip is cut from and into. `male` is the original Pip; `female` is the
-// second Pip (art-source/pip-f/). Both go through cutPip below, so a change to the cut applies to both. A variant
-// without `regions` cuts exactly as the male Pip always did.
-const PIP_REGIONS = JSON.parse(readFileSync(join(ROOT, 'tools', 'pip-regions.json'), 'utf8'));
-const PIP_VARIANTS = [
-  {
-    id: 'pip', dir: 'pip', out: 'pip', master: 'pip-base',
-    outfits: [{ layer: 'vest', source: 'pip-vest-bald' }, { layer: 'jersey', source: 'pip-jersey' }],
-    hair: { layer: 'hair', source: 'pip-vest', from: 'pip-vest-bald', headRowsOnly: true, fill: true, grow: PIP_HEAD_GROW },
-    hat: { layer: 'hardhat', source: 'pip-hardhat', hairUnder: 'hair-hat' },
-    splitPairs: [['pip-vest-bald', 'pip-base'], ['pip-jersey', 'pip-base'], ['pip-vest', 'pip-vest-bald'], ['pip-hardhat', 'pip-base']],
-    stacks: [
-      ['base + vest + hair', ['base', 'vest', 'hair'], 'pip-vest', 'pip-vest'],
-      ['base + vest', ['base', 'vest'], 'pip-vest-bald', 'pip-vest-bald'],
-      ['base + jersey + hair', ['base', 'jersey', 'hair'], 'pip-jersey', 'pip-jersey'],
-      ['master + hardhat', ['master', 'hardhat'], 'pip-hardhat', 'pip-hardhat'],
-    ],
-    extentFrom: 'sources', layoutFile: 'pip-art.json', regions: null,
-    note: 'Written by npm run art (tools/process-art.mjs) for the painted front-view Pip. Do not edit by hand.',
-  },
-  {
-    id: 'pip-f', dir: 'pip-f', out: 'pip-f', master: 'pip-f-base',
-    outfits: [{ layer: 'vest', source: 'pip-f-vest' }],
-    // The bob is cut where it differs from the master and is hair-coloured (or lies outside the master's silhouette),
-    // so the face, brows, eyes, mouth and ear piece, which the bob source repaints from the master, never enter the layer.
-    hair: { layer: 'hair', source: 'pip-f-bob', from: 'pip-f-base', headRowsOnly: false, fill: false, grow: 0, hairLumaMax: PIP_F_HAIR_LUMA, halo: { reach: PIP_F_HALO_REACH, diff: PIP_F_HALO_DIFF } },
-    hat: null,
-    splitPairs: [['pip-f-vest', 'pip-f-base']],
-    regions: PIP_REGIONS['pip-f'],
+// What each body of the painted front-view Pip is cut from and into comes from src/data/shop.json: the bodies (master,
+// output folder, layout file, cut) and the items' art blocks (layer, source, hair comparison, hair-under layer, region).
+// `cfgFor` turns the plan of one body (pipPlan in src/data/shopSchema.ts) into what cutPip needs. Both bodies go
+// through cutPip, so a change to the cut applies to both. A body cut by "sources" (the male Pip) has no regions and is
+// cropped from its sources; a body cut by "regions" (the female Pip) takes each outfit and the hair only inside its
+// region and is cropped from its layers.
+function cfgFor(plan, manifest) {
+  const regional = plan.cut === 'regions';
+  const regions = regional ? Object.fromEntries([...plan.outfits, plan.hair].filter((e) => e.region).map((e) => [e.layer, e.region])) : null;
+  // The bob is cut where it differs from the master and is hair-coloured (or lies outside the master's silhouette),
+  // so the face, brows, eyes, mouth and ear piece, which the bob source repaints from the master, never enter the layer.
+  const hair = regional
+    ? { ...plan.hair, headRowsOnly: false, fill: false, grow: 0, hairLumaMax: PIP_F_HAIR_LUMA, halo: { reach: PIP_F_HALO_REACH, diff: PIP_F_HALO_DIFF } }
+    : { ...plan.hair, headRowsOnly: true, fill: true, grow: PIP_HEAD_GROW };
+  const stacks = [];
+  if (regional) {
     // inside the layer regions: [label, layers, source, which region box]
-    stacks: [
-      ['base + vest   (vest region)', ['base', 'vest'], 'pip-f-vest', 'vest'],
-      ['master + hair (hair region)', ['master', 'hair'], 'pip-f-bob', 'hair'],
-    ],
-    extentFrom: 'layers', layoutFile: 'pip-f-art.json',
-    note: 'Written by npm run art (tools/process-art.mjs) for the painted front-view female Pip. Do not edit by hand.',
-  },
-];
+    for (const o of plan.outfits) stacks.push([`base + ${o.layer}   (${o.layer} region)`, ['base', o.layer], o.source, o.layer]);
+    stacks.push([`master + ${hair.layer} (${hair.layer} region)`, ['master', hair.layer], hair.source, hair.layer]);
+  } else {
+    for (const o of plan.outfits) {
+      if (o.source === hair.from) stacks.push([`base + ${o.layer} + ${hair.layer}`, ['base', o.layer, hair.layer], hair.source, hair.source], [`base + ${o.layer}`, ['base', o.layer], o.source, o.source]);
+      else stacks.push([`base + ${o.layer} + ${hair.layer}`, ['base', o.layer, hair.layer], o.source, o.source]);
+    }
+    for (const h of plan.hats) stacks.push([`master + ${h.layer}`, ['master', h.layer], h.source, h.source]);
+  }
+  const body = manifest.bodies[plan.body];
+  return {
+    id: plan.tag, body: plan.body, dir: plan.dir, out: plan.out, master: plan.master, plan,
+    outfits: plan.outfits, hair, hats: plan.hats,
+    // the head/torso split must lie in rows no layer changes
+    splitPairs: [...plan.outfits.map((o) => [o.source, plan.master]), ...(hair.headRowsOnly ? [[hair.source, hair.from]] : []), ...plan.hats.map((h) => [h.source, plan.master])],
+    stacks, regions,
+    extentFrom: regional ? 'layers' : 'sources',
+    layoutFile: body.layout,
+    note: `Written by npm run art (tools/process-art.mjs) for the painted front-view ${plan.body === 'female' ? 'female ' : ''}Pip. Do not edit by hand.`,
+  };
+}
 
 /** Share of the figure's pixels (alpha above 0 in either image) inside the mask where the two differ by more than t. */
 function stackShare(a, b, mask, t) {
@@ -729,19 +730,48 @@ function stackShare(a, b, mask, t) {
   return { figure, over, percent: figure ? (over / figure) * 100 : 0 };
 }
 
-async function pip() {
-  for (const v of PIP_VARIANTS) await cutPip(v);
+/** Every file under a folder of the repository, as repository paths. */
+function listFiles(dir) {
+  const abs = join(ROOT, dir);
+  if (!existsSync(abs)) return [];
+  return readdirSync(abs, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? listFiles(`${dir}/${e.name}`) : [`${dir}/${e.name}`]));
 }
 
-async function cutPip(cfg) {
-  const names = [cfg.master, ...cfg.outfits.map((o) => o.source), cfg.hair.source, cfg.hair.from, cfg.hat?.source].filter(Boolean);
+/** What cutPip wrote, per body: the content of src/data/pip-layers.json. */
+const pipWritten = {};
+
+async function pip() {
+  // The manifest and the sources it names are checked first; the layers and layout files are what this run writes.
+  const manifest = checkShop(JSON.parse(readFileSync(resolve(ROOT, process.env.SHOP_MANIFEST ?? 'src/data/shop.json'), 'utf8')), new Set(listFiles('art-source')), { outputs: false });
+  for (const id of BODY_IDS) await cutPip(cfgFor(pipPlan(manifest, id, (m) => { throw new Error(`shop.json, body "${id}": ${m}`); }), manifest), manifest);
+
+  // The list of every file written, then the checks against the manifest and the disk. A layer no item has any more is
+  // removed from the body's output folder: the folder holds exactly what the list says.
+  const list = {
+    note: 'Written by npm run art (tools/process-art.mjs): every file it made for the painted front-view Pip, per body and layer, with the item each layer belongs to. Do not edit by hand. Checked against src/data/shop.json by npm run art and npm run build (tools/check-shop.mjs).',
+    bodies: pipWritten,
+  };
+  for (const id of BODY_IDS) {
+    const body = manifest.bodies[id];
+    const keep = new Set(pipWritten[id].layers.flatMap((l) => l.files));
+    for (const f of listFiles(body.out)) if (f.endsWith('.webp') && !keep.has(f)) { unlinkSync(join(ROOT, f)); report.push(`removed ${f}: no item in shop.json has this layer any more`); }
+  }
+  writeFileSync(join(ROOT, 'src', 'data', 'pip-layers.json'), JSON.stringify(list, null, 2) + '\n');
+  const problems = checkPipLayers(manifest, list, (f) => existsSync(join(ROOT, f)));
+  if (problems.length) throw new Error(`The painted Pip's output does not match src/data/shop.json:\n  ${problems.join('\n  ')}`);
+  report.push(`src/data/pip-layers.json: ${BODY_IDS.map((id) => `${id} ${pipWritten[id].layers.length} layers, ${pipWritten[id].layers.length * 2} files`).join('; ')}; every file listed and on disk`);
+}
+
+async function cutPip(cfg, manifest) {
+  const names = [cfg.master, ...cfg.outfits.map((o) => o.source), cfg.hair.source, cfg.hair.from, ...cfg.hats.map((h) => h.source)].filter(Boolean);
   const sources = [...new Set(names)];
   const S = {};
   for (const n of sources) S[n] = await loadPremultiplied(`${cfg.dir}/${n}.png`);
   const master = S[cfg.master];
   const base = master;
   const { w, h } = base;
-  for (const n of sources) if (S[n].w !== w || S[n].h !== h) throw new Error(`${cfg.dir}/${n}.png is ${S[n].w}x${S[n].h}, not ${w}x${h} like ${cfg.master}`);
+  const usedBy = (n) => [...cfg.outfits, cfg.hair, ...cfg.hats].filter((e) => e.source === n || e.from === n).map((e) => `"${e.item}"`).join(', ') || 'the master';
+  for (const n of sources) if (S[n].w !== w || S[n].h !== h) throw new Error(`${cfg.dir}/${n}.png (item ${usedBy(n)}) is ${S[n].w}x${S[n].h}, not ${w}x${h} like ${cfg.master}`);
   const tag = cfg.id;
   const differs = (a, b, t) => (x, y, p) => pxDiff(S[a], S[b], p) > t;
   const head = (test) => (x, y, p) => y < PIP_SPLIT && test(x, y, p);
@@ -763,6 +793,7 @@ async function cutPip(cfg) {
   // Regions (female only): each layer's box, measured where the data says so.
   const regs = {};
   const regionOf = (layer) => regs[layer];
+  const regionOwner = (layer) => cfg.plan.itemOf.get(layer);
   if (cfg.regions) {
     // the hair candidates: differs from the master and is hair-coloured, or lies outside the master's silhouette
     const hairCand = maskWhere(w, h, (x, y, p) => pxDiff(S[cfg.hair.source], S[cfg.hair.from], p) > PIP_DIFF && (base.px[p * 4 + 3] < 250 || hairLike(p)));
@@ -780,15 +811,16 @@ async function cutPip(cfg) {
             for (let x = b.columns[0]; x < b.columns[1]; x++) { const p = y * w + x; if (S[b.source].px[p * 4 + 3] > 128) { sum += 0.2126 * straight(b.source, p, 0) + 0.7152 * straight(b.source, p, 1) + 0.0722 * straight(b.source, p, 2); n++; } }
             if (n && sum / n < bestL) { bestL = sum / n; best = y; }
           }
-          if (Math.abs(best - b.expect) > 1) throw new Error(`${tag}: ${layer} region: measured hem bottom ${best}, expected ${b.expect}`);
+          if (Math.abs(best - b.expect) > 1) throw new Error(`${tag}: item "${regionOwner(layer)}": ${layer} region.${k}: measured hem bottom ${best}, expected ${b.expect}`);
           box[k] = best + (b.margin || 0);
           report.push(`${tag}: ${layer} region y1 = ${box[k]} (the hem's darkest outline row ${best}, expected ${b.expect})`);
         } else if (b.measure === 'lowestHair') {
           const low = dropSpecks(hairCand, w, h, 8);
           let lowest = -1;
           for (let y = b.rows[0]; y <= b.rows[1]; y++) for (let x = 0; x < w; x++) if (low[y * w + x]) lowest = y;
+          if (Math.abs(lowest - b.expect) > 1) throw new Error(`${tag}: item "${regionOwner(layer)}": ${layer} region.${k}: measured lowest hair pixel ${lowest}, expected ${b.expect}`);
           box[k] = lowest + b.margin;
-          report.push(`${tag}: ${layer} region y1 = ${box[k]} (lowest hair pixel ${lowest} plus ${b.margin})`);
+          report.push(`${tag}: ${layer} region y1 = ${box[k]} (lowest hair pixel ${lowest} plus ${b.margin}, expected ${b.expect})`);
         } else throw new Error(`${tag}: region ${layer}.${k}: unknown measure`);
       }
       regs[layer] = box;
@@ -835,27 +867,28 @@ async function cutPip(cfg) {
     }
   }
   clip(hairMask, hs.layer);
-  let hatMask = null, brim = null, hairHatMask = null;
-  if (cfg.hat) {
-    hatMask = grow(fillHoles(dropSpecks(maskWhere(w, h, head(differs(cfg.hat.source, cfg.master, PIP_DIFF))), w, h, PIP_SPECK), w, h), w, h, PIP_HEAD_GROW);
-    brim = new Int32Array(w).fill(-1);
-    for (let y = 0; y < PIP_SPLIT; y++) for (let x = 0; x < w; x++) if (hatMask[y * w + x] && S[cfg.hat.source].px[(y * w + x) * 4 + 3] >= 250) brim[x] = Math.max(brim[x], y);
-    hairHatMask = maskWhere(w, h, (x, y, p) => hairMask[p] && brim[x] >= 0 && y > brim[x] - PIP_BRIM_TUCK);
-  }
+  // Per hat: its mask, the brim's lowest opaque row in each column, and the hair that stays visible below the brim.
+  const hatCuts = cfg.hats.map((hat) => {
+    const mask = grow(fillHoles(dropSpecks(maskWhere(w, h, head(differs(hat.source, cfg.master, PIP_DIFF))), w, h, PIP_SPECK), w, h), w, h, PIP_HEAD_GROW);
+    const brim = new Int32Array(w).fill(-1);
+    for (let y = 0; y < PIP_SPLIT; y++) for (let x = 0; x < w; x++) if (mask[y * w + x] && S[hat.source].px[(y * w + x) * 4 + 3] >= 250) brim[x] = Math.max(brim[x], y);
+    const hairUnder = maskWhere(w, h, (x, y, p) => hairMask[p] && brim[x] >= 0 && y > brim[x] - PIP_BRIM_TUCK);
+    return { hat, mask, brim, hairUnder };
+  });
 
   const L = { base: layerOf(base, baseMask) };
   for (const o of cfg.outfits) L[o.layer] = layerOf(S[o.source], cfg.regions ? maskWhere(w, h, (x, y, p) => zone[p] && inRegion(o.layer)(x, y)) : zone);
   L[hs.layer] = layerOf(S[hs.source], hairMask);
-  if (cfg.hat) {
-    L[cfg.hat.hairUnder] = layerOf(S[hs.source], hairHatMask);
-    L[cfg.hat.layer] = layerOf(S[cfg.hat.source], hatMask);
+  for (const c of hatCuts) {
+    L[c.hat.hairUnder] = layerOf(S[hs.source], c.hairUnder);
+    L[c.hat.layer] = layerOf(S[c.hat.source], c.mask);
   }
 
-  if (cfg.hat) {
-    // Hair under the hat never shows above the hat: every kept hair pixel lies under an opaque hat pixel or below the brim.
+  for (const c of hatCuts) {
+    // Hair under a hat never shows above the hat: every kept hair pixel lies under an opaque hat pixel or below the brim.
     let hairAbove = 0;
-    for (let p = 0; p < w * h; p++) if (hairHatMask[p] && (p / w | 0) <= brim[p % w] && S[cfg.hat.source].px[p * 4 + 3] < 250) hairAbove++;
-    if (hairAbove) throw new Error(`${tag}: ${hairAbove} hair pixels under the hard hat are not covered by the brim`);
+    for (let p = 0; p < w * h; p++) if (c.hairUnder[p] && (p / w | 0) <= c.brim[p % w] && S[c.hat.source].px[p * 4 + 3] < 250) hairAbove++;
+    if (hairAbove) throw new Error(`${tag}: item "${c.hat.item}": ${hairAbove} hair pixels under the hat (layer ${c.hat.hairUnder}) are not covered by the brim`);
   }
   // No master pixel shows through an outfit: wherever the base layer is left inside the outfit region, every outfit
   // layer is at least as opaque as the base there and matches it.
@@ -864,7 +897,7 @@ async function cutPip(cfg) {
     if (!zone[p] || !baseMask[p] || base.px[p * 4 + 3] === 0) continue;
     for (const o of cfg.outfits) if (L[o.layer].px[p * 4 + 3] < base.px[p * 4 + 3] - 2 || pxDiff(L[o.layer], base, p) > PIP_HOLE_DIFF) peek++;
   }
-  if (peek) throw new Error(`${tag}: ${peek} master pixels inside the outfit region would show through an outfit`);
+  if (peek) throw new Error(`${tag}: ${peek} master pixels inside the outfit region would show through an outfit (outfits ${cfg.outfits.map((o) => `"${o.item}"`).join(', ')})`);
 
   if (cfg.regions) {
     // Nothing outside a layer's region: no pixel of any layer lies outside its box, and below the vest's box the
@@ -881,7 +914,7 @@ async function cutPip(cfg) {
     if (below) throw new Error(`${tag}: ${below} pixels below y ${lowestY1} differ from ${cfg.master}`);
     report.push(`${tag}: below y ${lowestY1} the stacked figure equals ${cfg.master} exactly (${belowN} pixels checked, 0 differ)`);
     // Hair guards: the eyes, mouth and ear piece stay out of the hair layer.
-    const hspec = cfg.regions[hs.layer];
+    const hspec = cfg.regions[hs.layer] || {};
     const guardNotes = [];
     for (const [name, spec] of Object.entries(hspec.guards || {})) {
       // a guard is a box (no hair pixel at all) or { box, forbid: 'teal' } (hair may fall in front of the part, but no
@@ -947,15 +980,16 @@ async function cutPip(cfg) {
   }
 
   // Size against the male Pip (the female master only): height, head width, foot line. Warn, never rescale.
-  if (cfg.id === 'pip-f') {
-    const male = await loadPremultiplied('pip/pip-base.png');
+  if (cfg.body !== 'male') {
+    const maleMaster = manifest.bodies.male.master.replace(/^art-source\//, '');
+    const male = await loadPremultiplied(maleMaster);
     const m = figureMeasure(male), f = figureMeasure(master);
     const row = (label, a, b) => {
       const d = Math.abs(a - b);
       report.push(`  ${label.padEnd(28)} male ${String(a).padStart(4)}  female ${String(b).padStart(4)}  diff ${d}${d > PIP_SIZE_WARN ? `  WARNING: more than ${PIP_SIZE_WARN} px` : ''}`);
-      if (d > PIP_SIZE_WARN) console.warn(`WARNING pip-f: ${label} differs by ${d} px from the male master (male ${a}, female ${b}); not rescaled`);
+      if (d > PIP_SIZE_WARN) console.warn(`WARNING ${tag}: ${label} differs by ${d} px from the male master (male ${a}, female ${b}); not rescaled`);
     };
-    report.push('pip-f master against the male pip-base (alpha above 128; head rows from the top of the head):');
+    report.push(`${tag} master against the male ${maleMaster.replace(/^.*\//, '').replace(/\.png$/, '')} (alpha above 128; head rows from the top of the head):`);
     row('height (top to soles)', m.height, f.height);
     row('foot line (last row + 1)', m.soleY, f.soleY);
     row('top of head', m.top, f.top);
@@ -991,6 +1025,9 @@ async function cutPip(cfg) {
       report.push(`${rel.padEnd(25)} ${ow}x${oh}  ${(bytes / 1024).toFixed(1).padStart(6)} KB  crop ${cw}x${ch} at ${x0},${y0}; ${ratio}`);
     }
   }
+  const outPath = manifest.bodies[cfg.body].out;
+  for (const layer of cfg.plan.layers) if (!L[layer]) throw new Error(`${tag}: layer "${layer}" was not cut`);
+  pipWritten[cfg.body] = { out: outPath, layout: cfg.layoutFile, layers: cfg.plan.layers.map((layer) => ({ layer, item: cfg.plan.itemOf.get(layer), files: layerFiles(outPath, layer) })) };
   // Every opaque pixel of any look, in units from the anchor: what the dialogue stage needs to keep figures apart.
   let rx0 = w, rx1 = 0;
   for (const im of extent) for (let p = 0; p < w * h; p++) if (im.px[p * 4 + 3] > 128) { rx0 = Math.min(rx0, p % w); rx1 = Math.max(rx1, (p % w) + 1); }
@@ -1004,8 +1041,8 @@ async function cutPip(cfg) {
     originY: r2((soleY - y0) / ch * 10000) / 10000,
     reach: { left: r2((anchorX - rx0) / PIP_PX_PER_UNIT), right: r2((rx1 - anchorX) / PIP_PX_PER_UNIT), top: r2((soleY - hairTop) / PIP_PX_PER_UNIT) },
   };
-  writeFileSync(join(ROOT, 'src', 'data', cfg.layoutFile), JSON.stringify(layout, null, 2) + '\n');
-  report.push(`src/data/${cfg.layoutFile.padEnd(14)} ${layout.width} x ${layout.height} units, origin ${layout.originX}, ${layout.originY}, reach left ${layout.reach.left} right ${layout.reach.right} top ${layout.reach.top}`);
+  writeFileSync(join(ROOT, cfg.layoutFile), JSON.stringify(layout, null, 2) + '\n');
+  report.push(`src/data/${cfg.layoutFile.replace(/^src\/data\//, '').padEnd(14)} ${layout.width} x ${layout.height} units, origin ${layout.originX}, ${layout.originY}, reach left ${layout.reach.left} right ${layout.reach.right} top ${layout.reach.top}`);
 }
 
 const maskCount = (m) => { let n = 0; for (const v of m) if (v) n++; return n; };

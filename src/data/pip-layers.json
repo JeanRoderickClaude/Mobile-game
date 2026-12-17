@@ -1,0 +1,89 @@
+{
+  "note": "Written by npm run art (tools/process-art.mjs): every file it made for the painted front-view Pip, per body and layer, with the item each layer belongs to. Do not edit by hand. Checked against src/data/shop.json by npm run art and npm run build (tools/check-shop.mjs).",
+  "bodies": {
+    "male": {
+      "out": "public/art/pip",
+      "layout": "src/data/pip-art.json",
+      "layers": [
+        {
+          "layer": "base",
+          "item": null,
+          "files": [
+            "public/art/pip/base.webp",
+            "public/art/pip/base@2x.webp"
+          ]
+        },
+        {
+          "layer": "vest",
+          "item": "vest-magenta",
+          "files": [
+            "public/art/pip/vest.webp",
+            "public/art/pip/vest@2x.webp"
+          ]
+        },
+        {
+          "layer": "jersey",
+          "item": "outfit-jersey",
+          "files": [
+            "public/art/pip/jersey.webp",
+            "public/art/pip/jersey@2x.webp"
+          ]
+        },
+        {
+          "layer": "hair",
+          "item": "hc-brown",
+          "files": [
+            "public/art/pip/hair.webp",
+            "public/art/pip/hair@2x.webp"
+          ]
+        },
+        {
+          "layer": "hair-hat",
+          "item": "hat-hardhat",
+          "files": [
+            "public/art/pip/hair-hat.webp",
+            "public/art/pip/hair-hat@2x.webp"
+          ]
+        },
+        {
+          "layer": "hardhat",
+          "item": "hat-hardhat",
+          "files": [
+            "public/art/pip/hardhat.webp",
+            "public/art/pip/hardhat@2x.webp"
+          ]
+        }
+      ]
+    },
+    "female": {
+      "out": "public/art/pip-f",
+      "layout": "src/data/pip-f-art.json",
+      "layers": [
+        {
+          "layer": "base",
+          "item": null,
+          "files": [
+            "public/art/pip-f/base.webp",
+            "public/art/pip-f/base@2x.webp"
+          ]
+        },
+        {
+          "layer": "vest",
+          "item": "vest-magenta",
+          "files": [
+            "public/art/pip-f/vest.webp",
+            "public/art/pip-f/vest@2x.webp"
+          ]
+        },
+        {
+          "layer": "hair",
+          "item": "hc-brown",
+          "files": [
+            "public/art/pip-f/hair.webp",
+            "public/art/pip-f/hair@2x.webp"
+          ]
+        }
+      ]
+    }
+  }
+}

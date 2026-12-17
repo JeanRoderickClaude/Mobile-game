@@ -1,14 +1,17 @@
 {
-  "note": "The shop manifest: bodies and every item, defaults included. Read by src/data/items.ts. An item with no \"art\" entry for a body is unavailable for that body; \"layer\": null means available and drawn with no layer of its own. Checked at startup (src/data/shopSchema.ts) and in npm run build (tools/check-shop.mjs).",
+  "note": "The shop manifest: bodies and every item, defaults included. Read by src/data/items.ts. An item with no \"art\" entry for a body is unavailable for that body; \"layer\": null means available and drawn with no layer of its own. An item with art and no layer name gets its id as layer name; npm run art builds the layers from the items' art (see CLAUDE.md, Adding an outfit). Checked at startup (src/data/shopSchema.ts), by npm run art and in npm run build (tools/check-shop.mjs).",
   "bodies": {
-    "male": {"master": "art-source/pip/pip-base.png", "out": "public/art/pip", "layout": "src/data/pip-art.json", "inUse": true, "layers": ["base", "vest", "jersey", "hair", "hair-hat", "hardhat"]},
-    "female": {"master": "art-source/pip-f/pip-f-base.png", "out": "public/art/pip-f", "layout": "src/data/pip-f-art.json", "inUse": true, "layers": ["base", "vest", "hair"]}
+    "male": {"master": "art-source/pip/pip-base.png", "out": "public/art/pip", "layout": "src/data/pip-art.json", "inUse": true, "cut": "sources"},
+    "female": {"master": "art-source/pip-f/pip-f-base.png", "out": "public/art/pip-f", "layout": "src/data/pip-f-art.json", "inUse": true, "cut": "regions"}
   },
   "items": [
     {"id": "beanie", "name": "Beanie", "paintedName": "No hat", "category": "hat", "price": 0, "default": true, "aliases": ["none"], "art": {"male": {"layer": null}, "female": {"layer": null}}},
-    {"id": "vest-magenta", "name": "Magenta vest", "category": "outfit", "price": 0, "default": true, "art": {"male": {"layer": "vest", "source": "pip-vest-bald"}, "female": {"layer": "vest", "source": "pip-f-vest"}}},
+    {"id": "vest-magenta", "name": "Magenta vest", "category": "outfit", "price": 0, "default": true, "art": {"male": {"layer": "vest", "source": "pip-vest-bald"}, "female": {"layer": "vest", "source": "pip-f-vest", "region": {"y1": {"measure": "hemBottom", "source": "pip-f-vest", "columns": [450, 560], "rows": [566, 600], "expect": 580}}}}},
     {"id": "none", "name": "No sign", "category": "sign", "price": 0, "default": true, "art": {"male": {"layer": null}, "female": {"layer": null}}},
-    {"id": "hc-brown", "name": "Brown hair", "category": "haircolor", "price": 0, "default": true, "art": {"male": {"layer": "hair", "source": "pip-vest", "from": "pip-vest-bald"}, "female": {"layer": "hair", "source": "pip-f-bob", "from": "pip-f-base"}}},
+    {"id": "hc-brown", "name": "Brown hair", "category": "haircolor", "price": 0, "default": true, "art": {"male": {"layer": "hair", "source": "pip-vest", "from": "pip-vest-bald"}, "female": {"layer": "hair", "source": "pip-f-bob", "from": "pip-f-base", "region": {
+      "y1": {"measure": "lowestHair", "rows": [0, 330], "margin": 6, "expect": 257},
+      "guards": {"eye-left": [470, 165, 502, 186], "eye-right": [522, 165, 552, 186], "mouth": [492, 212, 530, 234], "ear-piece": {"box": [556, 169, 569, 199], "forbid": "teal"}},
+      "eyebrowBox": [475, 150, 560, 172]}}}},
     {"id": "hat-bandana", "name": "Bandana", "category": "hat", "price": 120, "shape": "bandana", "front": "bandana", "color": "#c0392b", "accent": "#f4f4f4", "reach": [17.5,21.5,81]},
     {"id": "hat-beret", "name": "Beret", "category": "hat", "price": 200, "shape": "beret", "front": "beret", "color": "#2b2d42", "accent": "#e63946", "reach": [20.5,17.5,81]},
     {"id": "hat-hardhat", "name": "Hard hat", "category": "hat", "price": 320, "shape": "hardhat", "front": "hardhat", "color": "#f2b705", "accent": "#c48f00", "art": {"male": {"layer": "hardhat", "source": "pip-hardhat", "hairUnder": "hair-hat"}}, "reach": [20.5,20.5,81]},
