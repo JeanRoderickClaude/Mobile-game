@@ -687,14 +687,20 @@ const PIP_STACK_DIFF = 8;
 // region and is cropped from its layers.
 function cfgFor(plan, manifest) {
   const regional = plan.cut === 'regions';
-  const regions = regional ? Object.fromEntries([...plan.outfits, plan.hair].filter((e) => e.region).map((e) => [e.layer, e.region])) : null;
+  const next = plan.set === 'next';
+  // The next set (art the game does not read yet, see shopSchema.ts): its outfits' regions are measurements the build asserts
+  // (`outfitRegions`), not boxes that clip a layer, because every outfit layer covers the union of all outfits' zones (one shared base).
+  const regions = regional ? Object.fromEntries([...(next ? [] : plan.outfits), plan.hair].filter((e) => e.region).map((e) => [e.layer, e.region])) : null;
+  const outfitRegions = next ? Object.fromEntries(plan.outfits.filter((o) => o.region).map((o) => [o.layer, o.region])) : null;
   // The bob is cut where it differs from the master and is hair-coloured (or lies outside the master's silhouette),
   // so the face, brows, eyes, mouth and ear piece, which the bob source repaints from the master, never enter the layer.
   const hair = regional
     ? { ...plan.hair, headRowsOnly: false, fill: false, grow: 0, hairLumaMax: PIP_F_HAIR_LUMA, halo: { reach: PIP_F_HALO_REACH, diff: PIP_F_HALO_DIFF } }
     : { ...plan.hair, headRowsOnly: true, fill: true, grow: PIP_HEAD_GROW };
   const stacks = [];
-  if (regional) {
+  if (next) {
+    // checked in cutPip's next-set block
+  } else if (regional) {
     // inside the layer regions: [label, layers, source, which region box]
     for (const o of plan.outfits) stacks.push([`base + ${o.layer}   (${o.layer} region)`, ['base', o.layer], o.source, o.layer]);
     stacks.push([`master + ${hair.layer} (${hair.layer} region)`, ['master', hair.layer], hair.source, hair.layer]);
@@ -707,10 +713,10 @@ function cfgFor(plan, manifest) {
   }
   const body = manifest.bodies[plan.body];
   return {
-    id: plan.tag, body: plan.body, dir: plan.dir, out: plan.out, master: plan.master, plan,
+    id: plan.tag + (next ? ' next' : ''), body: plan.body, dir: plan.dir, out: plan.out, master: plan.master, plan, next, baseName: plan.baseName, outfitRegions,
     outfits: plan.outfits, hair, hats: plan.hats,
     // the head/torso split must lie in rows no layer changes
-    splitPairs: [...plan.outfits.map((o) => [o.source, plan.master]), ...(hair.headRowsOnly ? [[hair.source, hair.from]] : []), ...plan.hats.map((h) => [h.source, plan.master])],
+    splitPairs: [...plan.outfits.map((o) => [o.source, plan.master]), ...(hair.headRowsOnly ? [[hair.source, hair.from]] : []), ...plan.hats.map((h) => [h.source, h.from ?? plan.master])],
     stacks, regions,
     extentFrom: regional ? 'layers' : 'sources',
     layoutFile: body.layout,
@@ -744,6 +750,11 @@ async function pip() {
   // The manifest and the sources it names are checked first; the layers and layout files are what this run writes.
   const manifest = checkShop(JSON.parse(readFileSync(resolve(ROOT, process.env.SHOP_MANIFEST ?? 'src/data/shop.json'), 'utf8')), new Set(listFiles('art-source')), { outputs: false });
   for (const id of BODY_IDS) await cutPip(cfgFor(pipPlan(manifest, id, (m) => { throw new Error(`shop.json, body "${id}": ${m}`); }), manifest), manifest);
+  // The next set: art the game does not read yet, cut after the main set and written on its own, wider crop (the layout's `next` block).
+  for (const id of BODY_IDS) {
+    const nextPlan = pipPlan(manifest, id, (m) => { throw new Error(`shop.json, body "${id}", next: ${m}`); }, 'next');
+    if (nextPlan.layers.length) await cutPip(cfgFor(nextPlan, manifest), manifest);
+  }
 
   // The list of every file written, then the checks against the manifest and the disk. A layer no item has any more is
   // removed from the body's output folder: the folder holds exactly what the list says.
@@ -763,15 +774,15 @@ async function pip() {
 }
 
 async function cutPip(cfg, manifest) {
-  const names = [cfg.master, ...cfg.outfits.map((o) => o.source), cfg.hair.source, cfg.hair.from, ...cfg.hats.map((h) => h.source)].filter(Boolean);
+  const names = [cfg.master, ...cfg.outfits.map((o) => o.source), cfg.hair.source, cfg.hair.from, ...cfg.hats.map((h) => h.source), ...cfg.hats.map((h) => h.from)].filter(Boolean);
   const sources = [...new Set(names)];
   const S = {};
-  for (const n of sources) S[n] = await loadPremultiplied(`${cfg.dir}/${n}.png`);
+  for (const n of sources) S[n] = await loadPremultiplied(`${n.includes('/') ? n : `${cfg.dir}/${n}`}.png`);
   const master = S[cfg.master];
   const base = master;
   const { w, h } = base;
   const usedBy = (n) => [...cfg.outfits, cfg.hair, ...cfg.hats].filter((e) => e.source === n || e.from === n).map((e) => `"${e.item}"`).join(', ') || 'the master';
-  for (const n of sources) if (S[n].w !== w || S[n].h !== h) throw new Error(`${cfg.dir}/${n}.png (item ${usedBy(n)}) is ${S[n].w}x${S[n].h}, not ${w}x${h} like ${cfg.master}`);
+  for (const n of sources) if (S[n].w !== w || S[n].h !== h) throw new Error(`${n.includes('/') ? n : `${cfg.dir}/${n}`}.png (item ${usedBy(n)}) is ${S[n].w}x${S[n].h}, not ${w}x${h} like ${cfg.master}`);
   const tag = cfg.id;
   const differs = (a, b, t) => (x, y, p) => pxDiff(S[a], S[b], p) > t;
   const head = (test) => (x, y, p) => y < PIP_SPLIT && test(x, y, p);
@@ -869,10 +880,14 @@ async function cutPip(cfg, manifest) {
   clip(hairMask, hs.layer);
   // Per hat: its mask, the brim's lowest opaque row in each column, and the hair that stays visible below the brim.
   const hatCuts = cfg.hats.map((hat) => {
-    const mask = grow(fillHoles(dropSpecks(maskWhere(w, h, head(differs(hat.source, cfg.master, PIP_DIFF))), w, h, PIP_SPECK), w, h), w, h, PIP_HEAD_GROW);
+    const mask = grow(fillHoles(dropSpecks(maskWhere(w, h, head(differs(hat.source, hat.from ?? cfg.master, PIP_DIFF))), w, h, PIP_SPECK), w, h), w, h, PIP_HEAD_GROW);
+    // A hat made on another body's master (the female Pip wears the hats drawn on the male master): the hat's whole region
+    // (filled holes and grown edge), minus the pixels the hat leaves as that master has them, so the other body's face
+    // (brow, forehead, ear) is never replaced by the male one.
+    if (hat.from) for (let p = 0; p < w * h; p++) if (mask[p] && pxDiff(S[hat.source], S[hat.from], p) <= PIP_HOLE_DIFF) mask[p] = 0;
     const brim = new Int32Array(w).fill(-1);
     for (let y = 0; y < PIP_SPLIT; y++) for (let x = 0; x < w; x++) if (mask[y * w + x] && S[hat.source].px[(y * w + x) * 4 + 3] >= 250) brim[x] = Math.max(brim[x], y);
-    const hairUnder = maskWhere(w, h, (x, y, p) => hairMask[p] && brim[x] >= 0 && y > brim[x] - PIP_BRIM_TUCK);
+    const hairUnder = hat.hair === 'under' ? null : maskWhere(w, h, (x, y, p) => hairMask[p] && brim[x] >= 0 && y > brim[x] - PIP_BRIM_TUCK);
     return { hat, mask, brim, hairUnder };
   });
 
@@ -880,16 +895,28 @@ async function cutPip(cfg, manifest) {
   for (const o of cfg.outfits) L[o.layer] = layerOf(S[o.source], cfg.regions ? maskWhere(w, h, (x, y, p) => zone[p] && inRegion(o.layer)(x, y)) : zone);
   L[hs.layer] = layerOf(S[hs.source], hairMask);
   for (const c of hatCuts) {
-    L[c.hat.hairUnder] = layerOf(S[hs.source], c.hairUnder);
+    if (c.hairUnder) L[c.hat.hairUnder] = layerOf(S[hs.source], c.hairUnder);
     L[c.hat.layer] = layerOf(S[c.hat.source], c.mask);
   }
 
-  for (const c of hatCuts) {
-    // Hair under a hat never shows above the hat: every kept hair pixel lies under an opaque hat pixel or below the brim.
-    let hairAbove = 0;
-    for (let p = 0; p < w * h; p++) if (c.hairUnder[p] && (p / w | 0) <= c.brim[p % w] && S[c.hat.source].px[p * 4 + 3] < 250) hairAbove++;
-    if (hairAbove) throw new Error(`${tag}: item "${c.hat.item}": ${hairAbove} hair pixels under the hat (layer ${c.hat.hairUnder}) are not covered by the brim`);
+  const hatChecks = [];
+  for (const c of hatCuts.filter((c) => c.hairUnder)) {
+    // Hair under a hat never shows above the hat: every kept hair pixel lies under an opaque hat pixel (alpha 250 and up)
+    // or below the brim. For the art the game draws a miss stops the build. For the next set (hats over the male hair and
+    // over the female bob, not yet worn in the game) a miss is reported with its numbers and the build goes on.
+    const hits = [];
+    let minAlpha = 255;
+    for (let p = 0; p < w * h; p++) {
+      if (!(c.hairUnder[p] && (p / w | 0) <= c.brim[p % w])) continue;
+      const a = S[c.hat.source].px[p * 4 + 3];
+      if (a >= 250) continue;
+      hits.push(`${p % w},${(p / w) | 0} (hat alpha ${Math.round(a)}, hair alpha ${Math.round(S[hs.source].px[p * 4 + 3])})`);
+      minAlpha = Math.min(minAlpha, a);
+    }
+    if (hits.length && !cfg.next) throw new Error(`${tag}: item "${c.hat.item}": ${hits.length} hair pixels under the hat (layer ${c.hat.hairUnder}) are not covered by the brim`);
+    hatChecks.push(`  ${c.hat.layer.padEnd(12)} hair above the brim: ${hits.length ? `FAIL, ${hits.length} kept hair pixels under a hat pixel with alpha under 250, lowest alpha ${Math.round(minAlpha)} (${(((255 - minAlpha) / 255) * 100).toFixed(0)}% of the hair shows): ${hits.slice(0, 6).join('; ')}` : '0 pixels, ok'}`);
   }
+  for (const line of hatChecks) report.push(`${tag}:${line}`);
   // No master pixel shows through an outfit: wherever the base layer is left inside the outfit region, every outfit
   // layer is at least as opaque as the base there and matches it.
   let peek = 0;
@@ -907,12 +934,14 @@ async function cutPip(cfg, manifest) {
       for (let p = 0; p < w * h; p++) if (L[layer].px[p * 4 + 3] > 0 && !inBox(box, p % w, (p / w) | 0)) out++;
       if (out) throw new Error(`${tag}: ${out} pixels of the ${layer} layer lie outside its region`);
     }
+    if (!cfg.next) {
     const full = stack(Object.keys(L).map((k) => L[k]));
     const lowestY1 = Math.max(...Object.values(regs).map((b) => b.y1));
     let below = 0, belowN = 0;
     for (let p = 0; p < w * h; p++) if (((p / w) | 0) > lowestY1) { belowN++; if (pxDiff(full, base, p) !== 0) below++; }
     if (below) throw new Error(`${tag}: ${below} pixels below y ${lowestY1} differ from ${cfg.master}`);
     report.push(`${tag}: below y ${lowestY1} the stacked figure equals ${cfg.master} exactly (${belowN} pixels checked, 0 differ)`);
+    }
     // Hair guards: the eyes, mouth and ear piece stay out of the hair layer.
     const hspec = cfg.regions[hs.layer] || {};
     const guardNotes = [];
@@ -953,7 +982,7 @@ async function cutPip(cfg, manifest) {
     // reported over the whole region and outside the guard boxes; the limit applies outside them.
     const guardBoxes = Object.values((cfg.regions[hs.layer] || {}).guards || {}).map((g) => (Array.isArray(g) ? g : g.box));
     const inGuard = (x, y) => guardBoxes.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
-    for (const [label, parts, src, regionLayer] of cfg.stacks) {
+    for (const [label, parts, src, regionLayer] of (cfg.next ? [] : cfg.stacks)) {
       const mask = maskWhere(w, h, (x, y) => inRegion(regionLayer)(x, y));
       const open = maskWhere(w, h, (x, y, p) => mask[p] && !(regionLayer === hs.layer && inGuard(x, y)));
       const st = stackShare(stack(parts.map((k) => (k === 'master' ? base : L[k]))), S[src], mask, PIP_STACK_DIFF);
@@ -961,16 +990,7 @@ async function cutPip(cfg, manifest) {
       report.push(`  ${label.padEnd(28)} vs ${src.padEnd(11)} whole region ${st.figure} figure pixels, ${st.over} differ by more than ${PIP_STACK_DIFF} (${st.percent.toFixed(3)}%); outside the guard boxes ${so.figure}, ${so.over} (${so.percent.toFixed(3)}%)`);
       if (so.percent > PIP_F_MAX_SHARE) throw new Error(`${tag}: ${label} differs from ${src} in ${so.percent.toFixed(3)}% of figure pixels outside the guard boxes, over ${PIP_F_MAX_SHARE}%`);
     }
-    if (process.env.PIP_DEBUG_DIR) {
-      mkdirSync(process.env.PIP_DEBUG_DIR, { recursive: true });
-      for (const [name, layer] of Object.entries(L)) {
-        const full = unpremultiply({ w, h, c: 4, px: Float32Array.from(layer.px) });
-        const raw = Buffer.alloc(w * h * 4);
-        for (let i = 0; i < raw.length; i++) raw[i] = Math.max(0, Math.min(255, Math.round(full.px[i])));
-        await sharp(raw, { raw: { width: w, height: h, channels: 4 } }).png().toFile(join(process.env.PIP_DEBUG_DIR, `${tag}-${name}.png`));
-      }
-    }
-  } else {
+  } else if (!cfg.next) {
     // Stacks against the sources, at full size.
     report.push(`${tag} stacks against the sources (source pixels):`);
     for (const [label, parts, src, srcLabel] of cfg.stacks) {
@@ -979,8 +999,110 @@ async function cutPip(cfg, manifest) {
     }
   }
 
+
+  // The next set (art the game does not read yet): per-outfit and per-hat checks and the report numbers.
+  if (cfg.next) {
+    const guardBoxes = cfg.regions ? Object.values((cfg.regions[hs.layer] || {}).guards || {}).map((g) => (Array.isArray(g) ? g : g.box)) : [];
+    const inGuard = (x, y) => guardBoxes.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
+    const openMask = maskWhere(w, h, (x, y) => !inGuard(x, y));
+    const rowsOf = (layer) => { let a = -1, b = -1, n = 0, n128 = 0; for (let p = 0; p < w * h; p++) { const al = layer.px[p * 4 + 3]; if (al > 0) n++; if (al > 128) n128++; if (al > PIP_VISIBLE) { const y = (p / w) | 0; if (a < 0 || y < a) a = y; if (y > b) b = y; } } return { a, b, n, n128 }; };
+    report.push(`${tag}: ${cfg.outfits.length} outfits, ${cfg.hats.length} hats (guard boxes: ${guardBoxes.length ? guardBoxes.length : 'none'})`);
+    // Outfits: each one's own region, measured from its source.
+    for (const o of cfg.outfits) {
+      const raw = differs(o.source, cfg.master, PIP_DIFF);
+      const headRaw = maskWhere(w, h, head(raw));
+      const headBig = dropSpecks(headRaw, w, h, PIP_SPECK);
+      if (maskCount(headBig)) throw new Error(`${tag}: item "${o.item}": ${maskCount(headBig)} outfit pixels (in parts of at least ${PIP_SPECK}) above the head and torso split at y ${PIP_SPLIT}`);
+      const own = dropSpecks(maskWhere(w, h, torso(raw)), w, h, PIP_SPECK);
+      let first = -1, last = -1;
+      for (let p = 0; p < w * h; p++) if (own[p]) { const y = (p / w) | 0; if (first < 0 || y < first) first = y; if (y > last) last = y; }
+      const spec = cfg.outfitRegions[o.layer];
+      const y1spec = spec && spec.y1;
+      if (y1spec && typeof y1spec === 'object') {
+        if (Math.abs(last - y1spec.expect) > 1) throw new Error(`${tag}: item "${o.item}": ${o.layer} region.y1: measured lowest differing row ${last}, expected ${y1spec.expect}`);
+      }
+      const y1 = last + (y1spec && typeof y1spec === 'object' ? y1spec.margin ?? PIP_ZONE_GROW : PIP_ZONE_GROW);
+      const rawBelow = maskWhere(w, h, (x, y, p) => y > y1 && raw(x, y, p));
+      const bigBelow = dropSpecks(rawBelow, w, h, PIP_SPECK);
+      if (maskCount(bigBelow)) throw new Error(`${tag}: item "${o.item}": ${maskCount(bigBelow)} pixels below its region (y ${y1}) differ from ${cfg.master}`);
+      report.push(`  outfit ${o.layer.padEnd(10)} differs from ${cfg.master} on rows ${first}..${last} (specks under ${PIP_SPECK} px dropped; region y1 ${y1} = ${last} + ${y1 - last}); above y ${PIP_SPLIT}: ${maskCount(headBig)} px in parts of ${PIP_SPECK}+, ${maskCount(headRaw)} px in all (specks); below y ${y1}: ${maskCount(bigBelow)} px in parts of ${PIP_SPECK}+, ${maskCount(rawBelow)} px in all (specks)`);
+    }
+    // Stacks against the sources: base + outfit against the outfit's source (the whole figure), hat over the master against the hat's source.
+    const stackGate = (label, parts, src, region, gate) => {
+      const img = stack(parts);
+      const whole = stackShare(img, S[src], region, PIP_STACK_DIFF);
+      const open = stackShare(img, S[src], region ? maskWhere(w, h, (x, y, p) => region[p] && openMask[p]) : openMask, PIP_STACK_DIFF);
+      report.push(`  ${label.padEnd(30)} vs ${src.padEnd(15)} ${region ? 'in its region' : 'whole figure'}: ${whole.figure} figure pixels, ${whole.over} differ by more than ${PIP_STACK_DIFF} (${whole.percent.toFixed(3)}%); outside the guard boxes ${open.figure}, ${open.over} (${open.percent.toFixed(3)}%)${gate && open.percent > PIP_F_MAX_SHARE ? (gate === 'report' ? '  FAIL (reported, not fatal: a hat made on the male master sits over the female face)' : '  FAIL') : ''}`);
+      if (gate === true && open.percent > PIP_F_MAX_SHARE) throw new Error(`${tag}: ${label} differs from ${src} in ${open.percent.toFixed(3)}% of figure pixels outside the guard boxes, over ${PIP_F_MAX_SHARE}%`);
+    };
+    // The female stacks are gated (PIP_F_MAX_SHARE outside the guard boxes). The male sources carry more of the edits' faint noise
+    // (base + vest against pip-vest-bald is 1.40% over 8), as before they are reported, not gated.
+    const gated = cfg.body === 'female';
+    for (const o of cfg.outfits) { stackGate(`${cfg.baseName} + ${o.layer}`, [L.base, L[o.layer]], o.source, null, gated); report.push(`    over 2 / 8 / 24: ${stackReport(stack([L.base, L[o.layer]]), S[o.source])}`); }
+    for (const c of hatCuts) {
+      const hatRegion = c.mask;
+      const fromOther = !!c.hat.from; // a hat made on another body's master: only its own region is comparable
+      stackGate(`master + ${c.hat.layer}`, [base, L[c.hat.layer]], c.hat.source, fromOther ? hatRegion : null, gated && fromOther ? 'report' : false);
+      if (!fromOther) stackGate(`master + ${c.hat.layer} (hat region)`, [base, L[c.hat.layer]], c.hat.source, hatRegion, false);
+      // the hair under this hat
+      const hatTop = (() => { for (let p = 0; p < w * h; p++) if (L[c.hat.layer].px[p * 4 + 3] > 20) return (p / w) | 0; return -1; })();
+      const hairTotal = maskCount(maskWhere(w, h, (x, y, p) => L[hs.layer].px[p * 4 + 3] > 0));
+      let covered = 0, visibleInHat = 0, above = 0;
+      for (let p = 0; p < w * h; p++) {
+        if (L[hs.layer].px[p * 4 + 3] <= 0) continue;
+        if (((p / w) | 0) < hatTop) above++;
+        else if (L[c.hat.layer].px[p * 4 + 3] >= 250) covered++;
+        else if (c.mask[p]) visibleInHat++;
+      }
+      if (c.hat.hair === 'hidden') {
+        const kept = maskCount(maskWhere(w, h, (x, y, p) => L[c.hat.hairUnder].px[p * 4 + 3] > 0));
+        report.push(`  ${c.hat.layer.padEnd(12)} hair hidden: layer ${c.hat.hairUnder} keeps ${kept} of ${hairTotal} hair pixels below the brim (the rest is under the hat); 0 kept pixels above the brim uncovered`);
+      } else {
+        report.push(`  ${c.hat.layer.padEnd(12)} hair under: all ${hairTotal} hair pixels stay below the hat layer; ${covered} lie under opaque hat pixels, ${visibleInHat} show through a gap inside the hat's outline, ${above} lie above the hat's top (y ${hatTop}) and ${hairTotal - covered - visibleInHat - above} outside its outline`);
+      }
+      // ears: hat pixels over the guard boxes (the female ear piece, eyes) and over the master's ear rows
+      for (const [name, g] of Object.entries((cfg.regions && cfg.regions[hs.layer] && cfg.regions[hs.layer].guards) || {})) {
+        const [gx0, gy0, gx1, gy1] = Array.isArray(g) ? g : g.box;
+        let n = 0;
+        for (let y = gy0; y <= gy1; y++) for (let x = gx0; x <= gx1; x++) if (L[c.hat.layer].px[(y * w + x) * 4 + 3] > 128) n++;
+        if (n) report.push(`  ${c.hat.layer.padEnd(12)} covers ${n} opaque px of the ${name} box ${gx0},${gy0}..${gx1},${gy1}`);
+      }
+    }
+    // Skin-coloured pixels the outfit layers carry (a later skin-tone recolour must reach them): chromaticity close to the master's skin.
+    const skin = (layer, p) => {
+      const a = layer.px[p * 4 + 3];
+      if (a <= 128) return false;
+      const r = (layer.px[p * 4] * 255) / a, g = (layer.px[p * 4 + 1] * 255) / a, b = (layer.px[p * 4 + 2] * 255) / a;
+      const sum = r + g + b;
+      return sum > 0 && r > g && g > b && 0.2126 * r + 0.7152 * g + 0.0722 * b >= 110 && Math.abs(r / sum - 0.415) < 0.03 && Math.abs(g / sum - 0.325) < 0.025;
+    };
+    for (const o of cfg.outfits) {
+      // the layer carries the source over the union of every outfit's zone; "own" is the zone of this outfit's own differences
+      const own = grow(fillHoles(dropSpecks(maskWhere(w, h, torso(differs(o.source, cfg.master, PIP_DIFF))), w, h, PIP_SPECK), w, h), w, h, PIP_ZONE_GROW);
+      let neck = 0, hands = 0, ownNeck = 0, ownHands = 0;
+      for (let p = 0; p < w * h; p++) if (skin(L[o.layer], p)) { const top = ((p / w) | 0) < 290; if (top) neck++; else hands++; if (own[p]) { if (top) ownNeck++; else ownHands++; } }
+      report.push(`  skin-coloured pixels in ${o.layer.padEnd(10)}: ${neck + hands} in the layer (rows under 290, neck and chin: ${neck}; rows 290 and down, hands and arms: ${hands}); inside this outfit's own zone ${ownNeck + ownHands} (neck and chin ${ownNeck}, hands and arms ${ownHands})`);
+    }
+    if (process.env.PIP_DEBUG_DIR) {
+      mkdirSync(process.env.PIP_DEBUG_DIR, { recursive: true });
+      for (const [name, layer] of Object.entries(L)) {
+        const full = unpremultiply({ w, h, c: 4, px: Float32Array.from(layer.px) });
+        const raw = Buffer.alloc(w * h * 4);
+        for (let i = 0; i < raw.length; i++) raw[i] = Math.max(0, Math.min(255, Math.round(full.px[i])));
+        await sharp(raw, { raw: { width: w, height: h, channels: 4 } }).png().toFile(join(process.env.PIP_DEBUG_DIR, `${cfg.plan.tag}-${name === 'base' ? cfg.baseName : name}.png`));
+      }
+    }
+    // the per-layer numbers
+    for (const [name, layer] of Object.entries(L)) {
+      const r = rowsOf(layer);
+      const top20 = (() => { for (let p = 0; p < w * h; p++) if (layer.px[p * 4 + 3] > 20) return (p / w) | 0; return -1; })();
+      cfg.layerStats = cfg.layerStats ?? {};
+      cfg.layerStats[name === 'base' ? cfg.baseName : name] = { ...r, top20 };
+    }
+  }
+
   // Size against the male Pip (the female master only): height, head width, foot line. Warn, never rescale.
-  if (cfg.body !== 'male') {
+  if (cfg.body !== 'male' && !cfg.next) {
     const maleMaster = manifest.bodies.male.master.replace(/^art-source\//, '');
     const male = await loadPremultiplied(maleMaster);
     const m = figureMeasure(male), f = figureMeasure(master);
@@ -999,9 +1121,10 @@ async function cutPip(cfg, manifest) {
     report.push(`  bbox male x ${m.x0}..${m.x1} y ${m.top}..${m.soleY - 1}, female x ${f.x0}..${f.x1} y ${f.top}..${f.soleY - 1}; at alpha above 16 female y ${f.top16}..${f.sole16 - 1}`);
   }
 
+  if (cfg.baseName !== 'base') { L[cfg.baseName] = L.base; delete L.base; }
   // One crop for every layer: the union of every source's (variants that cut layers: every layer's) visible pixels
   // (alpha above PIP_VISIBLE), padded.
-  const extent = cfg.extentFrom === 'layers' ? Object.values(L) : sources.map((n) => S[n]);
+  const extent = cfg.extentFrom === 'layers' || cfg.next ? Object.values(L) : sources.map((n) => S[n]);
   let x0 = w, x1 = 0, y0 = h, y1 = 0, soleY = 0, bx0 = w, bx1 = 0, hairTop = h;
   for (const im of extent) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const a = im.px[(y * w + x) * 4 + 3];
@@ -1023,11 +1146,17 @@ async function cutPip(cfg, manifest) {
       const out = unpremultiply(resize(crop(layer, x0, y0, cw, ch), ow, oh));
       const bytes = await save(out, rel, { lossless: true, effort: 6, exact: false });
       report.push(`${rel.padEnd(25)} ${ow}x${oh}  ${(bytes / 1024).toFixed(1).padStart(6)} KB  crop ${cw}x${ch} at ${x0},${y0}; ${ratio}`);
+      if (cfg.next && res === 1) {
+        const st = cfg.layerStats[name];
+        report.push(`  ${name.padEnd(12)} figure pixels ${st.n} with alpha above 0, ${st.n128} above 128; first row ${st.a}, last row ${st.b} (alpha above ${PIP_VISIBLE}); topmost row at alpha above 20: ${st.top20}`);
+      }
     }
   }
   const outPath = manifest.bodies[cfg.body].out;
   for (const layer of cfg.plan.layers) if (!L[layer]) throw new Error(`${tag}: layer "${layer}" was not cut`);
-  pipWritten[cfg.body] = { out: outPath, layout: cfg.layoutFile, layers: cfg.plan.layers.map((layer) => ({ layer, item: cfg.plan.itemOf.get(layer), files: layerFiles(outPath, layer) })) };
+  const written = cfg.plan.layers.map((layer) => ({ layer, item: cfg.plan.itemOf.get(layer), ...(cfg.next ? { set: 'next' } : {}), files: layerFiles(outPath, layer) }));
+  if (cfg.next) pipWritten[cfg.body].layers.push(...written);
+  else pipWritten[cfg.body] = { out: outPath, layout: cfg.layoutFile, layers: written };
   // Every opaque pixel of any look, in units from the anchor: what the dialogue stage needs to keep figures apart.
   let rx0 = w, rx1 = 0;
   for (const im of extent) for (let p = 0; p < w * h; p++) if (im.px[p * 4 + 3] > 128) { rx0 = Math.min(rx0, p % w); rx1 = Math.max(rx1, (p % w) + 1); }
@@ -1041,8 +1170,16 @@ async function cutPip(cfg, manifest) {
     originY: r2((soleY - y0) / ch * 10000) / 10000,
     reach: { left: r2((anchorX - rx0) / PIP_PX_PER_UNIT), right: r2((rx1 - anchorX) / PIP_PX_PER_UNIT), top: r2((soleY - hairTop) / PIP_PX_PER_UNIT) },
   };
-  writeFileSync(join(ROOT, cfg.layoutFile), JSON.stringify(layout, null, 2) + '\n');
-  report.push(`src/data/${cfg.layoutFile.replace(/^src\/data\//, '').padEnd(14)} ${layout.width} x ${layout.height} units, origin ${layout.originX}, ${layout.originY}, reach left ${layout.reach.left} right ${layout.reach.right} top ${layout.reach.top}`);
+  if (cfg.next) {
+    // the next set's crop goes into the body's layout file under `next`; every other field stays as the main set wrote it
+    const file = JSON.parse(readFileSync(join(ROOT, cfg.layoutFile), 'utf8'));
+    const { note, pxPerUnit, ...crop } = layout;
+    void note; void pxPerUnit;
+    for (const k of ['originX', 'originY']) crop[k] = Number(crop[k].toFixed(6));
+    file.next = { note: 'The art the game does not read yet (items\' "next" in src/data/shop.json): these layers share this wider crop, not the one above. Written by npm run art.', ...crop, layers: cfg.plan.layers };
+    writeFileSync(join(ROOT, cfg.layoutFile), JSON.stringify(file, null, 2) + '\n');
+  } else writeFileSync(join(ROOT, cfg.layoutFile), JSON.stringify(layout, null, 2) + '\n');
+  report.push(`src/data/${cfg.layoutFile.replace(/^src\/data\//, '').padEnd(14)}${cfg.next ? ' next' : ''} ${layout.width} x ${layout.height} units, origin ${layout.originX}, ${layout.originY}, reach left ${layout.reach.left} right ${layout.reach.right} top ${layout.reach.top}`);
 }
 
 const maskCount = (m) => { let n = 0; for (const v of m) if (v) n++; return n; };
