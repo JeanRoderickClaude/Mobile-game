@@ -10,7 +10,7 @@ import { INK, inkify } from './ink';
 export type TeunMode = 'follow' | 'wait';
 
 /** Teun's own look: a navy hoodie and bare curly orange hair, so he cannot be mistaken for a crowd member or for Pip. */
-const TEUN_LOOK: PlayerLook = { body: 'medium', outfit: 'hoodie-navy', hat: 'none', sign: 'none', hair: 'curly', hairColor: 'orange' };
+const TEUN_LOOK: PlayerLook = { gender: 'male', body: 'medium', outfit: 'hoodie-navy', hat: 'none', sign: 'none', hair: 'curly', hairColor: 'orange' };
 
 /** One 0xcdcdcd step of night brightness, applied to colours drawn in code (images take a tint instead). */
 function dim(color: number, night: boolean): number {

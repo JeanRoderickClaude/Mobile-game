@@ -4,7 +4,8 @@ import { addFigure, type Figure, type Pose } from '../systems/motion';
 import { BODIES, DEFAULT_LOOK, FRONT, HAIR_COLORS, HAIRSTYLES, HATS, OUTFITS, SIGNS, type PlayerLook } from './cosmetics';
 import { INK, inkify } from './ink';
 import { bakeRes } from '../systems/renderScale';
-import { PIP_ART, paintedPipLayers, paintedPipReady, pipKey } from './paintedPip';
+import { frontLook, paintedPipLayers, paintedPipReady, pipArt, pipKey } from './paintedPip';
+import { DEFAULTS, availableFor, type ItemCategory } from '../data/items';
 import { castArtOf, castFigure, paintedCastKey } from './paintedCast';
 
 /**
@@ -90,10 +91,13 @@ export class Character extends Phaser.GameObjects.Container implements Figure {
   private painted = false;
   /** A painted cast picture is shown (front view with `cast`); the look never changes it. */
   private castPainted = false;
+  /** Front view with `pip`: this is the player's Pip, so a female look shows the slot's default for any item her art lacks (frontLook). */
+  private isPip = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number, look: PlayerLook = DEFAULT_LOOK, options: CharacterOptions = {}) {
     super(scene, x, y);
-    this.look = { ...look };
+    this.isPip = !!options.pip && options.view === 'front';
+    this.look = this.isPip ? { ...frontLook(look) } : { ...look };
     this.front = options.view === 'front';
     this.animated = !!options.animated && !this.front;
     if (options.marker && !this.front && this.animated) {
@@ -128,11 +132,12 @@ export class Character extends Phaser.GameObjects.Container implements Figure {
     this.redrawHat();
     if (this.front) {
       this.add([this.signLayer, this.bodyLayer, this.outfitLayer, this.hairBackLayer, this.headLayer, this.hairLayer, this.hatLayer]);
-      if (options.pip && paintedPipReady(scene.textures)) {
+      if (options.pip && paintedPipReady(scene.textures, this.look.gender)) {
+        const art = pipArt(this.look.gender);
         this.pipImages = [0, 1, 2, 3].map(() =>
-          new Phaser.GameObjects.Image(scene, 0, 0, pipKey('base'))
-            .setOrigin(PIP_ART.originX, PIP_ART.originY)
-            .setDisplaySize(PIP_ART.width, PIP_ART.height),
+          new Phaser.GameObjects.Image(scene, 0, 0, pipKey('base', this.look.gender))
+            .setOrigin(art.originX, art.originY)
+            .setDisplaySize(art.width, art.height),
         );
         this.add(this.pipImages);
         this.updatePainted();
@@ -240,20 +245,25 @@ export class Character extends Phaser.GameObjects.Container implements Figure {
     return this;
   }
 
+  /** The id a slot shows: the front-view female Pip shows the slot's default for an item her art lacks. */
+  private shown(category: ItemCategory, id: string): string {
+    return this.isPip && this.look.gender === 'female' && !availableFor(id, 'female') ? DEFAULTS[category].id : id;
+  }
+
   setOutfit(id: PlayerLook['outfit']): this {
-    this.look.outfit = id;
+    this.look.outfit = this.shown('outfit', id);
     this.redrawOutfit();
     return this;
   }
 
   setHat(id: PlayerLook['hat']): this {
-    this.look.hat = id;
+    this.look.hat = this.shown('hat', id);
     this.redrawHat();
     return this;
   }
 
   setSign(id: PlayerLook['sign']): this {
-    this.look.sign = id;
+    this.look.sign = this.shown('sign', id);
     this.redrawSign();
     return this;
   }
@@ -265,7 +275,7 @@ export class Character extends Phaser.GameObjects.Container implements Figure {
   }
 
   setHairColor(id: PlayerLook['hairColor']): this {
-    this.look.hairColor = id;
+    this.look.hairColor = this.shown('haircolor', id);
     this.redrawHair();
     return this;
   }
@@ -390,11 +400,12 @@ export class Character extends Phaser.GameObjects.Container implements Figure {
     }
     if (!this.pipImages.length) return;
     const layers = paintedPipLayers(this.look);
+    const art = pipArt(this.look.gender);
     this.painted = layers !== null;
     this.pipImages.forEach((img, i) => {
       const layer = layers?.[i];
       img.setVisible(!!layer);
-      if (layer) img.setTexture(pipKey(layer)).setDisplaySize(PIP_ART.width, PIP_ART.height);
+      if (layer) img.setTexture(pipKey(layer, this.look.gender)).setDisplaySize(art.width, art.height);
     });
     for (const g of [this.signLayer, this.bodyLayer, this.outfitLayer, this.hairBackLayer, this.headLayer, this.hairLayer, this.hatLayer]) g.setVisible(!this.painted);
   }

@@ -2,7 +2,7 @@
   "note": "The shop manifest: bodies and every item, defaults included. Read by src/data/items.ts. An item with no \"art\" entry for a body is unavailable for that body; \"layer\": null means available and drawn with no layer of its own. Checked at startup (src/data/shopSchema.ts) and in npm run build (tools/check-shop.mjs).",
   "bodies": {
     "male": {"master": "art-source/pip/pip-base.png", "out": "public/art/pip", "layout": "src/data/pip-art.json", "inUse": true, "layers": ["base", "vest", "jersey", "hair", "hair-hat", "hardhat"]},
-    "female": {"master": "art-source/pip-f/pip-f-base.png", "out": "public/art/pip-f", "layout": "src/data/pip-f-art.json", "inUse": false, "layers": ["base", "vest", "hair"]}
+    "female": {"master": "art-source/pip-f/pip-f-base.png", "out": "public/art/pip-f", "layout": "src/data/pip-f-art.json", "inUse": true, "layers": ["base", "vest", "hair"]}
   },
   "items": [
     {"id": "beanie", "name": "Beanie", "paintedName": "No hat", "category": "hat", "price": 0, "default": true, "aliases": ["none"], "art": {"male": {"layer": null}, "female": {"layer": null}}},

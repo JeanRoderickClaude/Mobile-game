@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEFAULTS, ITEMS, type ItemCategory, type ShopItem } from '../data/items';
+import { DEFAULTS, ITEMS, type BodyId, type ItemCategory, type ShopItem } from '../data/items';
 
 type G = Phaser.GameObjects.Graphics;
 
@@ -380,6 +380,8 @@ export const PROTESTOR_HAIRSTYLES = Object.keys(HAIRSTYLES).filter((id) => id !=
 export const PROTESTOR_HAIR_COLORS = ['black', 'brown', 'blonde', 'ginger', 'white', 'red', 'pink', 'teal', 'lime', 'violet', 'orange', 'blue'];
 
 export interface PlayerLook {
+  /** Which Pip this is: the painted body (shop.json "bodies"). Not the skin tone, that is `body`. Only Pip's look reads it. */
+  gender: BodyId;
   body: keyof typeof BODIES;
   outfit: keyof typeof OUTFITS;
   hat: keyof typeof HATS;
@@ -388,7 +390,15 @@ export interface PlayerLook {
   hairColor: keyof typeof HAIR_COLORS;
 }
 
-export const DEFAULT_LOOK: PlayerLook = { body: 'light', outfit: DEFAULTS.outfit.id, hat: DEFAULTS.hat.id, sign: DEFAULTS.sign.id, hair: 'spiky', hairColor: DEFAULTS.haircolor.id };
+/** The hairstyle Pip wears per body: the hair follows the body (the painted hair layers are spiky for him, a bob for her). */
+export const PIP_HAIRSTYLE: Record<BodyId, keyof typeof HAIRSTYLES> = { male: 'spiky', female: 'bob' };
+
+export const DEFAULT_LOOK: PlayerLook = { gender: 'male', body: 'light', outfit: DEFAULTS.outfit.id, hat: DEFAULTS.hat.id, sign: DEFAULTS.sign.id, hair: 'spiky', hairColor: DEFAULTS.haircolor.id };
+
+/** The default look of a Pip body: the default items and the body's hairstyle. */
+export function defaultLook(gender: BodyId): PlayerLook {
+  return { ...DEFAULT_LOOK, gender, hair: PIP_HAIRSTYLE[gender] };
+}
 
 /** The key of PlayerLook that a shop category sets. */
 export const LOOK_KEY: Record<ItemCategory, keyof PlayerLook> = { hat: 'hat', outfit: 'outfit', sign: 'sign', haircolor: 'hairColor' };
@@ -413,6 +423,7 @@ function makeLookPool(): PlayerLook[] {
   const bodies = Object.keys(BODIES);
   const hats = PROTESTOR_HATS.filter((id) => id !== 'none');
   return Array.from({ length: LOOK_POOL_SIZE }, () => ({
+    gender: 'male' as const,
     body: pick(bodies),
     outfit: pick(PROTESTOR_OUTFITS),
     // Most go bare-headed so the hair shows.
@@ -570,6 +581,7 @@ Object.assign(OUTFITS, CAST_OUTFITS);
 /** A commuter in a gray suit, with plain hair in a natural colour or a gray beanie. */
 export function commuterLook(): PlayerLook {
   return {
+    gender: 'male',
     body: Phaser.Utils.Array.GetRandom(Object.keys(BODIES)),
     outfit: 'gray-suit',
     hat: Phaser.Utils.Array.GetRandom(['none', 'none', 'beanie-grey']),

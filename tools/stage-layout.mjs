@@ -4,7 +4,13 @@
 // story flags (stagePairs in src/story/stageFit.ts, the rule DialogueScene's fitScale uses), with each character's
 // reach as the game measures it: a painted picture's (src/data/pip-art.json, src/data/cast-art.json; Tom's drum
 // counts), else the drawn look's (FRONT_REACH, whose shop-item entries come from src/data/shop.json). Pip is measured
-// in the default look.
+// in the default look. Each Pip body's reach is read from its layout file named in src/data/shop.json ("bodies":
+// src/data/pip-art.json for him, src/data/pip-f-art.json for her). `--pip max` (the default) spreads the cast with
+// the larger of the two reaches in each direction, so one set of x positions fits both Pips; `--pip male` and
+// `--pip female` use that one body's reach. Whatever positions are written, the tool also reports each Pip against the
+// positions as they stand in the scene files (the "male" and "female" columns: the size the game picks for him and
+// for her, the narrowest gap between two characters who stand together and the narrowest margin to a screen side, in
+// pixels at that size).
 //
 // Then it picks the scene's size: the largest of STAGE_SIZES (stageFit.ts, times the old 2.7) at which the cast fits with the stage's
 // rules (no two characters who can stand together closer than NEIGHBOUR_GAP even with the speaker's step forward, none
@@ -25,6 +31,8 @@ import { createServer } from 'vite';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const write = process.argv.includes('--write');
+const pipArg = process.argv.includes('--pip') ? process.argv[process.argv.indexOf('--pip') + 1] : 'max';
+if (!['max', 'male', 'female'].includes(pipArg)) throw new Error('--pip takes max, male or female');
 const FLAGS = ['vanTagged', 'helpedRuby', 'gaveNames'];
 
 const server = await createServer({ root, logLevel: 'error', server: { port: 5198, strictPort: false, host: '127.0.0.1' } });
@@ -35,13 +43,18 @@ let data;
 try {
   const page = await browser.newPage();
   await page.goto(url);
-  data = await page.evaluate(async (FLAGS) => {
+  data = await page.evaluate(async ([FLAGS, pipArg]) => {
     const base = '/Mobile-game/src/';
     const story = await import(base + 'story/story.ts');
     const fit = await import(base + 'story/stageFit.ts');
     const cos = await import(base + 'entities/cosmetics.ts');
     const cast = await import(base + 'entities/paintedCast.ts');
-    const pipArt = (await import(base + 'data/pip-art.json')).default;
+    // Each body's reach, from the layout file the manifest names for it.
+    const shop = (await import(base + 'data/shop.json')).default;
+    const bodyReach = {};
+    for (const [id, body] of Object.entries(shop.bodies)) bodyReach[id] = (await import(base + body.layout.replace(/^src\//, ''))).default.reach;
+    const widest = (a, b) => ({ left: Math.max(a.left, b.left), right: Math.max(a.right, b.right), top: Math.max(a.top, b.top) });
+    const pipReach = pipArg === 'max' ? widest(bodyReach.male, bodyReach.female) : bodyReach[pipArg];
     const drawn = (look) => {
       let [left, right, top] = cos.FRONT_REACH.body;
       for (const part of [look.outfit, look.hat, look.sign, look.hair]) {
@@ -67,17 +80,17 @@ try {
       for (const p of d.cast) {
         const look = p.id === story.PLAYER_CAST_ID ? cos.DEFAULT_LOOK : story.castLook(p.id);
         const art = cast.castArtOf(p.id);
-        reach[p.id] = p.id === story.PLAYER_CAST_ID ? pipArt.reach : art ? cast.castFigure(art).reach : drawn(look);
+        reach[p.id] = p.id === story.PLAYER_CAST_ID ? pipReach : art ? cast.castFigure(art).reach : drawn(look);
         old[p.id] = drawn(look);
       }
       const walkers = [...new Set(d.lines.flatMap((l) => [...(l.enter ?? []), ...(l.exit ?? [])]))];
-      scenes[id] = { cast: d.cast.map((p) => ({ id: p.id, x: p.x })), pairs: [...pairs], seen: [...seen], walkers, reach, old };
+      scenes[id] = { cast: d.cast.map((p) => ({ id: p.id, x: p.x })), pairs: [...pairs], seen: [...seen], walkers, reach, old, pipOf: Object.fromEntries(Object.entries(bodyReach).map(([g, r]) => [g, { ...reach, [story.PLAYER_CAST_ID]: r }])) };
     }
     return {
       scenes,
       rules: { base: fit.BASE_SCALE, gap: fit.NEIGHBOUR_GAP, edge: fit.EDGE_GAP, step: fit.STEP_SCALE, floor: fit.FLOOR_Y, forward: fit.STEP_FORWARD, skip: fit.SKIP_BOX, skipClear: fit.SKIP_CLEAR, sizes: fit.STAGE_SIZES },
     };
-  }, FLAGS);
+  }, [FLAGS, pipArg]);
 } finally {
   await browser.close();
   await server.close();
@@ -139,6 +152,22 @@ function fitted(sc, reach, x) {
   return R.sizes.find((size) => size <= k + 1e-9) ?? k;
 }
 
+/**
+ * The tightest spacing at the given positions and scale: the smallest gap between two characters who can stand together
+ * beyond what the rules ask for (the neighbour gap, either speaking), and the smallest margin between a character
+ * and a screen side (speaker's growth counted). Negative means touching or off screen.
+ */
+function clearance(sc, reach, x, s) {
+  let gap = Infinity, edge = Infinity;
+  for (const p of sc.pairs) {
+    const [a, b] = p.split('|');
+    const [l, r] = x[a] <= x[b] ? [a, b] : [b, a];
+    gap = Math.min(gap, x[r] - x[l] - need(reach[l], reach[r], s));
+  }
+  for (const id of sc.seen) edge = Math.min(edge, x[id] - reach[id].left * R.step * s, W - x[id] - reach[id].right * R.step * s);
+  return { gap, edge };
+}
+
 const prepared = Object.entries(data.scenes).sort().map(([id, sc]) => {
   // The order as written; characters at the same x (they never stand together) keep their file order.
   const order = sc.cast.map((c, i) => ({ ...c, i })).sort((a, b) => a.x - b.x || a.i - b.i).map((c) => c.id);
@@ -168,7 +197,13 @@ for (const { id, sc, order, bounds, pairs, max } of prepared) {
   const x = Object.fromEntries(order.map((c) => [c, Math.round((left[c] + right[c]) / 2)]));
   for (const c of sc.seen) if (underSkip(sc.reach[c], x[c], s)) throw new Error(`${id}: ${c}'s head reaches the Skip button`);
   const game = fitted(sc, sc.reach, x), old = fitted(sc, sc.old, x);
-  rows.push({ id, size, max, game, old, x, before: Object.fromEntries(sc.cast.map((c) => [c.id, c.x])) });
+  // Each Pip against the positions now in the scene files: the size the game picks and the room it leaves.
+  const files = Object.fromEntries(sc.cast.map((c) => [c.id, c.x]));
+  const perPip = Object.fromEntries(Object.entries(sc.pipOf).map(([g, reach]) => {
+    const k = fitted(sc, reach, files);
+    return [g, { size: k, ...clearance(sc, reach, files, R.base * k) }];
+  }));
+  rows.push({ id, size, max, game, old, x, perPip, before: files });
   if (write) {
     const file = join(root, 'src/story/dialogue', `${id}.json`);
     let text = readFileSync(file, 'utf8');
@@ -181,10 +216,15 @@ for (const { id, sc, order, bounds, pairs, max } of prepared) {
   }
 }
 
-console.log('scene                  fits  size  game  ?art=old  positions (before -> after)');
+console.log(`Pip's reach in the spacing: ${pipArg}`);
+console.log('scene                  fits  size  game  ?art=old  male (size gap edge)  female (size gap edge)  positions (before -> after)');
+const px = (v) => (Number.isFinite(v) ? v.toFixed(1) : '-');
 for (const r of rows) {
   const pos = Object.keys(r.x).map((c) => `${c} ${r.before[c]}->${r.x[c]}`).join(', ');
-  console.log(`${r.id.padEnd(22)} ${r.max.toFixed(2)}  ${r.size.toFixed(2)}  ${r.game.toFixed(2)}  ${r.old.toFixed(2)}      ${pos}`);
+  const pip = ['male', 'female'].map((g) => `${r.perPip[g].size.toFixed(2)} ${px(r.perPip[g].gap).padStart(5)} ${px(r.perPip[g].edge).padStart(5)}`).join('   ');
+  console.log(`${r.id.padEnd(22)} ${r.max.toFixed(2)}  ${r.size.toFixed(2)}  ${r.game.toFixed(2)}  ${r.old.toFixed(2)}      ${pip}   ${pos}`);
 }
+const worst = (g, k) => Math.min(...rows.map((r) => r.perPip[g][k]));
+console.log(`\nAt the positions in the scene files: male smallest gap ${px(worst('male', 'gap'))} px, smallest edge margin ${px(worst('male', 'edge'))} px; female smallest gap ${px(worst('female', 'gap'))} px, smallest edge margin ${px(worst('female', 'edge'))} px (below 0: touching or off screen)`);
 const sizes = [...new Set(rows.map((r) => r.size))].sort().reverse();
 console.log(`\nSizes used: ${sizes.map((k) => `${k.toFixed(2)} (${rows.filter((r) => r.size === k).length} scenes)`).join(', ')}${write ? '' : '\nDry run: pass --write to update the scene files.'}`);

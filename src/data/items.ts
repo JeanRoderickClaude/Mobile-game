@@ -29,6 +29,15 @@ export const DEFAULTS = Object.fromEntries(CATEGORIES.map((c) => [c, ALL_ITEMS.f
 /** The items for sale. */
 export const ITEMS: ShopItem[] = ALL_ITEMS.filter((i): i is ShopItem => !i.default);
 
+/**
+ * Whether an item can be worn by a body. A body with painted art only (the female Pip) wears an item only when the
+ * manifest has art for it for that body. The male Pip keeps his drawn fallback (a look with a part that has no art
+ * draws the whole character in code), so every item stays available for him.
+ */
+export function availableFor(id: string, body: BodyId): boolean {
+  return body === 'male' || artFor(id, body) !== undefined;
+}
+
 export function itemById(id: string): ShopItem | undefined {
   return ITEMS.find((item) => item.id === id);
 }

@@ -1,6 +1,6 @@
 import { DEFAULT_DIFFICULTY, DIFFICULTIES, LEGACY_DIFFICULTY, type Difficulty } from '../config';
-import { DEFAULT_ITEMS, DEFAULT_LOOK, isKnownItem, type PlayerLook } from '../entities/cosmetics';
-import { itemById, type ItemCategory, type ShopItem } from '../data/items';
+import { DEFAULT_ITEMS, DEFAULT_LOOK, PIP_HAIRSTYLE, isKnownItem, type PlayerLook } from '../entities/cosmetics';
+import { itemById, type BodyId, type ItemCategory, type ShopItem } from '../data/items';
 import { isFlagValue, type FlagValue, type Flags } from '../story/flags';
 
 // Player progress: coin balance, bought items and the equipped look. Kept in
@@ -20,6 +20,8 @@ export interface SaveData {
   equipped: Record<ItemCategory, string>;
   /** New saves start on DEFAULT_DIFFICULTY; saves from before difficulties existed load as LEGACY_DIFFICULTY. */
   difficulty: Difficulty;
+  /** Which painted Pip the player is: "male" or "female". A save without it, or with anything else, is "male". */
+  gender: BodyId;
   /** Ids of finished chapters (see src/story/chapters.json). */
   completed: string[];
   /** Story flags set by dialogue choices. */
@@ -46,7 +48,7 @@ const RENAMED_FLAGS: Record<string, string> = { van_tagged: 'vanTagged' };
 const ADDED_FLAGS: Flags = { gaveNames: false };
 
 function fresh(): SaveData {
-  return { coins: 0, owned: [], equipped: { ...DEFAULT_ITEMS }, difficulty: DEFAULT_DIFFICULTY, completed: [], flags: {}, showFps: false, hintsSeen: [], police: { coins: 0, bestWave: 0 } };
+  return { coins: 0, owned: [], equipped: { ...DEFAULT_ITEMS }, difficulty: DEFAULT_DIFFICULTY, gender: 'male', completed: [], flags: {}, showFps: false, hintsSeen: [], police: { coins: 0, bestWave: 0 } };
 }
 
 let state: SaveData = load();
@@ -76,8 +78,9 @@ function load(): SaveData {
   const noPolice = typeof parsed === 'object' && parsed !== null && !('police' in parsed);
   const rawFlags = typeof parsed === 'object' && parsed !== null ? (parsed as { flags?: unknown }).flags : undefined;
   const missingFlag = Object.keys(ADDED_FLAGS).some((name) => !(typeof rawFlags === 'object' && rawFlags !== null && name in rawFlags));
-  // A renamed or added story flag, an older key or a save from before Police mode: write the migrated save back.
-  if (migrated || noPolice || missingFlag || raw.includes('"van_tagged"')) {
+  const noGender = typeof parsed === 'object' && parsed !== null && !('gender' in parsed);
+  // A renamed or added story flag, an older key, a save from before Police mode or before gender: write the migrated save back.
+  if (migrated || noPolice || noGender || missingFlag || raw.includes('"van_tagged"')) {
     try {
       window.localStorage.setItem(SAVE_KEY, JSON.stringify(data));
     } catch {
@@ -101,6 +104,7 @@ function sanitize(input: unknown): SaveData {
     }
   }
   out.difficulty = typeof data.difficulty === 'string' && Object.hasOwn(DIFFICULTIES, data.difficulty) ? data.difficulty : LEGACY_DIFFICULTY;
+  out.gender = data.gender === 'female' ? 'female' : 'male';
   if (Array.isArray(data.completed)) out.completed = [...new Set(data.completed.filter((id) => typeof id === 'string'))];
   if (data.flags && typeof data.flags === 'object' && !Array.isArray(data.flags)) {
     for (const [name, value] of Object.entries(data.flags)) if (isFlagValue(value)) out.flags[RENAMED_FLAGS[name] ?? name] = value;
@@ -178,6 +182,15 @@ export function setDifficulty(difficulty: Difficulty): void {
   persist();
 }
 
+export function getGender(): BodyId {
+  return state.gender;
+}
+
+export function setGender(gender: BodyId): void {
+  state.gender = gender === 'female' ? 'female' : 'male';
+  persist();
+}
+
 export function getShowFps(): boolean {
   return state.showFps;
 }
@@ -219,7 +232,7 @@ export function setFlags(values: Record<string, FlagValue>): void {
 
 /** The look the player wears in a run. */
 export function equippedLook(): PlayerLook {
-  return { ...DEFAULT_LOOK, hat: state.equipped.hat, outfit: state.equipped.outfit, sign: state.equipped.sign, hairColor: state.equipped.haircolor };
+  return { ...DEFAULT_LOOK, gender: state.gender, hair: PIP_HAIRSTYLE[state.gender], hat: state.equipped.hat, outfit: state.equipped.outfit, sign: state.equipped.sign, hairColor: state.equipped.haircolor };
 }
 
 /** Police mode's coin balance (separate from the story's). */
