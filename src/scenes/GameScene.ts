@@ -52,6 +52,11 @@ const MARCH_TRUMPET_HINT = 'march-trumpet';
 /** Id in the save's hintsSeen for the card shown the first time a chase starts in a story chapter (in practice chapter 4). */
 const FIRST_CHASE_HINT = 'first-chase';
 const FIRST_CHASE_TEXT = "[Now they chase me. Being seen isn't the end. Break their sight, then hide in a crowd or the dark. Sprinting drains the bar under me; empty, I slow down.]";
+/** Id in the save's hintsSeen for chapter 1's controls card, shown on the first playable frame of level 1 (once per save). */
+const CONTROLS_HINT = 'controls-move';
+const CONTROLS_LEVEL = 'level-01';
+const CONTROLS_TEXT_TOUCH = "[Thumb down anywhere, drag, and I'll follow. A light push walks, a full push runs.]";
+const CONTROLS_TEXT_KEYS = '[Arrow keys or WASD move me. Hold Shift to walk slower.]';
 /** City hall's facade in chapter 8: the painted city-hall backdrop, loaded by preload when the level has a "cityhall" building. */
 const CITY_HALL_KEY = 'backdrop-city-hall';
 const CITY_HALL_URL = `${import.meta.env.BASE_URL}backdrops/city-hall.webp`;
@@ -1131,6 +1136,12 @@ export class GameScene extends Phaser.Scene {
   /** One-time Pip thoughts: where officers go when they hear the music, and any level hint Pip has walked up to. */
   private updateHints(dt: number): void {
     if (this.chapterIndex === undefined) return;
+    // Chapter 1's first playable frame: how to move (once per save; the dialogue before the level never shows it).
+    if (this.level.id === CONTROLS_LEVEL && !hasSeenHint(CONTROLS_HINT)) {
+      markHintSeen(CONTROLS_HINT);
+      this.showHint(this.sys.game.device.input.touch ? CONTROLS_TEXT_TOUCH : CONTROLS_TEXT_KEYS);
+      return;
+    }
     const nh = this.noiseHint;
     if (nh) {
       nh.ms += dt;
