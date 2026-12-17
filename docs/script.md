@@ -1,6 +1,6 @@
 # Tacet: game script
 
-Generated 2026-12-17 from commit 9e2a30e by tools/export-script.mjs (npm run script). Do not edit by hand.
+Generated 2026-12-17 from commit daeec5c by tools/export-script.mjs (npm run script). Do not edit by hand.
 
 Ids: a dialogue line is scene:line, counted from 1 in the scene file. Data text is file:field. Code text is file:line in src. {…} marks a value filled in while playing.
 
@@ -753,7 +753,7 @@ The one-time cards in the chapters and in Police mode.
 Texts in every level, whatever the chapter.
 
 - `GameScene.ts:54` \[Now they chase me. Being seen isn't the end. Break their sight, then hide in a crowd or the dark. Sprinting drains the bar under me; empty, I slow down.\] (in FIRST_CHASE_TEXT)
-- `GameScene.ts:58` \[I drag a thumb anywhere and I follow it. A light push walks, a full push runs.\] (in CONTROLS_TEXT_TOUCH)
+- `GameScene.ts:58` \[Thumb down anywhere, drag, and I'll follow. A light push walks, a full push runs.\] (in CONTROLS_TEXT_TOUCH)
 - `GameScene.ts:59` \[Arrow keys or WASD move me. Hold Shift to walk slower.\] (in CONTROLS_TEXT_KEYS)
 - `GameScene.ts:533` {Math.round(this.game.loop.actualFps)} fps (in update())
 - `GameScene.ts:602` Hold X to break cover (in movePlayer())

@@ -55,7 +55,7 @@ const FIRST_CHASE_TEXT = "[Now they chase me. Being seen isn't the end. Break th
 /** Id in the save's hintsSeen for chapter 1's controls card, shown on the first playable frame of level 1 (once per save). */
 const CONTROLS_HINT = 'controls-move';
 const CONTROLS_LEVEL = 'level-01';
-const CONTROLS_TEXT_TOUCH = '[I drag a thumb anywhere and I follow it. A light push walks, a full push runs.]';
+const CONTROLS_TEXT_TOUCH = "[Thumb down anywhere, drag, and I'll follow. A light push walks, a full push runs.]";
 const CONTROLS_TEXT_KEYS = '[Arrow keys or WASD move me. Hold Shift to walk slower.]';
 /** City hall's facade in chapter 8: the painted city-hall backdrop, loaded by preload when the level has a "cityhall" building. */
 const CITY_HALL_KEY = 'backdrop-city-hall';
