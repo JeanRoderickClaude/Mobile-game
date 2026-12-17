@@ -25,6 +25,8 @@ export const FRONT_SHAPES: Record<ItemCategory, string[]> = {
 };
 
 /** A painted Pip body: where its art comes from and goes to (paths from the repository root). */
+export const NEXT_BASE = 'next-base';
+
 export interface BodyDef {
   /** The bald master picture, in art-source/<folder>/. The folder is also where every item's `source` lives. */
   master: string;
@@ -55,6 +57,7 @@ export type Box = [number, number, number, number];
 
 /** A region bound the art tool measures on the sources; it stops when the measurement is more than 1 pixel from `expect`. */
 export type Measure =
+  | { measure: 'diffBottom'; source: string; expect: number; margin?: number }
   | { measure: 'hemBottom'; source: string; columns: [number, number]; rows: [number, number]; expect: number; margin?: number }
   | { measure: 'lowestHair'; rows: [number, number]; margin: number; expect: number };
 
@@ -83,11 +86,20 @@ export interface ArtEntry {
   source?: string;
   /** The picture the source is compared with when the layer is cut (hair). */
   from?: string;
-  /** A hat's companion layer: the hair that stays visible below its brim. */
+  /** A hat's companion layer: the hair that stays visible below its brim (hair mode "hidden"). */
   hairUnder?: string;
-  /** Bodies cut by "regions" only: where the layer may take pixels from its source. */
+  /**
+   * A hat only. "hidden": the hair under the hat is hidden, only what lies below the brim stays (the `hairUnder` layer).
+   * "under": the whole hair is drawn under the hat and the hat on top (no hair-under layer). A hat in `art` is always
+   * "hidden" (the game draws only that); "under" belongs to `next`. Left out in `art` it is "hidden".
+   */
+  hair?: 'hidden' | 'under';
+  /** Bodies cut by "regions" only (and every outfit in `next`): where the layer may take pixels from its source. */
   region?: Region;
 }
+
+/** The picture a hat is compared with when it is cut, when the hat was made on another body's master ("pip/pip-base"). */
+export type HatFrom = string;
 
 /** Any entry of the manifest. Defaults carry no drawing recipe: the built-in tables in cosmetics.ts draw them. */
 export interface ManifestItem {
@@ -110,6 +122,12 @@ export interface ManifestItem {
   reach?: [number, number, number];
   /** Painted art per body. A body with no entry cannot use the item. */
   art?: Partial<Record<BodyId, ArtEntry>>;
+  /**
+   * Art that npm run art builds but the game does not read yet: the layers go on a second, wider crop (the `next` block of
+   * the body's layout file) and are listed in pip-layers.json with `"set": "next"`. `art` is the only thing items.ts,
+   * the locker and the dialogue stage read, so an item in `next` changes nothing in the game. Moving an entry to `art` wires it.
+   */
+  next?: Partial<Record<BodyId, ArtEntry>>;
 }
 
 /** A shop item for sale: a manifest entry with a price and a drawing recipe. */
@@ -130,6 +148,11 @@ export type FileList = ReadonlySet<string> | null;
 
 const FILE = 'src/data/shop.json';
 const LAYER_NAME = /^[a-z0-9][a-z0-9-]*$/;
+
+/** The file of a source picture: a name with a slash is relative to art-source/ ("pip/pip-base": a hat made on the male master), else it is in the body's folder. */
+export function sourcePath(body: BodyDef, name: string): string {
+  return name.includes('/') ? `art-source/${name}.png` : `${sourceDir(body)}/${name}.png`;
+}
 
 /** The folder of a body's source pictures: the master's folder. */
 export function sourceDir(body: BodyDef): string {
@@ -196,43 +219,59 @@ export function checkShop(input: unknown, files: FileList, options: CheckOptions
       for (const key of ['color', 'accent'] as const) if (!/^#[0-9a-f]{6}$/i.test(item[key] as string)) fail(w, `"${key}" must look like "#c0392b", got ${JSON.stringify(item[key])}`);
     }
     if (item.reach && !(Array.isArray(item.reach) && item.reach.length === 3 && item.reach.every((v) => typeof v === 'number' && v > 0))) fail(w, '"reach" must be [left, right, up] in units');
-    for (const [bodyId, art] of Object.entries(item.art ?? {})) {
-      const aw = `${w}, art for ${bodyId}`;
-      if (!BODY_IDS.includes(bodyId as BodyId)) fail(w, `art for unknown body "${bodyId}"`);
+    for (const [set, entries] of [['art', item.art], ['next', item.next]] as const) {
+    const isNext = set === 'next';
+    for (const [bodyId, art] of Object.entries(entries ?? {})) {
+      const aw = `${w}, ${set} for ${bodyId}`;
+      if (!BODY_IDS.includes(bodyId as BodyId)) fail(w, `${set} for unknown body "${bodyId}"`);
       const body = bodies[bodyId as BodyId];
       if (!art || typeof art !== 'object') fail(aw, 'must be an object');
       if (art.layer === null) {
-        if (art.source || art.hairUnder || art.region) fail(aw, '"layer": null takes no source, hair-under layer or region');
+        if (isNext) fail(aw, '"layer": null is for "art" only: an entry in "next" is built, so it needs a layer and a source');
+        if (art.source || art.hairUnder || art.region || art.hair) fail(aw, '"layer": null takes no source, hair mode, hair-under layer or region');
         continue;
       }
       if (typeof art.source !== 'string' || !art.source) fail(aw, 'needs a "source" picture (or "layer": null for an item that draws no layer)');
       if (art.layer === undefined) art.layer = item.id; // the default: the layer is named after the item
       if (typeof art.layer !== 'string' || !LAYER_NAME.test(art.layer)) fail(aw, `layer ${JSON.stringify(art.layer)} must be a file name like "jersey" (lower case letters, digits and hyphens)`);
-      if (art.layer === 'base' || art.layer === 'master') fail(aw, `layer "${art.layer}" is reserved`);
+      if (art.layer === 'base' || art.layer === 'master' || art.layer === NEXT_BASE) fail(aw, `layer "${art.layer}" is reserved`);
       if (item.category === 'sign') fail(aw, 'a sign cannot have a layer of its own (npm run art has no cut for signs); use "layer": null');
-      needFile(aw, `${sourceDir(body)}/${art.source}.png`, 'art source');
+      needFile(aw, sourcePath(body, art.source as string), 'art source');
       if (item.category === 'haircolor') {
         if (typeof art.from !== 'string' || !art.from) fail(aw, 'the hair needs "from": the picture its source is compared with (the bald one)');
-      } else if (art.from) fail(aw, '"from" only belongs on the hair');
-      if (art.from) needFile(aw, `${sourceDir(body)}/${art.from}.png`, 'art source');
+      } else if (art.from && !(isNext && item.category === 'hat')) fail(aw, '"from" only belongs on the hair (and on a hat in "next" made on another body\'s master)');
+      if (art.from) needFile(aw, sourcePath(body, art.from), 'art source');
       if (item.category === 'hat') {
-        if (typeof art.hairUnder !== 'string' || !LAYER_NAME.test(art.hairUnder)) fail(aw, 'a hat needs "hairUnder": the name of the layer that keeps the hair visible below its brim');
-        if (art.hairUnder === art.layer || art.hairUnder === 'base' || art.hairUnder === 'master') fail(aw, `hair-under layer "${art.hairUnder}" must be a name of its own`);
-      } else if (art.hairUnder !== undefined) fail(aw, 'only a hat has a hair-under layer');
-      if (art.region !== undefined) {
-        if (body.cut !== 'regions') fail(aw, `a region only belongs on a body cut by "regions" (body "${bodyId}" is cut by "${body.cut}")`);
-        if (item.category !== 'outfit' && item.category !== 'haircolor') fail(aw, 'only an outfit or the hair can have a region');
-        checkRegion(art.region, aw, item.category === 'haircolor', (m) => { throw new Error(`${FILE}: ${m}`); }, (src) => needFile(aw, `${sourceDir(body)}/${src}.png`, 'art source'));
+        const mode = art.hair ?? 'hidden';
+        if (mode !== 'hidden' && mode !== 'under') fail(aw, `"hair" must be "hidden" or "under", got ${JSON.stringify(art.hair)}`);
+        if (mode === 'under' && !isNext) fail(aw, 'hair mode "under" is only built in "next": the game draws a hat with its hair-under layer');
+        if (isNext && art.hair === undefined) fail(aw, 'a hat in "next" needs "hair": "hidden" or "under"');
+        if (mode === 'hidden') {
+          if (typeof art.hairUnder !== 'string' || !LAYER_NAME.test(art.hairUnder)) fail(aw, 'a hat with hidden hair needs "hairUnder": the name of the layer that keeps the hair visible below its brim');
+          if (art.hairUnder === art.layer || art.hairUnder === 'base' || art.hairUnder === 'master' || art.hairUnder === NEXT_BASE) fail(aw, `hair-under layer "${art.hairUnder}" must be a name of its own`);
+        } else if (art.hairUnder !== undefined) fail(aw, 'a hat with hair "under" has no hair-under layer: the whole hair is drawn below it');
+        if (art.hair === undefined && !isNext) art.hair = 'hidden';
+      } else {
+        if (art.hairUnder !== undefined) fail(aw, 'only a hat has a hair-under layer');
+        if (art.hair !== undefined) fail(aw, 'only a hat has a hair mode');
       }
+      if (art.region !== undefined) {
+        if (body.cut !== 'regions' && !isNext) fail(aw, `a region only belongs on a body cut by "regions" (body "${bodyId}" is cut by "${body.cut}")`);
+        if (item.category !== 'outfit' && item.category !== 'haircolor') fail(aw, 'only an outfit or the hair can have a region');
+        checkRegion(art.region, aw, item.category === 'haircolor', (m) => { throw new Error(`${FILE}: ${m}`); }, (src) => needFile(aw, sourcePath(body, src), 'art source'));
+      }
+    }
     }
   });
   // The layers each body has, from the items; every name used once per body.
   for (const id of BODY_IDS) {
     const plan = pipPlan(manifest, id, (m) => fail(`body "${id}"`, m));
     bodies[id].layers = plan.layers;
+    const nextPlan = pipPlan(manifest, id, (m) => fail(`body "${id}", next`, m), 'next');
+    for (const layer of nextPlan.layers) if (plan.itemOf.has(layer)) fail(`body "${id}", next`, `layer "${layer}" is also a layer of "art": layer names must be unique per body`);
     if (outputs) {
-      for (const layer of plan.layers) for (const f of [`${bodies[id].out}/${layer}.webp`, `${bodies[id].out}/${layer}@2x.webp`]) {
-        const owner = plan.itemOf.get(layer);
+      for (const layer of [...plan.layers, ...nextPlan.layers]) for (const f of [`${bodies[id].out}/${layer}.webp`, `${bodies[id].out}/${layer}@2x.webp`]) {
+        const owner = plan.itemOf.get(layer) ?? nextPlan.itemOf.get(layer);
         if (files && !files.has(f)) fail(owner ? `item "${owner}", art for ${id}` : `body "${id}"`, `output file "${f}" does not exist (run npm run art)`);
       }
     }
@@ -269,12 +308,15 @@ function checkRegion(region: Region, where: string, isHair: boolean, fail: (msg:
       continue;
     }
     const m = b as Partial<Measure> & Record<string, unknown>;
-    if (!m || typeof m !== 'object' || (m.measure !== 'hemBottom' && m.measure !== 'lowestHair')) fail(`${at}.${key} is neither a number nor a measurement ("measure": "hemBottom" or "lowestHair")`);
+    if (!m || typeof m !== 'object' || (m.measure !== 'hemBottom' && m.measure !== 'lowestHair' && m.measure !== 'diffBottom')) fail(`${at}.${key} is neither a number nor a measurement ("measure": "hemBottom", "lowestHair" or "diffBottom")`);
     if (typeof m.expect !== 'number') fail(`${at}.${key} is a measurement (${String(m.measure)}) with no "expect": the row it must measure`);
-    if (!isPair(m.rows)) fail(`${at}.${key} needs "rows": [first, last]`);
+    if (m.measure !== 'diffBottom' && !isPair(m.rows)) fail(`${at}.${key} needs "rows": [first, last]`);
     if (m.margin !== undefined && !Number.isInteger(m.margin)) fail(`${at}.${key}: "margin" must be a whole number`);
     if (m.measure === 'hemBottom') {
       if (!isPair(m.columns)) fail(`${at}.${key} needs "columns": [first, last]`);
+      if (typeof m.source !== 'string' || !m.source) fail(`${at}.${key} needs the "source" picture it measures`);
+      needSource(m.source as string);
+    } else if (m.measure === 'diffBottom') {
       if (typeof m.source !== 'string' || !m.source) fail(`${at}.${key} needs the "source" picture it measures`);
       needSource(m.source as string);
     } else if (m.margin === undefined) fail(`${at}.${key} needs a "margin"`);
@@ -305,25 +347,36 @@ export interface PipPlan {
   cut: BodyCut;
   outfits: { item: string; layer: string; source: string; region?: Region }[];
   hair: { item: string; layer: string; source: string; from: string; region?: Region };
-  hats: { item: string; layer: string; source: string; hairUnder: string }[];
-  /** Every layer, bottom first: base, outfits, hair, then each hat's hair-under layer and the hat. */
+  hats: { item: string; layer: string; source: string; from?: string; hair: 'hidden' | 'under'; hairUnder?: string }[];
+  /** "art" (what the game draws) or "next" (built, not read by the game yet, on the wider crop). */
+  set: PipSet;
+  /** The name of the base layer: "base", or NEXT_BASE in the next set. */
+  baseName: string;
+  /** Every layer, bottom first: base, outfits, hair, then each hat's hair-under layer (hair "hidden") and the hat. */
   layers: string[];
   /** The item each layer belongs to (null for the base). */
   itemOf: Map<string, string | null>;
 }
 
-/** The plan for one body. `fail` is called with a message and must throw. */
-export function pipPlan(manifest: ShopManifest, bodyId: BodyId, fail: (msg: string) => never): PipPlan {
+export type PipSet = 'art' | 'next';
+
+/** The plan for one body and set. `fail` is called with a message and must throw. */
+export function pipPlan(manifest: ShopManifest, bodyId: BodyId, fail: (msg: string) => never, set: PipSet = 'art'): PipPlan {
   const body = manifest.bodies[bodyId];
+  const key = set === 'next' ? 'next' : 'art';
+  const baseName = set === 'next' ? NEXT_BASE : 'base';
   const withLayer = (category: ItemCategory) =>
-    manifest.items.filter((i) => i.category === category && typeof i.art?.[bodyId]?.layer === 'string').map((i) => ({ item: i.id, ...(i.art as Record<BodyId, ArtEntry>)[bodyId] }));
+    manifest.items.filter((i) => i.category === category && typeof i[key]?.[bodyId]?.layer === 'string').map((i) => ({ item: i.id, ...(i[key] as Record<BodyId, ArtEntry>)[bodyId] }));
   const outfits = withLayer('outfit').map((a) => ({ item: a.item, layer: a.layer as string, source: a.source as string, ...(a.region ? { region: a.region } : {}) }));
   const hairs = withLayer('haircolor');
+  const hats = withLayer('hat').map((a) => ({ item: a.item, layer: a.layer as string, source: a.source as string, ...(a.from ? { from: a.from } : {}), hair: a.hair ?? 'hidden', ...(a.hairUnder ? { hairUnder: a.hairUnder } : {}) }));
+  if (set === 'next' && !outfits.length && !hats.length && !hairs.length) {
+    return { body: bodyId, tag: body.out.slice(body.out.lastIndexOf('/') + 1), master: body.master.slice(body.master.lastIndexOf('/') + 1).replace(/\.png$/, ''), dir: sourceDir(body).replace(/^art-source\//, ''), out: body.out.replace(/^public\/art\//, ''), cut: body.cut, outfits, hair: null as never, hats, set, baseName, layers: [], itemOf: new Map() };
+  }
   if (hairs.length !== 1) fail(`needs exactly one hair colour item with a layer (the picture the hair is cut from), found ${hairs.length}${hairs.length ? `: ${hairs.map((h) => `"${h.item}"`).join(', ')}` : ''}`);
   const h = hairs[0];
-  const hats = withLayer('hat').map((a) => ({ item: a.item, layer: a.layer as string, source: a.source as string, hairUnder: a.hairUnder as string }));
-  const layers = ['base'];
-  const itemOf = new Map<string, string | null>([['base', null]]);
+  const layers = [baseName];
+  const itemOf = new Map<string, string | null>([[baseName, null]]);
   const add = (layer: string, item: string): void => {
     if (itemOf.has(layer)) fail(`layer "${layer}" is used twice (items ${itemOf.get(layer) ? `"${itemOf.get(layer)}" and ` : ''}"${item}"): layer names must be unique per body`);
     itemOf.set(layer, item);
@@ -331,7 +384,7 @@ export function pipPlan(manifest: ShopManifest, bodyId: BodyId, fail: (msg: stri
   };
   for (const o of outfits) add(o.layer, o.item);
   add(h.layer as string, h.item);
-  for (const hat of hats) { add(hat.hairUnder, hat.item); add(hat.layer, hat.item); }
+  for (const hat of hats) { if (hat.hair === 'hidden') add(hat.hairUnder as string, hat.item); add(hat.layer, hat.item); }
   return {
     body: bodyId,
     tag: body.out.slice(body.out.lastIndexOf('/') + 1),
@@ -342,6 +395,8 @@ export function pipPlan(manifest: ShopManifest, bodyId: BodyId, fail: (msg: stri
     outfits,
     hair: { item: h.item, layer: h.layer as string, source: h.source as string, from: h.from as string, ...(h.region ? { region: h.region } : {}) },
     hats,
+    set,
+    baseName,
     layers,
     itemOf,
   };
@@ -350,7 +405,7 @@ export function pipPlan(manifest: ShopManifest, bodyId: BodyId, fail: (msg: stri
 /** src/data/pip-layers.json, written by npm run art: every file it made for each body. */
 export interface PipLayersFile {
   note: string;
-  bodies: Record<string, { out: string; layout: string; layers: { layer: string; item: string | null; files: string[] }[] }>;
+  bodies: Record<string, { out: string; layout: string; layers: { layer: string; item: string | null; set?: 'next'; files: string[] }[] }>;
 }
 
 /** The two files of a layer: 1x and @2x. */
@@ -366,8 +421,10 @@ export function checkPipLayers(manifest: ShopManifest, list: PipLayersFile | nul
   if (!list || typeof list !== 'object' || !list.bodies) return ['src/data/pip-layers.json is missing or has no "bodies" (run npm run art)'];
   for (const id of BODY_IDS) {
     let plan: PipPlan;
+    let nextPlan: PipPlan;
     try {
       plan = pipPlan(manifest, id, (m) => { throw new Error(m); });
+      nextPlan = pipPlan(manifest, id, (m) => { throw new Error(m); }, 'next');
     } catch (e) {
       problems.push(`body "${id}": ${(e as Error).message}`);
       continue;
@@ -379,12 +436,15 @@ export function checkPipLayers(manifest: ShopManifest, list: PipLayersFile | nul
     for (const entry of listed.layers) {
       if (seen.has(entry.layer)) problems.push(`body "${id}": layer "${entry.layer}" is listed twice in src/data/pip-layers.json`);
       seen.add(entry.layer);
-      if (!plan.itemOf.has(entry.layer)) problems.push(`body "${id}": src/data/pip-layers.json lists layer "${entry.layer}" that no item has any more (run npm run art)`);
+      const own = entry.set === 'next' ? nextPlan : plan;
+      if (!own.itemOf.has(entry.layer)) problems.push(`body "${id}": src/data/pip-layers.json lists layer "${entry.layer}" that no item has any more (run npm run art)`);
     }
-    for (const layer of plan.layers) {
-      const owner = plan.itemOf.get(layer);
-      const who = owner ? `item "${owner}", art for ${id}` : `body "${id}"`;
+    for (const layer of [...plan.layers, ...nextPlan.layers]) {
+      const isNext = nextPlan.itemOf.has(layer);
+      const owner = (isNext ? nextPlan : plan).itemOf.get(layer);
+      const who = owner ? `item "${owner}", ${isNext ? 'next' : 'art'} for ${id}` : `body "${id}"`;
       const entry = listed.layers.find((l) => l.layer === layer);
+      if (entry && (entry.set === 'next') !== isNext) problems.push(`${who}: layer "${layer}" is listed in the wrong set in src/data/pip-layers.json (run npm run art)`);
       if (!entry) { problems.push(`${who}: layer "${layer}" is not in src/data/pip-layers.json (run npm run art)`); continue; }
       for (const f of layerFiles(body.out, layer)) {
         if (!entry.files.includes(f)) problems.push(`${who}: output file "${f}" is not in src/data/pip-layers.json (run npm run art)`);

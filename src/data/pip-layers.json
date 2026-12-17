@@ -52,6 +52,123 @@
             "public/art/pip/hardhat.webp",
             "public/art/pip/hardhat@2x.webp"
           ]
+        },
+        {
+          "layer": "next-base",
+          "item": null,
+          "set": "next",
+          "files": [
+            "public/art/pip/next-base.webp",
+            "public/art/pip/next-base@2x.webp"
+          ]
+        },
+        {
+          "layer": "tracksuit",
+          "item": "outfit-tracksuit",
+          "set": "next",
+          "files": [
+            "public/art/pip/tracksuit.webp",
+            "public/art/pip/tracksuit@2x.webp"
+          ]
+        },
+        {
+          "layer": "poncho",
+          "item": "outfit-poncho",
+          "set": "next",
+          "files": [
+            "public/art/pip/poncho.webp",
+            "public/art/pip/poncho@2x.webp"
+          ]
+        },
+        {
+          "layer": "cape",
+          "item": "outfit-cape",
+          "set": "next",
+          "files": [
+            "public/art/pip/cape.webp",
+            "public/art/pip/cape@2x.webp"
+          ]
+        },
+        {
+          "layer": "studded",
+          "item": "outfit-studded",
+          "set": "next",
+          "files": [
+            "public/art/pip/studded.webp",
+            "public/art/pip/studded@2x.webp"
+          ]
+        },
+        {
+          "layer": "scarf",
+          "item": "outfit-scarf",
+          "set": "next",
+          "files": [
+            "public/art/pip/scarf.webp",
+            "public/art/pip/scarf@2x.webp"
+          ]
+        },
+        {
+          "layer": "next-hair",
+          "item": "hc-brown",
+          "set": "next",
+          "files": [
+            "public/art/pip/next-hair.webp",
+            "public/art/pip/next-hair@2x.webp"
+          ]
+        },
+        {
+          "layer": "hair-beanie",
+          "item": "beanie",
+          "set": "next",
+          "files": [
+            "public/art/pip/hair-beanie.webp",
+            "public/art/pip/hair-beanie@2x.webp"
+          ]
+        },
+        {
+          "layer": "hat-beanie",
+          "item": "beanie",
+          "set": "next",
+          "files": [
+            "public/art/pip/hat-beanie.webp",
+            "public/art/pip/hat-beanie@2x.webp"
+          ]
+        },
+        {
+          "layer": "hair-beret",
+          "item": "hat-beret",
+          "set": "next",
+          "files": [
+            "public/art/pip/hair-beret.webp",
+            "public/art/pip/hair-beret@2x.webp"
+          ]
+        },
+        {
+          "layer": "hat-beret",
+          "item": "hat-beret",
+          "set": "next",
+          "files": [
+            "public/art/pip/hat-beret.webp",
+            "public/art/pip/hat-beret@2x.webp"
+          ]
+        },
+        {
+          "layer": "hat-crown",
+          "item": "hat-crown",
+          "set": "next",
+          "files": [
+            "public/art/pip/hat-crown.webp",
+            "public/art/pip/hat-crown@2x.webp"
+          ]
+        },
+        {
+          "layer": "hat-flowers",
+          "item": "hat-flowers",
+          "set": "next",
+          "files": [
+            "public/art/pip/hat-flowers.webp",
+            "public/art/pip/hat-flowers@2x.webp"
+          ]
         }
       ]
     },
@@ -81,6 +198,123 @@
           "files": [
             "public/art/pip-f/hair.webp",
             "public/art/pip-f/hair@2x.webp"
+          ]
+        },
+        {
+          "layer": "next-base",
+          "item": null,
+          "set": "next",
+          "files": [
+            "public/art/pip-f/next-base.webp",
+            "public/art/pip-f/next-base@2x.webp"
+          ]
+        },
+        {
+          "layer": "tracksuit",
+          "item": "outfit-tracksuit",
+          "set": "next",
+          "files": [
+            "public/art/pip-f/tracksuit.webp",
+            "public/art/pip-f/tracksuit@2x.webp"
+          ]
+        },
+        {
+          "layer": "poncho",
+          "item": "outfit-poncho",
+          "set": "next",
+          "files": [
+            "public/art/pip-f/poncho.webp",
+            "public/art/pip-f/poncho@2x.webp"
+          ]
+        },
+        {
+          "layer": "cape",
+          "item": "outfit-cape",
+          "set": "next",
+          "files": [
+            "public/art/pip-f/cape.webp",
+            "public/art/pip-f/cape@2x.webp"
+          ]
+        },
+        {
+          "layer": "studded",
+          "item": "outfit-studded",
+          "set": "next",
+          "files": [
+            "public/art/pip-f/studded.webp",
+            "public/art/pip-f/studded@2x.webp"
+          ]
+        },
+        {
+          "layer": "scarf",
+          "item": "outfit-scarf",
+          "set": "next",
+          "files": [
+            "public/art/pip-f/scarf.webp",
+            "public/art/pip-f/scarf@2x.webp"
+          ]
+        },
+        {
+          "layer": "next-hair",
+          "item": "hc-brown",
+          "set": "next",
+          "files": [
+            "public/art/pip-f/next-hair.webp",
+            "public/art/pip-f/next-hair@2x.webp"
+          ]
+        },
+        {
+          "layer": "hair-beanie",
+          "item": "beanie",
+          "set": "next",
+          "files": [
+            "public/art/pip-f/hair-beanie.webp",
+            "public/art/pip-f/hair-beanie@2x.webp"
+          ]
+        },
+        {
+          "layer": "hat-beanie",
+          "item": "beanie",
+          "set": "next",
+          "files": [
+            "public/art/pip-f/hat-beanie.webp",
+            "public/art/pip-f/hat-beanie@2x.webp"
+          ]
+        },
+        {
+          "layer": "hair-beret",
+          "item": "hat-beret",
+          "set": "next",
+          "files": [
+            "public/art/pip-f/hair-beret.webp",
+            "public/art/pip-f/hair-beret@2x.webp"
+          ]
+        },
+        {
+          "layer": "hat-beret",
+          "item": "hat-beret",
+          "set": "next",
+          "files": [
+            "public/art/pip-f/hat-beret.webp",
+            "public/art/pip-f/hat-beret@2x.webp"
+          ]
+        },
+        {
+          "layer": "hat-crown",
+          "item": "hat-crown",
+          "set": "next",
+          "files": [
+            "public/art/pip-f/hat-crown.webp",
+            "public/art/pip-f/hat-crown@2x.webp"
+          ]
+        },
+        {
+          "layer": "hat-flowers",
+          "item": "hat-flowers",
+          "set": "next",
+          "files": [
+            "public/art/pip-f/hat-flowers.webp",
+            "public/art/pip-f/hat-flowers@2x.webp"
           ]
         }
       ]
