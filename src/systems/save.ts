@@ -26,6 +26,8 @@ export interface SaveData {
   completed: string[];
   /** Story flags set by dialogue choices. */
   flags: Flags;
+  /** True once the prologue's poster choice was made. Every save that existed before the prologue loads with true, so it never sees it. */
+  prologueSeen: boolean;
   /** Show the frame rate in a corner during levels (menu toggle). */
   showFps: boolean;
   /** Ids of one-time hints already shown (see GameScene). Saves from before hints existed have none. */
@@ -61,7 +63,7 @@ const RENAMED_FLAGS: Record<string, string> = { van_tagged: 'vanTagged' };
 const ADDED_FLAGS: Flags = { gaveNames: false };
 
 function fresh(): SaveData {
-  return { coins: 0, owned: [], equipped: { ...DEFAULT_ITEMS }, difficulty: DEFAULT_DIFFICULTY, gender: 'male', completed: [], flags: {}, showFps: false, hintsSeen: [], police: { coins: 0, bestWave: 0 }, notices: [] };
+  return { coins: 0, owned: [], equipped: { ...DEFAULT_ITEMS }, difficulty: DEFAULT_DIFFICULTY, gender: 'male', completed: [], flags: {}, prologueSeen: false, showFps: false, hintsSeen: [], police: { coins: 0, bestWave: 0 }, notices: [] };
 }
 
 /** Set by sanitize when it removed retired items, so load writes the migrated save back. */
@@ -96,8 +98,9 @@ function load(): SaveData {
   const rawFlags = typeof parsed === 'object' && parsed !== null ? (parsed as { flags?: unknown }).flags : undefined;
   const missingFlag = Object.keys(ADDED_FLAGS).some((name) => !(typeof rawFlags === 'object' && rawFlags !== null && name in rawFlags));
   const noGender = typeof parsed === 'object' && parsed !== null && !('gender' in parsed);
+  const noPrologue = typeof parsed === 'object' && parsed !== null && !('prologueSeen' in parsed);
   // A renamed or added story flag, an older key, a save from before Police mode or before gender: write the migrated save back.
-  if (migrated || noPolice || noGender || missingFlag || retiredMigrated || raw.includes('"van_tagged"')) {
+  if (migrated || noPolice || noGender || noPrologue || missingFlag || retiredMigrated || raw.includes('"van_tagged"')) {
     try {
       window.localStorage.setItem(SAVE_KEY, JSON.stringify(data));
     } catch {
@@ -161,6 +164,8 @@ function sanitize(input: unknown): SaveData {
   // Flags added later (chapter 6's gaveNames): a save without one gets its starting value.
   for (const [name, value] of Object.entries(ADDED_FLAGS)) if (!(name in out.flags)) out.flags[name] = value;
   out.showFps = data.showFps === true;
+  // Added with the prologue: a save without the field was made before it, so it counts as seen.
+  out.prologueSeen = 'prologueSeen' in data ? data.prologueSeen === true : true;
   // Added after the first saves: a missing or malformed list means no hint has been shown.
   if (Array.isArray(data.hintsSeen)) out.hintsSeen = [...new Set(data.hintsSeen.filter((id) => typeof id === 'string'))];
   // Added with Police mode: a missing or malformed block means a fresh one (0 coins, no wave reached).
@@ -244,6 +249,15 @@ export function getGender(): BodyId {
 
 export function setGender(gender: BodyId): void {
   state.gender = gender === 'female' ? 'female' : 'male';
+  persist();
+}
+
+export function getPrologueSeen(): boolean {
+  return state.prologueSeen;
+}
+
+export function setPrologueSeen(): void {
+  state.prologueSeen = true;
   persist();
 }
 

@@ -262,6 +262,7 @@ function printScene(id, role) {
     if (line.enter) moves.push(`${line.enter.map((c) => cast[c].name).join(' and ')} walks on`);
     if (line.exit) moves.push(`${line.exit.map((c) => cast[c].name).join(' and ')} walks off`);
     if (line.tone) moves.push(`backdrop turns ${line.tone}`);
+    if (line.genderChoice) moves.push('two posters on the door, the player taps one: the left sets Pip\'s gender to male, the right to female');
     const stage = moves.length ? ` [stage: ${moves.join('; ')}]`.replace(/[[\]]/g, (b) => `\\${b}`) : '';
     w(`- \`${lid}\` ${speakerLabel(line)}${line.choices ? ', choice' : ''}${cond}${stage}: ${plain(line.text)}`);
     if (line.textFemale !== undefined) w(`  - (female version) ${plain(line.textFemale)}`);

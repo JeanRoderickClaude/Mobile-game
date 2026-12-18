@@ -12,6 +12,8 @@ export const BACKDROP_FILES: Record<StageName, string> = {
   cellar: 'cellar',
   velvet: 'velvet-heights',
   cityhall: 'city-hall',
+  // The prologue's rooftop at dusk. rooftop-dusk.webp is a copy of night-street.webp until a real painting replaces it (same name, no code change).
+  'rooftop-dusk': 'rooftop-dusk',
 };
 
 export const backdropKey = (stage: StageName): string => `backdrop-${stage}`;

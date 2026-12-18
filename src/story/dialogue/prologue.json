@@ -1,0 +1,19 @@
+{
+ "stage": "rooftop-dusk",
+ "tone": "color",
+ "cast": [
+  { "id": "pip", "x": 130, "offstage": true }
+ ],
+ "lines": [
+  { "text": "Sordin, the evening before. Dusk over the harbor, and a flat roof above the fish market that nobody else knows about." },
+  { "text": "Down in the street people hurry home in groups of five and six, heads down. A person alone gets noticed. A group is just traffic." },
+  { "text": "At midnight the Quiet Enjoyment Act takes effect." },
+  { "speaker": "pip", "text": "[Rule one of the new rules: no playing. I'm very good at rules.]" },
+  { "text": "On the stairwell door hang two posters from last summer. LAST SONG FESTIVAL. Each shows a trumpeter, cheeks puffed, mid-note, very sure of themselves." },
+  { "speaker": "pip", "text": "[One of them always looked like me. Mostly the nose.]", "genderChoice": true },
+  { "text": "Pip walks up to the poster and straightens a corner that does not need straightening.", "enter": ["pip"] },
+  { "speaker": "pip", "text": "Um. You look so sure of yourself. I'd like to be, um. More like that. Tomorrow, maybe." },
+  { "text": "Pip lifts the dented trumpet and plays one soft note over the roofs. It carries much further than expected. Down in the street a shutter stops closing, and a head leans out." },
+  { "speaker": "pip", "text": "[Okay. Still legal, for another four hours. Tomorrow I'm quiet. Tomorrow I'm so quiet you'll think I left town.]" }
+ ]
+}

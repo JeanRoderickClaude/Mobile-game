@@ -51,9 +51,9 @@ export function wantsPaintedPip(): boolean {
  * Queues the layers that are not loaded yet (call from a scene's preload). Nothing with ?art=old. His layers always;
  * hers only with `?pipgender=1` or when the save's gender is female, so the default game downloads nothing new.
  */
-export function loadPaintedPip(scene: Phaser.Scene): void {
+export function loadPaintedPip(scene: Phaser.Scene, bothBodies = false): void {
   if (!wantsPaintedPip()) return;
-  const genders: BodyId[] = wantsPipGender() || getGender() === 'female' ? ['male', 'female'] : ['male'];
+  const genders: BodyId[] = bothBodies || wantsPipGender() || getGender() === 'female' ? ['male', 'female'] : ['male'];
   for (const gender of genders) {
     for (const layer of pipLayers(gender)) if (!scene.textures.exists(pipKey(layer, gender))) scene.load.image(pipKey(layer, gender), pipUrl(layer, gender));
   }

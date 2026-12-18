@@ -205,7 +205,8 @@ for (const { id, sc, order, bounds, pairs, max } of prepared) {
     return [g, { size: k, ...clearance(sc, reach, files, R.base * k) }];
   }));
   rows.push({ id, size, max, game, old, x, perPip, before: files });
-  if (write) {
+  // The prologue's x is set by its door and posters (a line with genderChoice), not by the spacing rules.
+  if (write && !story.DIALOGUES[id].lines.some((l) => l.genderChoice)) {
     const file = join(root, 'src/story/dialogue', `${id}.json`);
     let text = readFileSync(file, 'utf8');
     for (const c of sc.cast) {

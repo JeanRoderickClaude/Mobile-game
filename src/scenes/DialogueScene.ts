@@ -7,9 +7,11 @@ import { castArtOf, castFigure, loadPaintedCast, paintedCastKey } from '../entit
 import { matches } from '../story/flags';
 import { BASE_SCALE, FLOOR_Y, STAGE_SCALE, STEP_FORWARD, STEP_SCALE, fitScale } from '../story/stageFit';
 import { backdropKey, backdropUrl } from '../story/backdrops';
-import { CAST, DIALOGUES, PLAYER_CAST_ID, castLook, lineText, type DialogueLine, type StageName, type Tone } from '../story/story';
+import { CAST, DIALOGUES, PLAYER_CAST_ID, castLook, lineText, type Dialogue, type DialogueLine, type StagePlace, type StageName, type Tone } from '../story/story';
 import type { PlayerLook } from '../entities/cosmetics';
-import { equippedLook, getFlags, setFlags } from '../systems/save';
+import { equippedLook, getFlags, setFlags, setGender, setPrologueSeen } from '../systems/save';
+import { addProloguePosters } from '../ui/posters';
+import type { BodyId } from '../data/items';
 import { FONT, FONT_BOLD, makeButton, type Button } from '../ui/widgets';
 
 /** Where to go when the dialogue ends. */
@@ -88,6 +90,9 @@ export class DialogueScene extends Phaser.Scene {
 
   private stage: StageName | null = null;
   private castIds: string[] = [];
+  /** The scene has a poster chooser (a line with genderChoice): both bodies' painted Pip are loaded, whatever the URL flag says. */
+  private hasPosterChoice = false;
+  private dialogue!: Dialogue;
   /** This scene's character scale: STAGE_SCALE, or less where the cast would overlap (fitScale). */
   private stageScale = STAGE_SCALE;
 
@@ -98,11 +103,12 @@ export class DialogueScene extends Phaser.Scene {
   init(data: DialogueSceneData): void {
     this.stage = DIALOGUES[data.dialogueId]?.stage ?? null;
     this.castIds = DIALOGUES[data.dialogueId]?.cast.map((p) => p.id) ?? [];
+    this.hasPosterChoice = DIALOGUES[data.dialogueId]?.lines.some((l) => l.genderChoice) ?? false;
   }
 
   /** Loads the stage's painted backdrop if it is not loaded yet; if the file is missing the drawn backdrop is used. */
   preload(): void {
-    loadPaintedPip(this);
+    loadPaintedPip(this, this.hasPosterChoice);
     loadPaintedCast(this, this.castIds);
     if (!this.stage || this.textures.exists(backdropKey(this.stage))) return;
     this.load.image(backdropKey(this.stage), backdropUrl(this.stage));
@@ -111,6 +117,7 @@ export class DialogueScene extends Phaser.Scene {
   create(data: DialogueSceneData): void {
     const dialogue = DIALOGUES[data.dialogueId];
     if (!dialogue) throw new Error(`No dialogue "${data.dialogueId}" in src/story/dialogue/`);
+    this.dialogue = dialogue;
     this.lines = dialogue.lines;
     this.then = data.then;
     this.index = -1;
@@ -140,12 +147,8 @@ export class DialogueScene extends Phaser.Scene {
     const reach = new Map([...looks].map(([id, look]) => [id, paintedCastKey(this.textures, id) ? { ...castFigure(castArtOf(id)!).reach } : frontReach(this.textures, look)]));
     this.stageScale = fitScale(dialogue, reach);
     if (import.meta.env.DEV && this.stageScale < STAGE_SCALE) console.info(`Dialogue ${data.dialogueId}: characters at ${(this.stageScale / BASE_SCALE).toFixed(2)} times the old size (1.5 does not fit)`);
-    for (const place of dialogue.cast) {
-      const isPip = place.id === PLAYER_CAST_ID;
-      const character = new Character(this, place.x, FLOOR_Y, looks.get(place.id)!, { view: 'front', pip: isPip, cast: place.id }).setScale(this.stageScale).setDepth(10);
-      character.setVisible(!place.offstage);
-      this.actors.set(place.id, { character, x: place.x, reach: reach.get(place.id)!, on: !place.offstage, brightness: this.addBrightness(character) });
-    }
+    for (const place of dialogue.cast) this.addActor(place, looks.get(place.id)!, reach.get(place.id)!);
+    if (this.hasPosterChoice) addProloguePosters(this, (gender) => this.pickPoster(gender));
 
     this.nameText = this.add.text(BOX_X + PAD, 0, '', { fontFamily: FONT_BOLD, fontSize: '26px', color: '#ffffff' }).setDepth(20);
     this.bodyText = this.add
@@ -167,12 +170,41 @@ export class DialogueScene extends Phaser.Scene {
     kb.on('keydown', (e: KeyboardEvent) => {
       const n = Number(e.key);
       if (n >= 1 && n <= this.choiceButtons.length) this.choose(n - 1);
+      else if (this.line?.genderChoice && (n === 1 || n === 2)) this.pickPoster(n === 1 ? 'male' : 'female');
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       for (const event of ['keydown-SPACE', 'keydown-ENTER', 'keydown-ESC', 'keydown']) kb.off(event);
     });
 
     this.show(0);
+  }
+
+  private addActor(place: StagePlace, look: PlayerLook, reach: Actor['reach']): void {
+    const isPip = place.id === PLAYER_CAST_ID;
+    const character = new Character(this, place.x, FLOOR_Y, look, { view: 'front', pip: isPip, cast: place.id }).setScale(this.stageScale).setDepth(10);
+    character.setVisible(!place.offstage);
+    this.actors.set(place.id, { character, x: place.x, reach, on: !place.offstage, brightness: this.addBrightness(character) });
+  }
+
+  /** A tap on a poster (the line with genderChoice): saves Pip's gender, then Pip is built as that body and the scene goes on. */
+  private pickPoster(gender: BodyId): void {
+    if (!this.line?.genderChoice || !this.ready()) return;
+    setGender(gender);
+    setPrologueSeen();
+    const place = this.dialogue.cast.find((p) => p.id === PLAYER_CAST_ID);
+    const old = this.actors.get(PLAYER_CAST_ID);
+    if (place && old) {
+      this.tweens.killTweensOf(old.character);
+      old.character.destroy();
+      const look = equippedLook();
+      this.addActor(place, look, frontReach(this.textures, look));
+    }
+    this.show(this.index + 1);
+  }
+
+  /** True while a poster choice is still ahead (or showing): Skip stays off, since skipping it would leave the gender unset. */
+  private skipLocked(): boolean {
+    return this.lines.slice(Math.max(0, this.index)).some((l) => l.genderChoice);
   }
 
   /** A brightness filter for dimming, or null on the canvas renderer (which falls back to alpha). */
@@ -210,13 +242,13 @@ export class DialogueScene extends Phaser.Scene {
 
   private advance(): void {
     this.pressed = false;
-    if (!this.ready() || this.line?.choices) return;
+    if (!this.ready() || this.line?.choices || this.line?.genderChoice) return;
     this.show(this.index + 1);
   }
 
   /** Jumps to the next line with a choice, or ends the scene when there is none. */
   private skipAhead(): void {
-    if (!this.ready() || this.line?.choices) return;
+    if (!this.ready() || this.line?.choices || this.skipLocked()) return;
     const flags = getFlags();
     const next = this.lines.findIndex((l, i) => i > this.index && l.choices && matches(l.if, flags));
     // Lines skipped over still move people on and off, so a choice sees the right stage.
@@ -262,9 +294,10 @@ export class DialogueScene extends Phaser.Scene {
       .setY(BOX_TOP + PAD + (who ? NAME_H : 0));
 
     const choices = line.choices ?? [];
-    this.hint.setVisible(choices.length === 0);
-    this.skip.bg.setVisible(choices.length === 0);
-    this.skip.label.setVisible(choices.length === 0);
+    const skipOn = choices.length === 0 && !this.skipLocked();
+    this.hint.setText(line.genderChoice ? 'Tap a poster' : 'Tap to continue').setVisible(choices.length === 0);
+    this.skip.bg.setVisible(skipOn);
+    this.skip.label.setVisible(skipOn);
     // Choices stack under the box, moved up if the box leaves too little room.
     const first = Math.min(this.boxBottom + 50, GAME_HEIGHT - 44 - (choices.length - 1) * 76);
     choices.forEach((c, i) => {
@@ -396,7 +429,7 @@ function drawStage(scene: Phaser.Scene, stage: StageName): Phaser.GameObjects.Co
     g.fillStyle(0x8d8f99, 1).fillRect(0, 392, w, STAGE_H - 392); // pavement
     g.fillStyle(0x767884, 1).fillRect(0, 392, w, 6);
     for (let x = 0; x < w; x += 90) g.fillRect(x, 398, 3, STAGE_H - 398);
-  } else if (stage === 'night') {
+  } else if (stage === 'night' || stage === 'rooftop-dusk') {
     g.fillStyle(0x141b2e, 1).fillRect(0, 0, w, STAGE_H); // night sky
     g.fillStyle(0xe8e4c8, 1).fillCircle(450, 90, 26); // moon
     g.fillStyle(0x141b2e, 1).fillCircle(462, 82, 22);

@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { BODIES, isKnownItem, type PlayerLook } from '../entities/cosmetics';
 import { LEVELS } from '../levels';
-import { getFlags, getGender, isChapterDone } from '../systems/save';
+import { getFlags, getGender, getPrologueSeen, isChapterDone } from '../systems/save';
 import castJson from './cast.json';
 import chaptersJson from './chapters.json';
 import { checkFlagMap, matches, type Condition, type FlagValue } from './flags';
@@ -23,7 +23,7 @@ export const PLAYER_CAST_ID = 'pip';
 export const CAST_LOOK_DEFAULTS: PlayerLook = { gender: 'male', body: 'light', outfit: 'tee-grey', hat: 'none', sign: 'none', hair: 'buzz', hairColor: 'brown' };
 
 /** Background strips for the stage. */
-export const STAGES = ['street', 'night', 'harbor', 'cellar', 'velvet', 'cityhall'] as const;
+export const STAGES = ['street', 'night', 'harbor', 'cellar', 'velvet', 'cityhall', 'rooftop-dusk'] as const;
 export type StageName = (typeof STAGES)[number];
 
 /** A character in a scene and where they stand. */
@@ -56,6 +56,11 @@ export interface DialogueLine {
   enter?: string[];
   /** Cast ids that walk off before this line shows. */
   exit?: string[];
+  /**
+   * Optional. The prologue's poster chooser: two posters hang on the stage and this line waits for a tap on one
+   * (left sets Pip's gender to male, right to female). Skip is off until it is made.
+   */
+  genderChoice?: boolean;
   /** Turns the backdrop gray or colour as this line shows (fades over half a second). */
   tone?: Tone;
 }
@@ -134,6 +139,7 @@ function validateDialogue(d: Dialogue, path: string): Dialogue {
     if (line.speaker !== undefined && !Object.hasOwn(CAST, line.speaker)) fail(`line ${i} speaker "${line.speaker}" is not in src/story/cast.json`);
     if (typeof line.text !== 'string' || !line.text) fail(`line ${i} needs "text"`);
     if (line.textFemale !== undefined && (typeof line.textFemale !== 'string' || !line.textFemale)) fail(`line ${i} "textFemale" must be a non-empty string`);
+    if (line.genderChoice !== undefined && (line.genderChoice !== true || line.choices !== undefined)) fail(`line ${i} "genderChoice" must be true and cannot also have "choices"`);
     if (line.if !== undefined) checkFlagMap(line.if, fail, `line ${i} "if"`);
     if (line.choices !== undefined) {
       if (!Array.isArray(line.choices) || line.choices.length < 2 || line.choices.length > 4) fail(`line ${i} needs 2 to 4 "choices"`);
@@ -243,6 +249,8 @@ export function startChapter(scene: Phaser.Scene, index: number): void {
   const chapter = CHAPTERS[index];
   const game = { key: 'game', data: { levelIndex: levelIndexOf(chapter), chapterIndex: index } };
   const intro = pickScene(chapter.intro);
-  if (intro) scene.scene.start('dialogue', { dialogueId: intro.id, then: game });
-  else scene.scene.start(game.key, game.data);
+  const first: { key: string; data: object } = intro ? { key: 'dialogue', data: { dialogueId: intro.id, then: game } } : game;
+  // Chapter 1 of a save that has not made the prologue's poster choice starts with the prologue (a retry never comes here).
+  if (index === 0 && !getPrologueSeen() && DIALOGUES.prologue) scene.scene.start('dialogue', { dialogueId: 'prologue', then: first });
+  else scene.scene.start(first.key, first.data);
 }
