@@ -1,6 +1,6 @@
 # Tacet: game script
 
-Generated 2026-12-17 from commit c910f5d by tools/export-script.mjs (npm run script). Do not edit by hand.
+Generated 2026-12-18 from commit 3f9f82d by tools/export-script.mjs (npm run script). Do not edit by hand.
 
 Ids: a dialogue line is scene:line, counted from 1 in the scene file. Data text is file:field. Code text is file:line in src. {…} marks a value filled in while playing.
 
@@ -703,6 +703,14 @@ Items for sale (prices left out):
 
 - `shop.json:hat-hardhat` Hard hat (hat tab)
 - `shop.json:outfit-jersey` Jersey (outfit tab)
+- `shop.json:hat-beret` Beret (hat tab)
+- `shop.json:hat-crown` Crown (hat tab)
+- `shop.json:hat-flowers` Flower crown (hat tab)
+- `shop.json:outfit-tracksuit` Tracksuit (outfit tab)
+- `shop.json:outfit-poncho` Poncho (outfit tab)
+- `shop.json:outfit-cape` Hero cape (outfit tab)
+- `shop.json:outfit-studded` Studded jacket (outfit tab)
+- `shop.json:outfit-scarf` Checkered scarf (outfit tab)
 
 ### Dialogue screen
 
