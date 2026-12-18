@@ -315,6 +315,8 @@ for (const [ci, ch] of chapters.entries()) {
   const intros = sceneRefs(ch.intro);
   const outros = sceneRefs(ch.outro);
   const order = [];
+  // The prologue is not in chapters.json: it plays before chapter 1's intro for a save that has not seen it.
+  if (ci === 0 && dialogues.prologue) order.push({ scene: 'prologue', role: 'Prologue, plays once before the intro, on a save that has not made the poster choice', many: false });
   intros.forEach((v, j) => order.push({ ...v, role: 'Intro', many: intros.length > 1, last: j === intros.length - 1 }));
   outros.forEach((v, j) => order.push({ ...v, role: ch.endings ? 'Outro, shared by every ending' : 'Outro', many: outros.length > 1, last: j === outros.length - 1 }));
   for (const v of order) {
