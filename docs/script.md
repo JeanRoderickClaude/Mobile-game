@@ -1,6 +1,6 @@
 # Tacet: game script
 
-Generated 2026-12-18 from commit cdfb049 by tools/export-script.mjs (npm run script). Do not edit by hand.
+Generated 2026-12-18 from commit c866c63 by tools/export-script.mjs (npm run script). Do not edit by hand.
 
 Ids: a dialogue line is scene:line, counted from 1 in the scene file. Data text is file:field. Code text is file:line in src. A line with a female version shows it under its id as "(female version)"; the first text is the male default. {…} marks a value filled in while playing.
 
@@ -35,6 +35,21 @@ The chapter map shows each chapter by number and title, with a status (listed un
 ## Chapter 1: Last Song
 
 ### Scenes in play order
+
+#### prologue
+
+Prologue, plays once before the intro, on a save that has not made the poster choice. Stage: rooftop-dusk. Tone at the start: color. On stage at the start: nobody.
+
+- `prologue:1` Narration: Sordin, the evening before. Dusk over the harbor, and a flat roof above the fish market that nobody else knows about.
+- `prologue:2` Narration: Down in the street people hurry home in groups of five and six, heads down. A person alone gets noticed. A group is just traffic.
+- `prologue:3` Narration: At midnight the Quiet Enjoyment Act takes effect.
+- `prologue:4` Pip, thought: \[Rule one of the new rules: no playing. I'm very good at rules.\]
+- `prologue:5` Narration: On the stairwell door hang two posters from last summer. LAST SONG FESTIVAL. Each shows a trumpeter, cheeks puffed, mid-note, very sure of themselves.
+- `prologue:6` Pip, thought \[stage: two posters on the door, the player taps one: the left sets Pip's gender to male, the right to female\]: \[One of them always looked like me. Mostly the nose.\]
+- `prologue:7` Narration \[stage: Pip walks on\]: Pip walks up to the poster and straightens a corner that does not need straightening.
+- `prologue:8` Pip: Um. You look so sure of yourself. I'd like to be, um. More like that. Tomorrow, maybe.
+- `prologue:9` Narration: Pip lifts the dented trumpet and plays one soft note over the roofs. It carries much further than expected. Down in the street a shutter stops closing, and a head leans out.
+- `prologue:10` Pip, thought: \[Okay. Still legal, for another four hours. Tomorrow I'm quiet. Tomorrow I'm so quiet you'll think I left town.\]
 
 #### ch1-intro
 
@@ -734,14 +749,16 @@ Items for sale (prices left out):
 
 Under every scene. A choice button reads "n. option". The signs from drawStage() show only on a stage whose painted backdrop fails to load.
 
-- `DialogueScene.ts:156` Tap to continue (in create())
-- `DialogueScene.ts:159` Skip (in create())
-- `DialogueScene.ts:394` STERLING & PARTNERS (in drawStage())
-- `DialogueScene.ts:395` Focus pays. (in drawStage())
-- `DialogueScene.ts:416` STERLING & PARTNERS (in drawStage())
-- `DialogueScene.ts:417` Focus pays. (in drawStage())
-- `DialogueScene.ts:418` TRAM (in drawStage())
-- `DialogueScene.ts:432` STERLING & PARTNERS (in drawStage())
+- `DialogueScene.ts:159` Tap to continue (in create())
+- `DialogueScene.ts:162` Skip (in create())
+- `DialogueScene.ts:298` Tap a poster (in show())
+- `DialogueScene.ts:298` Tap to continue (in show())
+- `DialogueScene.ts:427` STERLING & PARTNERS (in drawStage())
+- `DialogueScene.ts:428` Focus pays. (in drawStage())
+- `DialogueScene.ts:449` STERLING & PARTNERS (in drawStage())
+- `DialogueScene.ts:450` Focus pays. (in drawStage())
+- `DialogueScene.ts:451` TRAM (in drawStage())
+- `DialogueScene.ts:465` STERLING & PARTNERS (in drawStage())
 
 Speaker names, shown with a colon before each spoken line:
 
