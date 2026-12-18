@@ -556,6 +556,8 @@ const PIP_ZONE_GROW = 8;
 const PIP_HOLE_GROW = 2;
 const PIP_HEAD_GROW = 2;
 const PIP_BRIM_TUCK = 2;
+const PIP_HAIRKEEP_ALPHA = 128; // alpha (0 to 255) from which a hat pixel counts as the hat's visible edge for hairKeep (the mask is grown 2 px past it)
+const PIP_HAIRKEEP_FREE = 16; // source pixels the hairKeep limit widens by over its taper rows (wider than any strip beside a hat)
 const PIP_PAD = 8;
 const PIP_VISIBLE = 16; // alpha above this counts for the crop (the sources hold a few specks at alpha 1 and 2 far from the figure)
 const PIP_PX_PER_UNIT = 11.75;
@@ -895,6 +897,35 @@ async function cutPip(cfg, manifest) {
     const brim = new Int32Array(w).fill(-1);
     for (let y = 0; y < PIP_SPLIT; y++) for (let x = 0; x < w; x++) if (mask[y * w + x] && S[hat.source].px[(y * w + x) * 4 + 3] >= 250) brim[x] = Math.max(brim[x], y);
     const hairUnder = hat.hair === 'under' ? null : maskWhere(w, h, (x, y, p) => hairMask[p] && brim[x] >= 0 && y > brim[x] - PIP_BRIM_TUCK);
+    if (hat.hairKeep && hairUnder) {
+      // Narrow the kept hair beside the hat. The per-column brim keeps hair below the hat's upper corner in every column the
+      // hat's widest rows reach, and the hat's tail (its lower edge slopes in, then runs on as a short strip) leaves that hair
+      // showing beside it, a lopsided strip that runs into the sideburn. In every row where the hat has visible pixels (alpha
+      // PIP_HAIRKEEP_ALPHA and up, not the grown mask) a kept pixel more than hairKeep.outside px outside the hat's left or right
+      // edge is dropped. In a row of the hat's tail (narrower than half its widest row) the edge is that of the last wide row,
+      // so the hair in the middle (the fringe) stays. Over the last hairKeep.taper rows the limit widens evenly by
+      // PIP_HAIRKEEP_FREE px, so the hair below the hat (the sideburn, the bob) starts without a step; rows below keep all hair.
+      const ext = [];
+      let widest = 0;
+      for (let y = 0; y < PIP_SPLIT; y++) {
+        let l = -1, r = -1;
+        for (let x = 0; x < w; x++) if (mask[y * w + x] && S[hat.source].px[(y * w + x) * 4 + 3] >= PIP_HAIRKEEP_ALPHA) { if (l < 0) l = x; r = x; }
+        ext.push([l, r]);
+        if (l >= 0) widest = Math.max(widest, r - l + 1);
+      }
+      const rows = [];
+      for (let y = 0; y < PIP_SPLIT; y++) if (ext[y][0] >= 0) rows.push(y);
+      const last = rows[rows.length - 1];
+      let ref = ext[rows[0]];
+      let dropped = 0;
+      for (const y of rows) {
+        if (ext[y][1] - ext[y][0] + 1 >= widest / 2) ref = ext[y];
+        const fade = Math.max(0, y - (last - hat.hairKeep.taper)) / hat.hairKeep.taper;
+        const tol = hat.hairKeep.outside + Math.round(fade * PIP_HAIRKEEP_FREE);
+        for (let x = 0; x < w; x++) if (hairUnder[y * w + x] && (x < ref[0] - tol || x > ref[1] + tol)) { hairUnder[y * w + x] = 0; dropped++; }
+      }
+      hat.hairKeepReport = `rows ${rows[0]}..${last} (${rows.length} rows with hat pixels), ${dropped} kept hair pixels dropped beside the hat`;
+    }
     return { hat, mask, brim, hairUnder };
   });
 
@@ -1082,7 +1113,7 @@ async function cutPip(cfg, manifest) {
       }
       if (c.hat.hair === 'hidden') {
         const kept = maskCount(maskWhere(w, h, (x, y, p) => L[c.hat.hairUnder].px[p * 4 + 3] > 0));
-        report.push(`  ${c.hat.layer.padEnd(12)} hair hidden: layer ${c.hat.hairUnder} keeps ${kept} of ${hairTotal} hair pixels below the brim (the rest is under the hat); 0 kept pixels above the brim uncovered`);
+        report.push(`  ${c.hat.layer.padEnd(12)} hair hidden: layer ${c.hat.hairUnder} keeps ${kept} of ${hairTotal} hair pixels below the brim (the rest is under the hat); 0 kept pixels above the brim uncovered${c.hat.hairKeepReport ? `; hairKeep: ${c.hat.hairKeepReport}` : ''}`);
       } else {
         report.push(`  ${c.hat.layer.padEnd(12)} hair under: all ${hairTotal} hair pixels stay below the hat layer; ${covered} lie under opaque hat pixels, ${visibleInHat} show through a gap inside the hat's outline, ${above} lie above the hat's top (y ${hatTop}) and ${hairTotal - covered - visibleInHat - above} outside its outline`);
       }
