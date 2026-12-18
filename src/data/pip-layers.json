@@ -54,15 +54,6 @@
           ]
         },
         {
-          "layer": "next-base",
-          "item": null,
-          "set": "next",
-          "files": [
-            "public/art/pip/next-base.webp",
-            "public/art/pip/next-base@2x.webp"
-          ]
-        },
-        {
           "layer": "tracksuit",
           "item": "outfit-tracksuit",
           "set": "next",
@@ -105,15 +96,6 @@
           "files": [
             "public/art/pip/scarf.webp",
             "public/art/pip/scarf@2x.webp"
-          ]
-        },
-        {
-          "layer": "next-hair",
-          "item": "hc-brown",
-          "set": "next",
-          "files": [
-            "public/art/pip/next-hair.webp",
-            "public/art/pip/next-hair@2x.webp"
           ]
         },
         {
@@ -201,15 +183,6 @@
           ]
         },
         {
-          "layer": "next-base",
-          "item": null,
-          "set": "next",
-          "files": [
-            "public/art/pip-f/next-base.webp",
-            "public/art/pip-f/next-base@2x.webp"
-          ]
-        },
-        {
           "layer": "tracksuit",
           "item": "outfit-tracksuit",
           "set": "next",
@@ -252,15 +225,6 @@
           "files": [
             "public/art/pip-f/scarf.webp",
             "public/art/pip-f/scarf@2x.webp"
-          ]
-        },
-        {
-          "layer": "next-hair",
-          "item": "hc-brown",
-          "set": "next",
-          "files": [
-            "public/art/pip-f/next-hair.webp",
-            "public/art/pip-f/next-hair@2x.webp"
           ]
         },
         {

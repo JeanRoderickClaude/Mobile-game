@@ -189,7 +189,8 @@ for (const { id, sc, order, bounds, pairs, max } of prepared) {
   let lo = 0, hi = W;
   for (let n = 0; n < 50; n++) {
     const mid = (lo + hi) / 2;
-    if (pack(pairs, sc.reach, bounds, s, mid, order)) lo = mid; else hi = mid;
+    // both packings must fit: with a reach that differs left and right (her bob side) the right-hand packing can fail by a rounding hair at the optimum
+    if (pack(pairs, sc.reach, bounds, s, mid, order) && packRight(pairs, sc.reach, bounds, s, mid, order)) lo = mid; else hi = mid;
   }
   const left = pack(pairs, sc.reach, bounds, s, lo, order), right = packRight(pairs, sc.reach, bounds, s, lo, order);
   // Halfway between the lowest and highest positions: a tight row stays as it is, a character with room is centred.

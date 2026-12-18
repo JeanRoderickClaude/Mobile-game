@@ -1,40 +1,13 @@
 {
   "note": "Written by npm run art (tools/process-art.mjs) for the painted front-view female Pip. Do not edit by hand.",
   "pxPerUnit": 11.75,
-  "width": 26.81,
-  "height": 77.28,
-  "originX": 0.501587,
-  "originY": 0.990088,
+  "width": 30.798264,
+  "height": 78.390345,
+  "originX": 0.50138149,
+  "originY": 0.9902284,
   "reach": {
-    "left": 12.68,
-    "right": 12.68,
-    "top": 75.74
-  },
-  "next": {
-    "note": "The art the game does not read yet (items' \"next\" in src/data/shop.json): these layers share this wider crop, not the one above. Written by npm run art.",
-    "width": 30.64,
-    "height": 78.38,
-    "originX": 0.5,
-    "originY": 0.990228,
-    "reach": {
-      "left": 14.55,
-      "right": 14.64,
-      "top": 76.85
-    },
-    "layers": [
-      "next-base",
-      "tracksuit",
-      "poncho",
-      "cape",
-      "studded",
-      "scarf",
-      "next-hair",
-      "hair-beanie",
-      "hat-beanie",
-      "hair-beret",
-      "hat-beret",
-      "hat-crown",
-      "hat-flowers"
-    ]
+    "left": 14.55,
+    "right": 14.64,
+    "top": 76.85
   }
 }

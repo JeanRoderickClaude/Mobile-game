@@ -25,8 +25,6 @@ export const FRONT_SHAPES: Record<ItemCategory, string[]> = {
 };
 
 /** A painted Pip body: where its art comes from and goes to (paths from the repository root). */
-export const NEXT_BASE = 'next-base';
-
 export interface BodyDef {
   /** The bald master picture, in art-source/<folder>/. The folder is also where every item's `source` lives. */
   master: string;
@@ -123,9 +121,11 @@ export interface ManifestItem {
   /** Painted art per body. A body with no entry cannot use the item. */
   art?: Partial<Record<BodyId, ArtEntry>>;
   /**
-   * Art that npm run art builds but the game does not read yet: the layers go on a second, wider crop (the `next` block of
-   * the body's layout file) and are listed in pip-layers.json with `"set": "next"`. `art` is the only thing items.ts,
-   * the locker and the dialogue stage read, so an item in `next` changes nothing in the game. Moving an entry to `art` wires it.
+   * Art that npm run art builds but the game does not read yet: the layers sit on the same crop as the layers of `art` (one
+   * crop per body, in the body's layout file, wide enough for every layer) and are listed in pip-layers.json with
+   * `"set": "next"`. They are drawn over the base and the hair of `art`. `art` is the only thing items.ts, the locker and the
+   * dialogue stage read, so an item in `next` changes nothing in the game. Moving an entry to `art` wires it (and the base must
+   * then be cut for it: see the report line "next set against the main base and hair" of npm run art).
    */
   next?: Partial<Record<BodyId, ArtEntry>>;
 }
@@ -262,9 +262,10 @@ export function checkShop(input: unknown, files: FileList, options: CheckOptions
         continue;
       }
       if (typeof art.source !== 'string' || !art.source) fail(aw, 'needs a "source" picture (or "layer": null for an item that draws no layer)');
+      if (isNext && item.category === 'haircolor') fail(aw, 'the next set is drawn over the hair of "art" (the same pixels): remove "next" from the hair colour');
       if (art.layer === undefined) art.layer = item.id; // the default: the layer is named after the item
       if (typeof art.layer !== 'string' || !LAYER_NAME.test(art.layer)) fail(aw, `layer ${JSON.stringify(art.layer)} must be a file name like "jersey" (lower case letters, digits and hyphens)`);
-      if (art.layer === 'base' || art.layer === 'master' || art.layer === NEXT_BASE) fail(aw, `layer "${art.layer}" is reserved`);
+      if (art.layer === 'base' || art.layer === 'master') fail(aw, `layer "${art.layer}" is reserved`);
       if (item.category === 'sign') fail(aw, 'a sign cannot have a layer of its own (npm run art has no cut for signs); use "layer": null');
       needFile(aw, sourcePath(body, art.source as string), 'art source');
       if (item.category === 'haircolor') {
@@ -278,7 +279,7 @@ export function checkShop(input: unknown, files: FileList, options: CheckOptions
         if (isNext && art.hair === undefined) fail(aw, 'a hat in "next" needs "hair": "hidden" or "under"');
         if (mode === 'hidden') {
           if (typeof art.hairUnder !== 'string' || !LAYER_NAME.test(art.hairUnder)) fail(aw, 'a hat with hidden hair needs "hairUnder": the name of the layer that keeps the hair visible below its brim');
-          if (art.hairUnder === art.layer || art.hairUnder === 'base' || art.hairUnder === 'master' || art.hairUnder === NEXT_BASE) fail(aw, `hair-under layer "${art.hairUnder}" must be a name of its own`);
+          if (art.hairUnder === art.layer || art.hairUnder === 'base' || art.hairUnder === 'master' ) fail(aw, `hair-under layer "${art.hairUnder}" must be a name of its own`);
         } else if (art.hairUnder !== undefined) fail(aw, 'a hat with hair "under" has no hair-under layer: the whole hair is drawn below it');
         if (art.hair === undefined && !isNext) art.hair = 'hidden';
       } else {
@@ -378,9 +379,9 @@ export interface PipPlan {
   outfits: { item: string; layer: string; source: string; region?: Region }[];
   hair: { item: string; layer: string; source: string; from: string; region?: Region };
   hats: { item: string; layer: string; source: string; from?: string; hair: 'hidden' | 'under'; hairUnder?: string }[];
-  /** "art" (what the game draws) or "next" (built, not read by the game yet, on the wider crop). */
+  /** "art" (what the game draws) or "next" (built, not read by the game yet, on the same crop). */
   set: PipSet;
-  /** The name of the base layer: "base", or NEXT_BASE in the next set. */
+  /** The name of the base layer: "base". The next set has none of its own to write (it is drawn over the main set's base), but cuts one to check against. */
   baseName: string;
   /** Every layer, bottom first: base, outfits, hair, then each hat's hair-under layer (hair "hidden") and the hat. */
   layers: string[];
@@ -394,26 +395,27 @@ export type PipSet = 'art' | 'next';
 export function pipPlan(manifest: ShopManifest, bodyId: BodyId, fail: (msg: string) => never, set: PipSet = 'art'): PipPlan {
   const body = manifest.bodies[bodyId];
   const key = set === 'next' ? 'next' : 'art';
-  const baseName = set === 'next' ? NEXT_BASE : 'base';
-  const withLayer = (category: ItemCategory) =>
-    (set === 'next' ? [...manifest.items, ...retiredItems(manifest)] : manifest.items).filter((i) => i.category === category && typeof i[key]?.[bodyId]?.layer === 'string').map((i) => ({ item: i.id, ...(i[key] as Record<BodyId, ArtEntry>)[bodyId] }));
+  const baseName = 'base';
+  // The next set is drawn over the main set's base and hair: its hair is the hair of "art", only its outfits and hats are its own.
+  const withLayer = (category: ItemCategory, k: 'art' | 'next' = key) =>
+    (k === 'next' ? [...manifest.items, ...retiredItems(manifest)] : manifest.items).filter((i) => i.category === category && typeof i[k]?.[bodyId]?.layer === 'string').map((i) => ({ item: i.id, ...(i[k] as Record<BodyId, ArtEntry>)[bodyId] }));
   const outfits = withLayer('outfit').map((a) => ({ item: a.item, layer: a.layer as string, source: a.source as string, ...(a.region ? { region: a.region } : {}) }));
-  const hairs = withLayer('haircolor');
+  const hairs = withLayer('haircolor', 'art');
   const hats = withLayer('hat').map((a) => ({ item: a.item, layer: a.layer as string, source: a.source as string, ...(a.from ? { from: a.from } : {}), hair: a.hair ?? 'hidden', ...(a.hairUnder ? { hairUnder: a.hairUnder } : {}) }));
-  if (set === 'next' && !outfits.length && !hats.length && !hairs.length) {
+  if (set === 'next' && !outfits.length && !hats.length) {
     return { body: bodyId, tag: body.out.slice(body.out.lastIndexOf('/') + 1), master: body.master.slice(body.master.lastIndexOf('/') + 1).replace(/\.png$/, ''), dir: sourceDir(body).replace(/^art-source\//, ''), out: body.out.replace(/^public\/art\//, ''), cut: body.cut, outfits, hair: null as never, hats, set, baseName, layers: [], itemOf: new Map() };
   }
   if (hairs.length !== 1) fail(`needs exactly one hair colour item with a layer (the picture the hair is cut from), found ${hairs.length}${hairs.length ? `: ${hairs.map((h) => `"${h.item}"`).join(', ')}` : ''}`);
   const h = hairs[0];
-  const layers = [baseName];
-  const itemOf = new Map<string, string | null>([[baseName, null]]);
+  const layers = set === 'next' ? [] : [baseName];
+  const itemOf = new Map<string, string | null>(set === 'next' ? [] : [[baseName, null]]);
   const add = (layer: string, item: string): void => {
     if (itemOf.has(layer)) fail(`layer "${layer}" is used twice (items ${itemOf.get(layer) ? `"${itemOf.get(layer)}" and ` : ''}"${item}"): layer names must be unique per body`);
     itemOf.set(layer, item);
     layers.push(layer);
   };
   for (const o of outfits) add(o.layer, o.item);
-  add(h.layer as string, h.item);
+  if (set !== 'next') add(h.layer as string, h.item);
   for (const hat of hats) { if (hat.hair === 'hidden') add(hat.hairUnder as string, hat.item); add(hat.layer, hat.item); }
   return {
     body: bodyId,

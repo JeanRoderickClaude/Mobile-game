@@ -11,10 +11,6 @@
     {"id": "hc-brown", "name": "Brown hair", "category": "haircolor", "price": 0, "default": true, "art": {"male": {"layer": "hair", "source": "pip-vest", "from": "pip-vest-bald"}, "female": {"layer": "hair", "source": "pip-f-bob", "from": "pip-f-base", "region": {
       "y1": {"measure": "lowestHair", "rows": [0, 330], "margin": 6, "expect": 257},
       "guards": {"eye-left": [470, 165, 502, 186], "eye-right": [522, 165, 552, 186], "mouth": [492, 212, 530, 234], "ear-piece": {"box": [556, 169, 569, 199], "forbid": "teal"}},
-      "eyebrowBox": [475, 150, 560, 172]}}},
-      "next": {"male": {"layer": "next-hair", "source": "pip-vest", "from": "pip-vest-bald"}, "female": {"layer": "next-hair", "source": "pip-f-bob", "from": "pip-f-base", "region": {
-      "y1": {"measure": "lowestHair", "rows": [0, 330], "margin": 6, "expect": 257},
-      "guards": {"eye-left": [470, 165, 502, 186], "eye-right": [522, 165, 552, 186], "mouth": [492, 212, 530, 234], "ear-piece": {"box": [556, 169, 569, 199], "forbid": "teal"}},
       "eyebrowBox": [475, 150, 560, 172]}}}},
     {"id": "hat-hardhat", "name": "Hard hat", "category": "hat", "price": 320, "shape": "hardhat", "front": "hardhat", "color": "#f2b705", "accent": "#c48f00", "art": {"male": {"layer": "hardhat", "source": "pip-hardhat", "hairUnder": "hair-hat", "hair": "hidden"}}, "reach": [20.5,20.5,81]},
     {"id": "outfit-jersey", "name": "Jersey", "category": "outfit", "price": 240, "shape": "jersey", "front": "jersey", "color": "#16a085", "accent": "#f2c94c", "art": {"male": {"layer": "jersey", "source": "pip-jersey"}}}

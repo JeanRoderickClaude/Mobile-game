@@ -749,11 +749,13 @@ const pipWritten = {};
 async function pip() {
   // The manifest and the sources it names are checked first; the layers and layout files are what this run writes.
   const manifest = checkShop(JSON.parse(readFileSync(resolve(ROOT, process.env.SHOP_MANIFEST ?? 'src/data/shop.json'), 'utf8')), new Set(listFiles('art-source')), { outputs: false });
-  for (const id of BODY_IDS) await cutPip(cfgFor(pipPlan(manifest, id, (m) => { throw new Error(`shop.json, body "${id}": ${m}`); }), manifest), manifest);
-  // The next set: art the game does not read yet, cut after the main set and written on its own, wider crop (the layout's `next` block).
+  // Per body: the layers the game draws (the main set) and the retired items' layers (the next set, not read by the game) are
+  // cut one after the other, then written together on one crop (writePip).
   for (const id of BODY_IDS) {
+    const main = await cutPip(cfgFor(pipPlan(manifest, id, (m) => { throw new Error(`shop.json, body "${id}": ${m}`); }), manifest), manifest);
     const nextPlan = pipPlan(manifest, id, (m) => { throw new Error(`shop.json, body "${id}", next: ${m}`); }, 'next');
-    if (nextPlan.layers.length) await cutPip(cfgFor(nextPlan, manifest), manifest);
+    const next = nextPlan.layers.length ? await cutPip(cfgFor(nextPlan, manifest), manifest) : null;
+    await writePip(main, next, manifest);
   }
 
   // The list of every file written, then the checks against the manifest and the disk. A layer no item has any more is
@@ -1089,7 +1091,7 @@ async function cutPip(cfg, manifest) {
         const full = unpremultiply({ w, h, c: 4, px: Float32Array.from(layer.px) });
         const raw = Buffer.alloc(w * h * 4);
         for (let i = 0; i < raw.length; i++) raw[i] = Math.max(0, Math.min(255, Math.round(full.px[i])));
-        await sharp(raw, { raw: { width: w, height: h, channels: 4 } }).png().toFile(join(process.env.PIP_DEBUG_DIR, `${cfg.plan.tag}-${name === 'base' ? cfg.baseName : name}.png`));
+        await sharp(raw, { raw: { width: w, height: h, channels: 4 } }).png().toFile(join(process.env.PIP_DEBUG_DIR, `${cfg.plan.tag}-${name === 'base' ? 'next-base' : name === hs.layer ? 'next-hair' : name}.png`));
       }
     }
     // the per-layer numbers
@@ -1122,8 +1124,8 @@ async function cutPip(cfg, manifest) {
   }
 
   if (cfg.baseName !== 'base') { L[cfg.baseName] = L.base; delete L.base; }
-  // One crop for every layer: the union of every source's (variants that cut layers: every layer's) visible pixels
-  // (alpha above PIP_VISIBLE), padded.
+  // The visible extent of the layers' pixels (alpha above PIP_VISIBLE), padded: the union of every source's (variants that
+  // cut layers: every layer's). The crop itself is chosen in writePip, once the main set and the next set are both cut.
   const extent = cfg.extentFrom === 'layers' || cfg.next ? Object.values(L) : sources.map((n) => S[n]);
   let x0 = w, x1 = 0, y0 = h, y1 = 0, soleY = 0, bx0 = w, bx1 = 0, hairTop = h;
   for (const im of extent) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -1136,50 +1138,148 @@ async function cutPip(cfg, manifest) {
     if (a > 128) { soleY = Math.max(soleY, y + 1); bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x + 1); }
   }
   x0 = Math.max(0, x0 - PIP_PAD); y0 = Math.max(0, y0 - PIP_PAD); x1 = Math.min(w - 1, x1 + PIP_PAD); y1 = Math.min(h - 1, y1 + PIP_PAD);
-  const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
-  const anchorX = (bx0 + bx1) / 2;
-  for (const res of [1, 2]) {
-    const ow = Math.round((cw * PIP_FILE_PX_PER_UNIT * res) / PIP_PX_PER_UNIT), oh = Math.round((ch * PIP_FILE_PX_PER_UNIT * res) / PIP_PX_PER_UNIT);
-    for (const [name, layer] of Object.entries(L)) {
-      const rel = at(`${cfg.out}/${name}.webp`, res);
-      const ratio = noUpscale(rel, cw, ch, ow, oh);
-      const out = unpremultiply(resize(crop(layer, x0, y0, cw, ch), ow, oh));
-      const bytes = await save(out, rel, { lossless: true, effort: 6, exact: false });
-      report.push(`${rel.padEnd(25)} ${ow}x${oh}  ${(bytes / 1024).toFixed(1).padStart(6)} KB  crop ${cw}x${ch} at ${x0},${y0}; ${ratio}`);
-      if (cfg.next && res === 1) {
-        const st = cfg.layerStats[name];
-        report.push(`  ${name.padEnd(12)} figure pixels ${st.n} with alpha above 0, ${st.n128} above 128; first row ${st.a}, last row ${st.b} (alpha above ${PIP_VISIBLE}); topmost row at alpha above 20: ${st.top20}`);
-      }
-    }
-  }
-  const outPath = manifest.bodies[cfg.body].out;
-  for (const layer of cfg.plan.layers) if (!L[layer]) throw new Error(`${tag}: layer "${layer}" was not cut`);
-  const written = cfg.plan.layers.map((layer) => ({ layer, item: cfg.plan.itemOf.get(layer), ...(cfg.next ? { set: 'next' } : {}), files: layerFiles(outPath, layer) }));
-  if (cfg.next) pipWritten[cfg.body].layers.push(...written);
-  else pipWritten[cfg.body] = { out: outPath, layout: cfg.layoutFile, layers: written };
-  // Every opaque pixel of any look, in units from the anchor: what the dialogue stage needs to keep figures apart.
+  // Every opaque pixel of any look, in source pixels: what the dialogue stage needs to keep figures apart.
   let rx0 = w, rx1 = 0;
   for (const im of extent) for (let p = 0; p < w * h; p++) if (im.px[p * 4 + 3] > 128) { rx0 = Math.min(rx0, p % w); rx1 = Math.max(rx1, (p % w) + 1); }
+  return { cfg, L, w, h, tag, base, bounds: { x0, y0, x1, y1 }, soleY, anchorX: (bx0 + bx1) / 2, hairTop, rx0, rx1 };
+}
+
+/**
+ * One crop per body for every layer, the game's and the retired items'. The crop keeps the resampling grid the files
+ * always had: the main set's own window (cw by ch source pixels, resized to ow by oh file pixels, so rx = cw / ow source
+ * pixels per file pixel) is extended by whole file pixels on each side, so every source pixel the old window covered lands
+ * in the same file pixel with the same weights, and the layers the game draws come out identical, pixel for pixel, inside
+ * the old window. The new file pixels at the edge are cut from the same layers (transparent where the figure has nothing).
+ * The window is wide enough for every layer of the next set too. At 1x and at @2x the extensions are whole file pixels of
+ * each file, chosen so the two files agree on the figure's width and anchor in units to a few hundredths of a unit
+ * (they cannot agree exactly: 124 and 249 file pixels are not a ratio of whole numbers); the layout holds the 1x numbers.
+ */
+function resizeWindow(im, x0, y0, rx, ry, l, t, OW, OH) {
+  const out = img(OW, OH, im.c);
+  for (let k = 0; k < OH; k++) {
+    const ys = y0 + (k - t) * ry, ye = ys + ry;
+    if (Math.floor(ys) < 0 || Math.ceil(ye) > im.h) throw new Error(`the crop reaches past the picture (rows ${ys.toFixed(2)}..${ye.toFixed(2)})`);
+    for (let j = 0; j < OW; j++) {
+      const xs = x0 + (j - l) * rx, xe = xs + rx;
+      if (Math.floor(xs) < 0 || Math.ceil(xe) > im.w) throw new Error(`the crop reaches past the picture (columns ${xs.toFixed(2)}..${xe.toFixed(2)})`);
+      const acc = new Float64Array(im.c);
+      let wsum = 0;
+      for (let yy = Math.floor(ys); yy < Math.ceil(ye); yy++) {
+        const wy = Math.min(ye, yy + 1) - Math.max(ys, yy);
+        for (let xx = Math.floor(xs); xx < Math.ceil(xe); xx++) {
+          const wx = Math.min(xe, xx + 1) - Math.max(xs, xx);
+          const wgt = wx * wy, i = (yy * im.w + xx) * im.c;
+          for (let c = 0; c < im.c; c++) acc[c] += im.px[i + c] * wgt;
+          wsum += wgt;
+        }
+      }
+      const o = (k * OW + j) * im.c;
+      for (let c = 0; c < im.c; c++) out.px[o + c] = acc[c] / wsum;
+    }
+  }
+  return out;
+}
+
+/** Pads (whole file pixels) for one axis at 1x and @2x: at least the need, as equal as possible in units (size / o file pixels). */
+function pickPads(need1, need2, o1, o2, size) {
+  const u1 = size / o1, u2 = size / o2;
+  let best = null;
+  for (let a1 = need1[0]; a1 <= need1[0] + 3; a1++) for (let b1 = need1[1]; b1 <= need1[1] + 3; b1++)
+    for (let a2 = need2[0]; a2 <= need2[0] + 6; a2++) for (let b2 = need2[1]; b2 <= need2[1] + 6; b2++) {
+      const cost = Math.abs((o1 + a1 + b1) * u1 - (o2 + a2 + b2) * u2) + Math.abs(a1 * u1 - a2 * u2) + 0.001 * (a1 + b1);
+      if (!best || cost < best.cost - 1e-12) best = { cost, p1: [a1, b1], p2: [a2, b2], dW: (o1 + a1 + b1) * u1 - (o2 + a2 + b2) * u2, dL: a1 * u1 - a2 * u2 };
+    }
+  return best;
+}
+
+async function writePip(main, next, manifest) {
+  const { cfg, w } = main;
+  const parts = next ? [main, next] : [main];
+  if (next && (next.soleY !== main.soleY || next.anchorX !== main.anchorX)) throw new Error(`${main.tag}: the next set's anchor differs from the main set's`);
   const r2 = (v) => Math.round(v * 100) / 100;
+  const { x0, y0, x1, y1 } = main.bounds;
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+  // the main set's own crop and layout numbers, exactly as they were before the crop grew
+  const old = {
+    width: r2(cw / PIP_PX_PER_UNIT), height: r2(ch / PIP_PX_PER_UNIT),
+    originX: r2(((main.anchorX - x0) / cw) * 10000) / 10000, originY: r2(((main.soleY - y0) / ch) * 10000) / 10000,
+  };
+  const ux0 = Math.min(...parts.map((p) => p.bounds.x0)), ux1 = Math.max(...parts.map((p) => p.bounds.x1));
+  const uy0 = Math.min(...parts.map((p) => p.bounds.y0)), uy1 = Math.max(...parts.map((p) => p.bounds.y1));
+  const G = {};
+  for (const res of [1, 2]) {
+    const ow = Math.round((cw * PIP_FILE_PX_PER_UNIT * res) / PIP_PX_PER_UNIT), oh = Math.round((ch * PIP_FILE_PX_PER_UNIT * res) / PIP_PX_PER_UNIT);
+    const rx = cw / ow, ry = ch / oh;
+    G[res] = { ow, oh, rx, ry, needX: [Math.ceil((x0 - ux0) / rx), Math.ceil((ux1 - x1) / rx)], needY: [Math.ceil((y0 - uy0) / ry), Math.ceil((uy1 - y1) / ry)] };
+    G[res].needX = G[res].needX.map((n) => Math.max(0, n));
+    G[res].needY = G[res].needY.map((n) => Math.max(0, n));
+  }
+  const px = pickPads(G[1].needX, G[2].needX, G[1].ow, G[2].ow, old.width);
+  const py = pickPads(G[1].needY, G[2].needY, G[1].oh, G[2].oh, old.height);
+  G[1].padX = px.p1; G[2].padX = px.p2; G[1].padY = py.p1; G[2].padY = py.p2;
+  report.push(`${main.tag}: crop kept on the old resampling grid (${cw} by ${ch} source pixels at ${x0},${y0} for ${G[1].ow} by ${G[1].oh} and ${G[2].ow} by ${G[2].oh} file pixels); window ${ux0}..${ux1} by ${uy0}..${uy1} needs ${G[1].needX} / ${G[1].needY} file pixels more at 1x and ${G[2].needX} / ${G[2].needY} at @2x; pads used (left, right / top, bottom) 1x ${G[1].padX} / ${G[1].padY}, @2x ${G[2].padX} / ${G[2].padY}; 1x and @2x differ by ${px.dW.toFixed(4)} units in width (anchor ${px.dL.toFixed(4)}) and ${py.dW.toFixed(4)} in height (anchor ${py.dL.toFixed(4)})`);
+
+  const outPath = manifest.bodies[cfg.body].out;
+  const written = [];
+  for (const part of parts) {
+    const pc = part.cfg;
+    for (const layer of pc.plan.layers) if (!part.L[layer]) throw new Error(`${part.tag}: layer "${layer}" was not cut`);
+    for (const res of [1, 2]) {
+      const g = G[res], OW = g.ow + g.padX[0] + g.padX[1], OH = g.oh + g.padY[0] + g.padY[1];
+      for (const name of pc.plan.layers) {
+        const rel = at(`${pc.out}/${name}.webp`, res);
+        const ratio = noUpscale(rel, Math.floor(g.rx * OW), Math.floor(g.ry * OH), OW, OH);
+        const out = unpremultiply(resizeWindow(part.L[name], x0, y0, g.rx, g.ry, g.padX[0], g.padY[0], OW, OH));
+        const bytes = await save(out, rel, { lossless: true, effort: 6, exact: false });
+        report.push(`${rel.padEnd(25)} ${OW}x${OH}  ${(bytes / 1024).toFixed(1).padStart(6)} KB  window ${cw}x${ch} at ${x0},${y0} plus ${g.padX} / ${g.padY} file pixels; ${ratio}`);
+        if (pc.next && res === 1) {
+          const st = pc.layerStats[name];
+          report.push(`  ${name.padEnd(12)} figure pixels ${st.n} with alpha above 0, ${st.n128} above 128; first row ${st.a}, last row ${st.b} (alpha above ${PIP_VISIBLE}); topmost row at alpha above 20: ${st.top20}`);
+        }
+      }
+    }
+    written.push(...pc.plan.layers.map((layer) => ({ layer, item: pc.plan.itemOf.get(layer), ...(pc.next ? { set: 'next' } : {}), files: layerFiles(outPath, layer) })));
+  }
+  pipWritten[cfg.body] = { out: outPath, layout: cfg.layoutFile, layers: written };
+
+  if (next) {
+    // The next set has no base or hair of its own: it is drawn over the main set's. The hair is cut by the same rule from the
+    // same pictures, so the two must be the same pixels; the base differs by the outfits' regions, and the report says where.
+    const hairName = cfg.hair.layer;
+    let hairDiff = 0;
+    for (let p = 0; p < w * main.h; p++) if (pxDiff(main.L[hairName], next.L[hairName], p) !== 0) hairDiff++;
+    if (hairDiff) throw new Error(`${main.tag}: the next set's hair differs from the main hair in ${hairDiff} pixels`);
+    // Master pixels the main base keeps where the next set's base is cut out: they would show behind a next outfit that is see-through there.
+    let ghost = 0, extra = 0;
+    const ghostBy = Object.fromEntries(next.cfg.outfits.map((o) => [o.layer, 0]));
+    for (let p = 0; p < w * main.h; p++) {
+      const mb = main.L.base.px[p * 4 + 3], nb = next.L.base.px[p * 4 + 3];
+      if (mb > 0 && nb === 0) {
+        ghost++;
+        for (const o of next.cfg.outfits) if (next.L[o.layer].px[p * 4 + 3] < 250) ghostBy[o.layer]++;
+      }
+      if (mb === 0 && nb > 0) extra++;
+    }
+    report.push(`${main.tag}: next set against the main base and hair: hair identical (${hairName}, 0 of ${w * main.h} pixels differ); the main base keeps ${ghost} master pixels where the next set's base is cut out, of which a next outfit leaves see-through (alpha under 250) ${Object.entries(ghostBy).map(([k, v]) => `${k} ${v}`).join(', ')}; the next base keeps ${extra} pixels the main base has cut out`);
+  }
+
+  // Layout. The 1x numbers; the crop's width, height and anchor in units follow from the old numbers and the pads, so the old pixels
+  // keep their size and place (the rounding the old numbers carried is kept on purpose).
+  const ux = old.width / G[1].ow, uy = old.height / G[1].oh;
+  const width = (G[1].ow + G[1].padX[0] + G[1].padX[1]) * ux, height = (G[1].oh + G[1].padY[0] + G[1].padY[1]) * uy;
+  const fix = (v, d) => Number(v.toFixed(d));
+  const rxMin = Math.min(...parts.map((p) => p.rx0)), rxMax = Math.max(...parts.map((p) => p.rx1)), hairTop = Math.min(...parts.map((p) => p.hairTop));
   const layout = {
     note: cfg.note,
     pxPerUnit: PIP_PX_PER_UNIT,
-    width: r2(cw / PIP_PX_PER_UNIT),
-    height: r2(ch / PIP_PX_PER_UNIT),
-    originX: r2((anchorX - x0) / cw * 10000) / 10000,
-    originY: r2((soleY - y0) / ch * 10000) / 10000,
-    reach: { left: r2((anchorX - rx0) / PIP_PX_PER_UNIT), right: r2((rx1 - anchorX) / PIP_PX_PER_UNIT), top: r2((soleY - hairTop) / PIP_PX_PER_UNIT) },
+    width: fix(width, 6),
+    height: fix(height, 6),
+    originX: fix((G[1].padX[0] * ux + old.originX * old.width) / width, 8),
+    originY: fix((G[1].padY[0] * uy + old.originY * old.height) / height, 8),
+    reach: { left: r2((main.anchorX - rxMin) / PIP_PX_PER_UNIT), right: r2((rxMax - main.anchorX) / PIP_PX_PER_UNIT), top: r2((main.soleY - hairTop) / PIP_PX_PER_UNIT) },
   };
-  if (cfg.next) {
-    // the next set's crop goes into the body's layout file under `next`; every other field stays as the main set wrote it
-    const file = JSON.parse(readFileSync(join(ROOT, cfg.layoutFile), 'utf8'));
-    const { note, pxPerUnit, ...crop } = layout;
-    void note; void pxPerUnit;
-    for (const k of ['originX', 'originY']) crop[k] = Number(crop[k].toFixed(6));
-    file.next = { note: 'The art the game does not read yet (items\' "next" in src/data/shop.json): these layers share this wider crop, not the one above. Written by npm run art.', ...crop, layers: cfg.plan.layers };
-    writeFileSync(join(ROOT, cfg.layoutFile), JSON.stringify(file, null, 2) + '\n');
-  } else writeFileSync(join(ROOT, cfg.layoutFile), JSON.stringify(layout, null, 2) + '\n');
-  report.push(`src/data/${cfg.layoutFile.replace(/^src\/data\//, '').padEnd(14)}${cfg.next ? ' next' : ''} ${layout.width} x ${layout.height} units, origin ${layout.originX}, ${layout.originY}, reach left ${layout.reach.left} right ${layout.reach.right} top ${layout.reach.top}`);
+  writeFileSync(join(ROOT, cfg.layoutFile), JSON.stringify(layout, null, 2) + '\n');
+  report.push(`src/data/${cfg.layoutFile.replace(/^src\/data\//, '').padEnd(14)} ${layout.width} x ${layout.height} units (before ${old.width} x ${old.height}), origin ${layout.originX}, ${layout.originY} (before ${old.originX}, ${old.originY}), reach left ${layout.reach.left} right ${layout.reach.right} top ${layout.reach.top}`);
 }
 
 const maskCount = (m) => { let n = 0; for (const v of m) if (v) n++; return n; };
