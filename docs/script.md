@@ -1,8 +1,8 @@
 # Tacet: game script
 
-Generated 2026-12-18 from commit 3f9f82d by tools/export-script.mjs (npm run script). Do not edit by hand.
+Generated 2026-12-18 from commit cdfb049 by tools/export-script.mjs (npm run script). Do not edit by hand.
 
-Ids: a dialogue line is scene:line, counted from 1 in the scene file. Data text is file:field. Code text is file:line in src. {…} marks a value filled in while playing.
+Ids: a dialogue line is scene:line, counted from 1 in the scene file. Data text is file:field. Code text is file:line in src. A line with a female version shows it under its id as "(female version)"; the first text is the male default. {…} marks a value filled in while playing.
 
 ## Contents
 
@@ -258,6 +258,7 @@ Outro, plays otherwise. Stage: harbor. Tone at the start: color. On stage at the
 
 - `ch4-outro-nocase:1` Narration: Old Harmon lives in an upturned boat on the pier: a stove, a lamp, and a smell of tar and warm bread.
 - `ch4-outro-nocase:2` Narration: Pip stands dripping on the floor, out of breath and empty-handed. He keeps looking at his hands, as if the case might turn up in them.
+  - (female version) Pip stands dripping on the floor, out of breath and empty-handed. She keeps looking at her hands, as if the case might turn up in them.
 - `ch4-outro-nocase:3` Old Harmon \[stage: Old Harmon walks on\]: You must be the trumpeter. I heard the whistles from here. Sit down before you fall down.
 - `ch4-outro-nocase:4` Pip: Um. Ruby said to find you. She said to bring her case, and I left it. I'm sorry. There were whistles.
 - `ch4-outro-nocase:5` Old Harmon: Whistles will do that to a person.
@@ -337,7 +338,9 @@ Outro. Stage: harbor. Tone at the start: color. On stage at the start: Pip, Tom.
 - `ch5-outro:11` Narration: Tom walks out into the light, lifts his sticks, and plays the loudest, happiest rhythm of his life.
 - `ch5-outro:12` Sgt. Hush: Cease that. Cease. Officer Baffle, the restraints.
 - `ch5-outro:13` Narration \[stage: Tom and Sgt. Hush and Officer Baffle walks off\]: The beams swing away from Pip and follow the drum. He slides along the wall and through Harmon's door. Behind him the rhythm stops in the middle of a beat.
+  - (female version) The beams swing away from Pip and follow the drum. She slides along the wall and through Harmon's door. Behind her the rhythm stops in the middle of a beat.
 - `ch5-outro:14` Old Harmon \[stage: Old Harmon walks on\]: Sit down, son, and keep away from the window. They'll want something for that boy now. Names, most likely. Yours, mine, anyone who ever played a note.
+  - (female version) Sit down, kid, and keep away from the window. They'll want something for that boy now. Names, most likely. Yours, mine, anyone who ever played a note.
 - `ch5-outro:15` Pip, thought: \[He drummed so I could stay quiet. I'll never be able to say that out loud.\]
 
 ### Level text: Tanner's Row
@@ -373,6 +376,7 @@ Intro. Stage: harbor. Tone at the start: color. On stage at the start: Pip, Old 
 
 - `ch6-intro:1` Narration: Morning in Old Harmon's upturned boat. The stove ticks, the kettle mutters, and Pip has not slept at all.
 - `ch6-intro:2` Old Harmon: Drink that, son. The Unit spent the night building. There are barricades across every street between this pier and uptown.
+  - (female version) Drink that, kid. The Unit spent the night building. There are barricades across every street between this pier and uptown.
 - `ch6-intro:3` Pip: Um. Barricades. Like walls?
 - `ch6-intro:4` Old Harmon: Walls that move. Some slide shut on a clock. The heavy ones only give when a crowd leans on them. So you walk in the crowd.
 - `ch6-intro:5` Pip, thought: \[Walls with a schedule. Walls with opinions. Lovely.\]
@@ -380,6 +384,7 @@ Intro. Stage: harbor. Tone at the start: color. On stage at the start: Pip, Old 
 - `ch6-intro:7` Ma Ruby (only if helpedRuby is true): You carried this through a raid, kid, with whistles behind you. I owe you a song, and I pay my debts.
 - `ch6-intro:8` Old Harmon: They have Tom. They won't keep him for the drumming. Soon somebody polite will come with an offer. They'll want names.
 - `ch6-intro:9` Old Harmon: The people planning the march on city hall. You know some of them, son. You're drinking out of one of their cups.
+  - (female version) The people planning the march on city hall. You know some of them, kid. You're drinking out of one of their cups.
 - `ch6-intro:10` Pip: I wouldn't tell. I... I don't think I would.
 - `ch6-intro:11` Ma Ruby (only if helpedRuby is true): Don't decide it at the kitchen table. You'll know when it's in front of you. That's when it counts.
 - `ch6-intro:12` Old Harmon (only if helpedRuby is false): Don't decide it at the kitchen table. You'll know when it's in front of you. That's when it counts.
@@ -407,6 +412,7 @@ Outro. Stage: street. Tone at the start: gray. On stage at the start: Pip.
   - Option 1: Give the names (sets gaveNames to true)
   - Option 2: Keep quiet (sets gaveNames to false)
 - `ch6-outro:13` Narration (only if gaveNames is true): Pip says the names quietly, one at a time. Harmon is the second. Ms. Tally writes each one down and thanks him for every single one.
+  - (female version) Pip says the names quietly, one at a time. Harmon is the second. Ms. Tally writes each one down and thanks her for every single one.
 - `ch6-outro:14` Narration (only if gaveNames is true) \[stage: Tom walks on; Ms. Tally walks off\]: The car's other door opens. Tom climbs out, blinking at the daylight, his snare under one arm. The car glides away.
 - `ch6-outro:15` Tom (only if gaveNames is true): Pip! They let me out! I'm going straight home, I promise. Very quietly. What did you tell them?
 - `ch6-outro:16` Pip, thought (only if gaveNames is true): \[I tell him "not much". That's a lie. Tom is free, and after today fewer people will dare to march. I did that too.\]
@@ -448,6 +454,7 @@ Intro. Stage: velvet. Tone at the start: gray. On stage at the start: Pip.
 - `ch7-intro:2` Narration: A banner hangs across the plaza, three floors high. STERLING AND PARTNERS. FOCUS PAYS.
 - `ch7-intro:3` Pip, thought: \[Focus pays. It doesn't say who it pays.\]
 - `ch7-intro:4` Narration: Commuters stream past in both directions. Not one of them looks at Pip, or at the trumpet case in his hand.
+  - (female version) Commuters stream past in both directions. Not one of them looks at Pip, or at the trumpet case in her hand.
 - `ch7-intro:5` Pip: Um. Excuse me. Could you tell me where...
 - `ch7-intro:6` Narration: The man keeps walking. So does the next one. A sign on the lamppost reads: HUMMING IS A FORM OF NOT WORKING.
 - `ch7-intro:7` Pip, thought: \[I've never been so invisible. That should be useful. Mostly it feels cold.\]
@@ -457,6 +464,7 @@ Intro. Stage: velvet. Tone at the start: gray. On stage at the start: Pip.
 - `ch7-intro:11` Pip, thought: \[So somewhere in these towers it's written down. Who wrote the complaints, who paid whom, and what Sterling tells his own people.\]
 - `ch7-intro:12` Pip: I said I wanted to see who lives up here. So. Um. Here I am.
 - `ch7-intro:13` Narration: Pip tucks the trumpet case under his arm and falls in step with the gray suits, toward the towers.
+  - (female version) Pip tucks the trumpet case under her arm and falls in step with the gray suits, toward the towers.
 - `ch7-intro:14` Narration: High on the first tower wall, a white camera turns its head. Slowly left, slowly right, and back again.
 - `ch7-intro:15` Pip, thought: \[Nobody here looks at me. Except that.\]
 
@@ -465,6 +473,7 @@ Intro. Stage: velvet. Tone at the start: gray. On stage at the start: Pip.
 Outro. Stage: velvet. Tone at the start: gray. On stage at the start: Pip.
 
 - `ch7-outro:1` Narration: The service door at the back of the last tower clicks shut behind Pip. Three folders are pressed flat against his chest.
+  - (female version) The service door at the back of the last tower clicks shut behind Pip. Three folders are pressed flat against her chest.
 - `ch7-outro:2` Pip, thought: \[Out. With all three. Nobody looked up. Nobody ever looks up here.\]
 - `ch7-outro:3` Narration: In the shadow of a loading bay, Pip opens the first folder. Noise complaints, a thick stack, each one signed by a resident of Felton Heights.
 - `ch7-outro:4` Pip, thought: \[Two hundred complaints. One handwriting. Real addresses. I'd bet nobody at those addresses ever wrote a word.\]
@@ -521,18 +530,22 @@ Intro. Stage: harbor. Tone at the start: gray. On stage at the start: Pip, Old H
 - `ch8-intro:2` Narration (only if vanTagged is true): At the end of the pier, the Unit's van idles, watching. Nobody ever got the paint off. TURN IT UP faces the crowd like a banner.
 - `ch8-intro:3` Pip, thought: \[Three folders under my arm. A whole pier of faces. And my mouth has stopped working.\]
 - `ch8-intro:4` Old Harmon: Go on, son. They came to hear what's in there, not to watch you hold it.
+  - (female version) Go on, kid. They came to hear what's in there, not to watch you hold it.
 - `ch8-intro:5` Pip: Um. Hello. These are from Felton Heights. Two hundred noise complaints, all in one handwriting. Nobody at those addresses wrote them.
 - `ch8-intro:6` Narration: A sheet slides out of the second folder. Pip catches it against his knee. Somebody in the front row smiles at him, kindly.
+  - (female version) A sheet slides out of the second folder. Pip catches it against her knee. Somebody in the front row smiles at her, kindly.
 - `ch8-intro:7` Pip: Sorry. This one. Sterling and Partners paid for the Mayor's campaign. Her brother-in-law's company. It's, um, all added up. In a column.
 - `ch8-intro:8` Pip: And the last one says output went up four percent when the streets went quiet. And that cheerful workers remain a cost.
 - `ch8-intro:9` Narration: Nobody laughs. A fish seller at the back repeats the word cost under her breath, and it travels along the pier from mouth to mouth.
 - `ch8-intro:10` Ma Ruby (only if helpedRuby is true) \[stage: Ma Ruby walks on\]: Brought my horn, kid. I owe you a song, and today I'm paying.
 - `ch8-intro:11` Old Harmon (only if gaveNames is false): Look at them, son. Nobody gave up a single name, so when the call went round, people trusted it. That's why they came.
+  - (female version) Look at them, kid. Nobody gave up a single name, so when the call went round, people trusted it. That's why they came.
 - `ch8-intro:12` Tom (only if gaveNames is true) \[stage: Tom walks on\]: I brought the snare. Haven't hit it once. Fewer came than we hoped, Pip. A lot of doors stayed shut, and Harmon sleeps on a different boat every night now.
 - `ch8-intro:13` Mayor Vane: Attention, harbor! This is your Mayor. Gatherings are untidy. Please disperse, in single file, and enjoy the calm!
 - `ch8-intro:14` Pip, thought: \[The old me would have gone home. The old me would have apologized to the loudspeaker.\]
 - `ch8-intro:15` Pip: No. We're not dispersing. We march to city hall, like we planned, and we read every page out loud on the steps.
 - `ch8-intro:16` Narration \[stage: backdrop turns color\]: Pip lifts Grandad's trumpet and plays one long note. Behind him, the whole pier starts to walk.
+  - (female version) Pip lifts Grandad's trumpet and plays one long note. Behind her, the whole pier starts to walk.
 
 #### ch8-outro
 
@@ -541,6 +554,7 @@ Outro, shared by every ending. Stage: cityhall. Tone at the start: gray. On stag
 - `ch8-outro:1` Narration: The march spills out of the last street into the square before city hall. However many made it, they walk until the steps stop them.
 - `ch8-outro:2` Pip, thought: \[I counted them on the pier. I'm not counting now. I'm only looking up.\]
 - `ch8-outro:3` Narration: Pip climbs three steps alone, the folders held against his chest. Behind him the square goes quiet, the way the city likes it.
+  - (female version) Pip climbs three steps alone, the folders held against her chest. Behind her the square goes quiet, the way the city likes it.
 - `ch8-outro:4` Pip: Mayor Vane. We, um. We have something to read to you. Out loud.
 - `ch8-outro:5` Narration: High on the facade a loudspeaker crackles and clears its throat.
 - `ch8-outro:6` Mayor Vane: Good day, marchers! You are standing on a public step. Public steps are for walking up quietly, and down again even more quietly.
@@ -556,6 +570,7 @@ Ending "Big Noise", after the outro, with 49 or more marchers at the finish. Sta
 - `ch8-end-big-noise:3` Narration (only if gaveNames is true): Pip nods. Tom hits the snare once, hard, and then he does not stop.
 - `ch8-end-big-noise:4` Ma Ruby (only if helpedRuby is true) \[stage: Ma Ruby walks on\]: Now that's what I call polite. Give them the tune, kid. I'll take the harmony. That's the song I owed you.
 - `ch8-end-big-noise:5` Narration \[stage: backdrop turns color\]: Pip lifts Grandad's trumpet and plays the tune from his old busking corner. The whole square takes it up and sings it back.
+  - (female version) Pip lifts Grandad's trumpet and plays the tune from her old busking corner. The whole square takes it up and sings it back.
 - `ch8-end-big-noise:6` Narration: On the facade the loudspeaker crackles, tries a word, and cuts out. In the towers behind the square, windows open one by one.
 - `ch8-end-big-noise:7` Pip, thought: \[Gray suits, leaning out of windows. One of them is tapping a pen on the sill. In time.\]
 - `ch8-end-big-noise:8` Narration \[stage: Mayor Vane walks on\]: The great doors open. Mayor Vane steps out onto the steps without a microphone. Her hands are not quite steady.
@@ -601,12 +616,15 @@ Ending "Silenced", after the outro, with fewer than 44 marchers. Stage: cityhall
 - `ch8-end-silenced:7` Narration \[stage: Ms. Tally walks on\]: A black car glides up at the foot of the steps. Ms. Tally steps out, clipboard first.
 - `ch8-end-silenced:8` Ms. Tally: Good day, Pip. You have carried those a long way. Allow me.
 - `ch8-end-silenced:9` Narration: She takes the three folders from under his arm, one at a time, and squares their edges against her clipboard.
+  - (female version) She takes the three folders from under Pip's arm, one at a time, and squares their edges against her clipboard.
 - `ch8-end-silenced:10` Ms. Tally: Thank you. These will be filed. Without the paper, what you read on the pier is a rumor. A trumpeter's rumor.
 - `ch8-end-silenced:11` Pip, thought: \[I had all three. Now they're a record in somebody else's drawer.\]
 - `ch8-end-silenced:12` Ms. Tally: The Quiet Enjoyment Act remains in force. You are not under arrest, Pip. A trumpeter in a cell gets songs written about him. Go home quietly.
+  - (female version) The Quiet Enjoyment Act remains in force. You are not under arrest, Pip. A trumpeter in a cell gets songs written about her. Go home quietly.
 - `ch8-end-silenced:13` Narration \[stage: Ms. Tally walks off\]: The car glides away. The square is gray and silent, and Pip is still holding Grandad's trumpet.
 - `ch8-end-silenced:14` Pip, thought: \[Nobody filed this one.\]
 - `ch8-end-silenced:15` Narration: He lifts it and plays a single note. It rings across the empty stones, and nobody answers.
+  - (female version) She lifts it and plays a single note. It rings across the empty stones, and nobody answers.
 - `ch8-end-silenced:16` Narration: Then, in a window high above the square, someone starts to hum.
 
 ### Level text: The Big Noise
@@ -718,12 +736,12 @@ Under every scene. A choice button reads "n. option". The signs from drawStage()
 
 - `DialogueScene.ts:156` Tap to continue (in create())
 - `DialogueScene.ts:159` Skip (in create())
-- `DialogueScene.ts:391` STERLING & PARTNERS (in drawStage())
-- `DialogueScene.ts:392` Focus pays. (in drawStage())
-- `DialogueScene.ts:413` STERLING & PARTNERS (in drawStage())
-- `DialogueScene.ts:414` Focus pays. (in drawStage())
-- `DialogueScene.ts:415` TRAM (in drawStage())
-- `DialogueScene.ts:429` STERLING & PARTNERS (in drawStage())
+- `DialogueScene.ts:394` STERLING & PARTNERS (in drawStage())
+- `DialogueScene.ts:395` Focus pays. (in drawStage())
+- `DialogueScene.ts:416` STERLING & PARTNERS (in drawStage())
+- `DialogueScene.ts:417` Focus pays. (in drawStage())
+- `DialogueScene.ts:418` TRAM (in drawStage())
+- `DialogueScene.ts:432` STERLING & PARTNERS (in drawStage())
 
 Speaker names, shown with a colon before each spoken line:
 
