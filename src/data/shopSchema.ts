@@ -10,16 +10,16 @@ export const BODY_IDS: BodyId[] = ['male', 'female'];
 
 /** Top-down shapes cosmetics.ts knows how to draw, per category. */
 export const SHAPES: Record<ItemCategory, string[]> = {
-  hat: ['hardhat'],
-  outfit: ['jersey'],
+  hat: ['hardhat', 'cap'],
+  outfit: ['jersey', 'tee'],
   sign: [],
   haircolor: ['color'],
 };
 
 /** Front-view shapes cosmetics.ts knows how to draw, per category. */
 export const FRONT_SHAPES: Record<ItemCategory, string[]> = {
-  hat: ['hardhat'],
-  outfit: ['jersey'],
+  hat: ['hardhat', 'cap'],
+  outfit: ['jersey', 'tee'],
   sign: [],
   haircolor: ['color'],
 };
@@ -40,6 +40,12 @@ export interface BodyDef {
    * figure's crop comes from the layers, not from the sources).
    */
   cut: BodyCut;
+  /**
+   * The crop window of the body's layers in source pixels [x0, y0, x1, y1], inclusive: the resampling grid every layer file
+   * is cut on (see writePip in tools/process-art.mjs). Pinned here so that adding an item does not move the grid. The
+   * crop itself grows by whole file pixels to hold every layer.
+   */
+  window: [number, number, number, number];
   /**
    * Every layer the body has, bottom first as the stage stacks them. Not written in shop.json: checkShop derives it from
    * the items' art (base, outfits, hair, then each hat's hair-under layer and hat), the layers npm run art builds.
@@ -88,11 +94,16 @@ export interface ArtEntry {
   hairUnder?: string;
   /**
    * A hat only. "hidden": the hair under the hat is hidden, only what lies below the brim stays (the `hairUnder` layer).
-   * "under": the whole hair is drawn under the hat and the hat on top (no hair-under layer). A hat in `art` is always
-   * "hidden" (the game draws only that); "under" belongs to `next`. Left out in `art` it is "hidden".
+   * "under": the whole hair is drawn under the hat and the hat on top (no hair-under layer): the crown and the flower
+   * crown. Left out in `art` it is "hidden"; in `next` it is required.
    */
   hair?: 'hidden' | 'under';
-  /** Bodies cut by "regions" only (and every outfit in `next`): where the layer may take pixels from its source. */
+  /** An outfit only: the source is an edit of the bald master (no hair), so the build compares base + outfit with it alone. */
+  bald?: boolean;
+  /**
+   * An outfit: either a measured `y1` with `"measure": "diffBottom"` only (an assertion on the source, any body), or, on a body
+   * cut by "regions", boxes that clip the layer (the female vest, the hair).
+   */
   region?: Region;
 }
 
@@ -206,6 +217,7 @@ export function checkShop(input: unknown, files: FileList, options: CheckOptions
     const what = `body "${id}"`;
     if (!b) fail(what, 'missing');
     for (const key of ['master', 'out', 'layout'] as const) if (typeof b[key] !== 'string' || !b[key]) fail(what, `"${key}" must be a path`);
+    if (!Array.isArray(b.window) || b.window.length !== 4 || !b.window.every((n) => Number.isInteger(n) && n >= 0) || b.window[0] >= b.window[2] || b.window[1] >= b.window[3]) fail(what, '"window" must be [x0, y0, x1, y1] in source pixels');
     if (typeof b.inUse !== 'boolean') fail(what, '"inUse" must be true or false');
     if (!BODY_CUTS.includes(b.cut)) fail(what, `"cut" must be one of ${BODY_CUTS.join(', ')}, got ${JSON.stringify(b.cut)}`);
     if ('layers' in b) fail(what, '"layers" is no longer written here: the layers come from the items\' art (an item with art and no "layer" gets its id)');
@@ -270,12 +282,11 @@ export function checkShop(input: unknown, files: FileList, options: CheckOptions
       needFile(aw, sourcePath(body, art.source as string), 'art source');
       if (item.category === 'haircolor') {
         if (typeof art.from !== 'string' || !art.from) fail(aw, 'the hair needs "from": the picture its source is compared with (the bald one)');
-      } else if (art.from && !(isNext && item.category === 'hat')) fail(aw, '"from" only belongs on the hair (and on a hat in "next" made on another body\'s master)');
+      } else if (art.from && item.category !== 'hat') fail(aw, '"from" only belongs on the hair (and on a hat made on another body\'s master)');
       if (art.from) needFile(aw, sourcePath(body, art.from), 'art source');
       if (item.category === 'hat') {
         const mode = art.hair ?? 'hidden';
         if (mode !== 'hidden' && mode !== 'under') fail(aw, `"hair" must be "hidden" or "under", got ${JSON.stringify(art.hair)}`);
-        if (mode === 'under' && !isNext) fail(aw, 'hair mode "under" is only built in "next": the game draws a hat with its hair-under layer');
         if (isNext && art.hair === undefined) fail(aw, 'a hat in "next" needs "hair": "hidden" or "under"');
         if (mode === 'hidden') {
           if (typeof art.hairUnder !== 'string' || !LAYER_NAME.test(art.hairUnder)) fail(aw, 'a hat with hidden hair needs "hairUnder": the name of the layer that keeps the hair visible below its brim');
@@ -285,9 +296,11 @@ export function checkShop(input: unknown, files: FileList, options: CheckOptions
       } else {
         if (art.hairUnder !== undefined) fail(aw, 'only a hat has a hair-under layer');
         if (art.hair !== undefined) fail(aw, 'only a hat has a hair mode');
+        if (art.bald !== undefined && item.category !== 'outfit') fail(aw, '"bald" only belongs on an outfit');
       }
       if (art.region !== undefined) {
-        if (body.cut !== 'regions' && !isNext) fail(aw, `a region only belongs on a body cut by "regions" (body "${bodyId}" is cut by "${body.cut}")`);
+        const measureOnly = Object.keys(art.region).every((k) => k === 'y1') && (art.region.y1 as { measure?: string } | undefined)?.measure === 'diffBottom';
+        if (body.cut !== 'regions' && !isNext && !measureOnly) fail(aw, `a region only belongs on a body cut by "regions" (body "${bodyId}" is cut by "${body.cut}"), unless it is only a measured y1 ("measure": "diffBottom")`);
         if (item.category !== 'outfit' && item.category !== 'haircolor') fail(aw, 'only an outfit or the hair can have a region');
         checkRegion(art.region, aw, item.category === 'haircolor', (m) => { throw new Error(`${FILE}: ${m}`); }, (src) => needFile(aw, sourcePath(body, src), 'art source'));
       }
@@ -376,7 +389,7 @@ export interface PipPlan {
   dir: string;
   out: string;
   cut: BodyCut;
-  outfits: { item: string; layer: string; source: string; region?: Region }[];
+  outfits: { item: string; layer: string; source: string; bald?: boolean; region?: Region }[];
   hair: { item: string; layer: string; source: string; from: string; region?: Region };
   hats: { item: string; layer: string; source: string; from?: string; hair: 'hidden' | 'under'; hairUnder?: string }[];
   /** "art" (what the game draws) or "next" (built, not read by the game yet, on the same crop). */
@@ -399,7 +412,7 @@ export function pipPlan(manifest: ShopManifest, bodyId: BodyId, fail: (msg: stri
   // The next set is drawn over the main set's base and hair: its hair is the hair of "art", only its outfits and hats are its own.
   const withLayer = (category: ItemCategory, k: 'art' | 'next' = key) =>
     (k === 'next' ? [...manifest.items, ...retiredItems(manifest)] : manifest.items).filter((i) => i.category === category && typeof i[k]?.[bodyId]?.layer === 'string').map((i) => ({ item: i.id, ...(i[k] as Record<BodyId, ArtEntry>)[bodyId] }));
-  const outfits = withLayer('outfit').map((a) => ({ item: a.item, layer: a.layer as string, source: a.source as string, ...(a.region ? { region: a.region } : {}) }));
+  const outfits = withLayer('outfit').map((a) => ({ item: a.item, layer: a.layer as string, source: a.source as string, ...(a.bald ? { bald: true } : {}), ...(a.region ? { region: a.region } : {}) }));
   const hairs = withLayer('haircolor', 'art');
   const hats = withLayer('hat').map((a) => ({ item: a.item, layer: a.layer as string, source: a.source as string, ...(a.from ? { from: a.from } : {}), hair: a.hair ?? 'hidden', ...(a.hairUnder ? { hairUnder: a.hairUnder } : {}) }));
   if (set === 'next' && !outfits.length && !hats.length) {

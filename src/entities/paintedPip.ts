@@ -80,9 +80,10 @@ export function frontLook(look: PlayerLook): PlayerLook {
 /**
  * The layers for a look, bottom first, or null when any part has no painted art: light skin, the body's hairstyle
  * (spiky for him, the bob for her), and an outfit, hat, sign and hair colour whose entry in src/data/shop.json has art
- * for the body (for him today the magenta vest or the jersey, the beanie shown bare-headed, no hat (the locker's hair
- * preview) or the hard hat, no sign and brown hair; for her the vest, the bob, the beanie as bare-headed and no sign).
- * Under a hat with a hair-under layer the hair is the cut that stays below its brim.
+ * for the body (for him the vest, the jersey, tracksuit, poncho, cape, studded jacket or scarf, the beanie shown bare-headed, no hat (the
+ * locker's hair preview), the hard hat, beret, crown or flower crown, no sign and brown hair; for her the vest and the five new
+ * outfits, the bob, the beanie as bare-headed, the beret, crown and flower crown, and no sign). Under a hat with hidden hair the
+ * hair is the cut that stays below its brim; under the crown and the flower crown it is the whole hair.
  */
 export function paintedPipLayers(look: PlayerLook): PipLayer[] | null {
   const g = look.gender;
@@ -91,7 +92,8 @@ export function paintedPipLayers(look: PlayerLook): PipLayer[] | null {
   const sign = artFor(look.sign, g);
   const hair = artFor(look.hairColor, g);
   if (look.body !== 'light' || look.hair !== PIP_HAIRSTYLE[g] || !outfit?.layer || !hat || !sign || !hair?.layer) return null;
-  const hairLayer = hat.layer ? hat.hairUnder : hair.layer;
+  // A hat with hair "under" (crown, flower crown) is drawn over the whole hair; one with hidden hair keeps only the hair below its brim.
+  const hairLayer = hat.layer && hat.hair !== 'under' ? hat.hairUnder : hair.layer;
   if (!hairLayer) return null;
   return ['base', outfit.layer, hairLayer, ...(hat.layer ? [hat.layer] : []), ...(sign.layer ? [sign.layer] : [])];
 }

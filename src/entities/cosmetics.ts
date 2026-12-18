@@ -602,6 +602,12 @@ const HAT_SHAPES: Record<string, Recipe> = {
     g.fillStyle(c, 1).fillCircle(0, 0.5, 8.5);
     g.fillStyle(a, 1).fillRect(-1.5, -8, 3, 16); // ridge
   },
+  // One generic cap for the beret, the crown and the flower crown: their painted look is the picture, this only draws the
+  // top-down figure (a round crown of the colour with a band of the accent).
+  cap: (g, c, a) => {
+    g.fillStyle(c, 1).fillCircle(0, 0.5, 9.5);
+    g.fillStyle(a, 1).fillCircle(0, 0.5, 3);
+  },
 };
 
 const OUTFIT_SHAPES: Record<string, Recipe> = {
@@ -610,6 +616,10 @@ const OUTFIT_SHAPES: Record<string, Recipe> = {
     // Big number circle on the back.
     g.fillStyle(a, 1).fillCircle(0, 6, 4.5);
     g.fillStyle(c, 1).fillRect(-0.9, 3.5, 1.8, 5);
+  },
+  // The generic top-down outfit: a plain shirt of the colour with the accent as trim.
+  tee: (g, c, a) => {
+    shirt(c, a).draw(g);
   },
 };
 
@@ -628,6 +638,11 @@ const FRONT_HAT_SHAPES: Record<string, Recipe> = {
     g.fillStyle(a, 1).fillRoundedRect(-15, -57, 30, 3.5, 1.5); // brim
     g.fillRect(-1.5, -67, 3, 10); // ridge
   },
+  // The generic cap in front view: a dome of the colour with a band of the accent.
+  cap: (g, c, a) => {
+    dome(g, c, 10.5, -55);
+    g.fillStyle(a, 1).fillRoundedRect(-10.5, -56, 21, 3, 1.5);
+  },
 };
 
 const FRONT_OUTFIT_SHAPES: Record<string, Recipe> = {
@@ -636,6 +651,11 @@ const FRONT_OUTFIT_SHAPES: Record<string, Recipe> = {
     // Big number 7 on the chest.
     g.fillStyle(a, 1).fillRect(-4, -38, 8, 2.5).fillTriangle(4, -38, 1, -26, 3.5, -38);
     g.fillRect(-16, -31, 6, 2).fillRect(10, -31, 6, 2); // sleeve bands
+  },
+  // One generic outfit for the tracksuit, poncho, cape, studded jacket and scarf: a plain shirt of the colour with the accent
+  // as trim. Seen from above a poncho, cape or scarf reads as a plain coloured shirt (accepted).
+  tee: (g, c, a) => {
+    shirtFront(g, c, a);
   },
 };
 
