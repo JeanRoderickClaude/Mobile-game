@@ -79,6 +79,7 @@
   },
   {
    "text": "The beams swing away from Pip and follow the drum. He slides along the wall and through Harmon's door. Behind him the rhythm stops in the middle of a beat.",
+   "textFemale": "The beams swing away from Pip and follow the drum. She slides along the wall and through Harmon's door. Behind her the rhythm stops in the middle of a beat.",
    "exit": [
     "teun",
     "hush",
@@ -88,6 +89,7 @@
   {
    "speaker": "jonas",
    "text": "Sit down, son, and keep away from the window. They'll want something for that boy now. Names, most likely. Yours, mine, anyone who ever played a note.",
+   "textFemale": "Sit down, kid, and keep away from the window. They'll want something for that boy now. Names, most likely. Yours, mine, anyone who ever played a note.",
    "enter": [
     "jonas"
    ]

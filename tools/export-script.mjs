@@ -264,6 +264,7 @@ function printScene(id, role) {
     if (line.tone) moves.push(`backdrop turns ${line.tone}`);
     const stage = moves.length ? ` [stage: ${moves.join('; ')}]`.replace(/[[\]]/g, (b) => `\\${b}`) : '';
     w(`- \`${lid}\` ${speakerLabel(line)}${line.choices ? ', choice' : ''}${cond}${stage}: ${plain(line.text)}`);
+    if (line.textFemale !== undefined) w(`  - (female version) ${plain(line.textFemale)}`);
     for (const [j, c] of (line.choices ?? []).entries()) w(`  - Option ${j + 1}: ${plain(c.text)} (${setWords(c.set)})`);
     if (line.if) reads.push({ id: lid, cond: line.if });
   });
@@ -280,7 +281,7 @@ w('# Tacet: game script');
 w();
 w(`Generated ${today} from commit ${commit} by tools/export-script.mjs (npm run script). Do not edit by hand.`);
 w();
-w('Ids: a dialogue line is scene:line, counted from 1 in the scene file. Data text is file:field. Code text is file:line in src. {…} marks a value filled in while playing.');
+w('Ids: a dialogue line is scene:line, counted from 1 in the scene file. Data text is file:field. Code text is file:line in src. A line with a female version shows it under its id as "(female version)"; the first text is the male default. {…} marks a value filled in while playing.');
 w();
 const sections = ['Chapters', ...chapters.map((c, i) => `Chapter ${i + 1}: ${c.title}`), 'Shared screens', 'Police mode', 'Hand-listed strings'];
 w('## Contents');

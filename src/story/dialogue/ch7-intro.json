@@ -8,7 +8,7 @@
   { "text": "Past the last barricade the street climbs into Felton Heights. Gray towers, gray glass, and gray suits walking in step." },
   { "text": "A banner hangs across the plaza, three floors high. STERLING AND PARTNERS. FOCUS PAYS." },
   { "speaker": "pip", "text": "[Focus pays. It doesn't say who it pays.]" },
-  { "text": "Commuters stream past in both directions. Not one of them looks at Pip, or at the trumpet case in his hand." },
+  { "text": "Commuters stream past in both directions. Not one of them looks at Pip, or at the trumpet case in his hand.", "textFemale": "Commuters stream past in both directions. Not one of them looks at Pip, or at the trumpet case in her hand." },
   { "speaker": "pip", "text": "Um. Excuse me. Could you tell me where..." },
   { "text": "The man keeps walking. So does the next one. A sign on the lamppost reads: HUMMING IS A FORM OF NOT WORKING." },
   { "speaker": "pip", "text": "[I've never been so invisible. That should be useful. Mostly it feels cold.]" },
@@ -17,7 +17,7 @@
   { "speaker": "pip", "text": "[The complaints came from up here. The orders came from above the Mayor. Harmon says that means one man.]" },
   { "speaker": "pip", "text": "[So somewhere in these towers it's written down. Who wrote the complaints, who paid whom, and what Sterling tells his own people.]" },
   { "speaker": "pip", "text": "I said I wanted to see who lives up here. So. Um. Here I am." },
-  { "text": "Pip tucks the trumpet case under his arm and falls in step with the gray suits, toward the towers." },
+  { "text": "Pip tucks the trumpet case under his arm and falls in step with the gray suits, toward the towers.", "textFemale": "Pip tucks the trumpet case under her arm and falls in step with the gray suits, toward the towers." },
   { "text": "High on the first tower wall, a white camera turns its head. Slowly left, slowly right, and back again." },
   { "speaker": "pip", "text": "[Nobody here looks at me. Except that.]" }
  ]

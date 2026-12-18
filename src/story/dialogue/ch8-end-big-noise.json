@@ -12,7 +12,7 @@
   { "speaker": "teun", "text": "Pip! Now? Can I? I've been quiet so long my hands forgot how!", "enter": ["teun"], "if": { "gaveNames": true } },
   { "text": "Pip nods. Tom hits the snare once, hard, and then he does not stop.", "if": { "gaveNames": true } },
   { "speaker": "ruby", "text": "Now that's what I call polite. Give them the tune, kid. I'll take the harmony. That's the song I owed you.", "enter": ["ruby"], "if": { "helpedRuby": true } },
-  { "text": "Pip lifts Grandad's trumpet and plays the tune from his old busking corner. The whole square takes it up and sings it back.", "tone": "color" },
+  { "text": "Pip lifts Grandad's trumpet and plays the tune from his old busking corner. The whole square takes it up and sings it back.", "textFemale": "Pip lifts Grandad's trumpet and plays the tune from her old busking corner. The whole square takes it up and sings it back.", "tone": "color" },
   { "text": "On the facade the loudspeaker crackles, tries a word, and cuts out. In the towers behind the square, windows open one by one." },
   { "speaker": "pip", "text": "[Gray suits, leaning out of windows. One of them is tapping a pen on the sill. In time.]" },
   { "text": "The great doors open. Mayor Vane steps out onto the steps without a microphone. Her hands are not quite steady.", "enter": ["quill"] },

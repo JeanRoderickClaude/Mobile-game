@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { BODIES, isKnownItem, type PlayerLook } from '../entities/cosmetics';
 import { LEVELS } from '../levels';
-import { getFlags, isChapterDone } from '../systems/save';
+import { getFlags, getGender, isChapterDone } from '../systems/save';
 import castJson from './cast.json';
 import chaptersJson from './chapters.json';
 import { checkFlagMap, matches, type Condition, type FlagValue } from './flags';
@@ -46,6 +46,8 @@ export interface DialogueLine {
   /** Key into cast.json. Left out for narration: no name or portrait, italic text. */
   speaker?: string;
   text: string;
+  /** Optional. Shown instead of "text" when the save's gender is "female". "text" is the male version and the default. */
+  textFemale?: string;
   /** Optional. The line is skipped unless the story flags match. */
   if?: Condition;
   /** Optional, 2 to 4. The scene waits on this line until one is picked. */
@@ -131,6 +133,7 @@ function validateDialogue(d: Dialogue, path: string): Dialogue {
     }
     if (line.speaker !== undefined && !Object.hasOwn(CAST, line.speaker)) fail(`line ${i} speaker "${line.speaker}" is not in src/story/cast.json`);
     if (typeof line.text !== 'string' || !line.text) fail(`line ${i} needs "text"`);
+    if (line.textFemale !== undefined && (typeof line.textFemale !== 'string' || !line.textFemale)) fail(`line ${i} "textFemale" must be a non-empty string`);
     if (line.if !== undefined) checkFlagMap(line.if, fail, `line ${i} "if"`);
     if (line.choices !== undefined) {
       if (!Array.isArray(line.choices) || line.choices.length < 2 || line.choices.length > 4) fail(`line ${i} needs 2 to 4 "choices"`);
@@ -190,6 +193,11 @@ function validateCast(cast: Record<string, CastMember>): Record<string, CastMemb
     }
   }
   return cast;
+}
+
+/** The text a line shows: its female version when the save's gender is female and the line has one, else "text". */
+export function lineText(line: DialogueLine): string {
+  return line.textFemale !== undefined && getGender() === 'female' ? line.textFemale : line.text;
 }
 
 /** What a cast member wears on stage; Pip's comes from the caller (the equipped look). */

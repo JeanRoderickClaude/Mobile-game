@@ -83,6 +83,7 @@
   },
   {
    "text": "Pip says the names quietly, one at a time. Harmon is the second. Ms. Tally writes each one down and thanks him for every single one.",
+   "textFemale": "Pip says the names quietly, one at a time. Harmon is the second. Ms. Tally writes each one down and thanks her for every single one.",
    "if": {
     "gaveNames": true
    }

@@ -16,13 +16,13 @@
   { "text": "The officers work along the steps, calm and polite. Click. Click. One by one the marchers are led away, and the steps empty around Pip.", "exit": ["teun", "ruby"] },
   { "text": "A black car glides up at the foot of the steps. Ms. Tally steps out, clipboard first.", "enter": ["ledger"] },
   { "speaker": "ledger", "text": "Good day, Pip. You have carried those a long way. Allow me." },
-  { "text": "She takes the three folders from under his arm, one at a time, and squares their edges against her clipboard." },
+  { "text": "She takes the three folders from under his arm, one at a time, and squares their edges against her clipboard.", "textFemale": "She takes the three folders from under Pip's arm, one at a time, and squares their edges against her clipboard." },
   { "speaker": "ledger", "text": "Thank you. These will be filed. Without the paper, what you read on the pier is a rumor. A trumpeter's rumor." },
   { "speaker": "pip", "text": "[I had all three. Now they're a record in somebody else's drawer.]" },
-  { "speaker": "ledger", "text": "The Quiet Enjoyment Act remains in force. You are not under arrest, Pip. A trumpeter in a cell gets songs written about him. Go home quietly." },
+  { "speaker": "ledger", "text": "The Quiet Enjoyment Act remains in force. You are not under arrest, Pip. A trumpeter in a cell gets songs written about him. Go home quietly.", "textFemale": "The Quiet Enjoyment Act remains in force. You are not under arrest, Pip. A trumpeter in a cell gets songs written about her. Go home quietly." },
   { "text": "The car glides away. The square is gray and silent, and Pip is still holding Grandad's trumpet.", "exit": ["ledger"] },
   { "speaker": "pip", "text": "[Nobody filed this one.]" },
-  { "text": "He lifts it and plays a single note. It rings across the empty stones, and nobody answers." },
+  { "text": "He lifts it and plays a single note. It rings across the empty stones, and nobody answers.", "textFemale": "She lifts it and plays a single note. It rings across the empty stones, and nobody answers." },
   { "text": "Then, in a window high above the square, someone starts to hum." }
  ]
 }

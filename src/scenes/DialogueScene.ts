@@ -7,7 +7,7 @@ import { castArtOf, castFigure, loadPaintedCast, paintedCastKey } from '../entit
 import { matches } from '../story/flags';
 import { BASE_SCALE, FLOOR_Y, STAGE_SCALE, STEP_FORWARD, STEP_SCALE, fitScale } from '../story/stageFit';
 import { backdropKey, backdropUrl } from '../story/backdrops';
-import { CAST, DIALOGUES, PLAYER_CAST_ID, castLook, type DialogueLine, type StageName, type Tone } from '../story/story';
+import { CAST, DIALOGUES, PLAYER_CAST_ID, castLook, lineText, type DialogueLine, type StageName, type Tone } from '../story/story';
 import type { PlayerLook } from '../entities/cosmetics';
 import { equippedLook, getFlags, setFlags } from '../systems/save';
 import { FONT, FONT_BOLD, makeButton, type Button } from '../ui/widgets';
@@ -186,8 +186,11 @@ export class DialogueScene extends Phaser.Scene {
   private layoutBox(): void {
     let tallest = 0;
     for (const line of this.lines) {
-      this.bodyText.setFontStyle(line.speaker ? '' : 'italic').setText(line.text);
-      tallest = Math.max(tallest, (line.speaker ? NAME_H : 0) + this.bodyText.height);
+      // Both versions count, so the box keeps one height whatever the save's gender.
+      for (const text of line.textFemale !== undefined ? [line.text, line.textFemale] : [line.text]) {
+        this.bodyText.setFontStyle(line.speaker ? '' : 'italic').setText(text);
+        tallest = Math.max(tallest, (line.speaker ? NAME_H : 0) + this.bodyText.height);
+      }
     }
     const wanted = BOX_TOP + PAD + tallest + 12 + HINT_H;
     if (import.meta.env.DEV && wanted > BOX_MAX_BOTTOM) console.warn('Dialogue: the longest line does not fit below the stage; shorten it.');
@@ -255,7 +258,7 @@ export class DialogueScene extends Phaser.Scene {
     this.nameText.setText(who ? `${who.name}:` : '').setColor(who?.color ?? '#ffffff').setY(BOX_TOP + PAD);
     this.bodyText
       .setFontStyle(who ? '' : 'italic')
-      .setText(line.text)
+      .setText(lineText(line))
       .setY(BOX_TOP + PAD + (who ? NAME_H : 0));
 
     const choices = line.choices ?? [];
