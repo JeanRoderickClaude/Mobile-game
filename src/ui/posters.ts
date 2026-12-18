@@ -136,16 +136,30 @@ function drawPoster(scene: Phaser.Scene, gender: BodyId): Phaser.GameObjects.Gam
 }
 
 /** The stairwell door and both posters (below the characters), and one hit area each. A tap on one calls onPick with its body. */
-export function addProloguePosters(scene: Phaser.Scene, onPick: (gender: BodyId) => void): void {
+export function addProloguePosters(scene: Phaser.Scene, onPick: (gender: BodyId) => void): { mark: (gender: BodyId) => void } {
   const door = scene.add.graphics().setDepth(5);
   door.fillStyle(0x000000, 0.4).fillRect(DOOR.x - 8, DOOR.y - 8, DOOR.w + 16, DOOR.h + 8);
   door.fillStyle(0x3b4156, 1).fillRect(DOOR.x - 8, DOOR.y - 8, DOOR.w + 16, DOOR.h + 8);
   door.fillStyle(0x23273a, 1).fillRect(DOOR.x, DOOR.y, DOOR.w, DOOR.h);
   door.lineStyle(2, 0x3b4156, 1).strokeRect(DOOR.x + 10, DOOR.y + 10, DOOR.w - 20, DOOR.h - 20);
   door.fillStyle(0xb9a56a, 1).fillCircle(DOOR.x + DOOR.w / 2, DOOR.y + 250, 7);
+  const outlines = {} as Record<BodyId, Phaser.GameObjects.Graphics>;
   for (const gender of ['male', 'female'] as BodyId[]) {
     drawPoster(scene, gender);
+    // The chosen poster's thin light outline, shown once a poster is picked (the other one then reads as tappable).
+    outlines[gender] = scene.add
+      .graphics()
+      .setDepth(6.5)
+      .setVisible(false)
+      .lineStyle(2, 0xfff3c4, 1)
+      .strokeRect(POSTER_X[gender] - POSTER.w / 2 - 4, POSTER.y - 4, POSTER.w + 8, POSTER.h + 8);
     const zone = scene.add.zone(POSTER_X[gender], POSTER.y + POSTER.h / 2, POSTER.w, POSTER.h).setDepth(7).setInteractive({ useHandCursor: true });
     zone.on('pointerup', () => onPick(gender));
   }
+  return {
+    mark: (gender) => {
+      outlines.male.setVisible(gender === 'male');
+      outlines.female.setVisible(gender === 'female');
+    },
+  };
 }

@@ -92,6 +92,9 @@ export class DialogueScene extends Phaser.Scene {
   private castIds: string[] = [];
   /** The scene has a poster chooser (a line with genderChoice): both bodies' painted Pip are loaded, whatever the URL flag says. */
   private hasPosterChoice = false;
+  private posters: { mark: (gender: BodyId) => void } | null = null;
+  /** The poster picked so far (null until the first tap). */
+  private pickedGender: BodyId | null = null;
   private dialogue!: Dialogue;
   /** This scene's character scale: STAGE_SCALE, or less where the cast would overlap (fitScale). */
   private stageScale = STAGE_SCALE;
@@ -124,6 +127,8 @@ export class DialogueScene extends Phaser.Scene {
     this.pressed = false;
     this.choiceButtons = [];
     this.actors = new Map();
+    this.pickedGender = null;
+    this.posters = null;
     this.openedAt = this.time.now;
 
     const cx = GAME_WIDTH / 2;
@@ -148,7 +153,7 @@ export class DialogueScene extends Phaser.Scene {
     this.stageScale = fitScale(dialogue, reach);
     if (import.meta.env.DEV && this.stageScale < STAGE_SCALE) console.info(`Dialogue ${data.dialogueId}: characters at ${(this.stageScale / BASE_SCALE).toFixed(2)} times the old size (1.5 does not fit)`);
     for (const place of dialogue.cast) this.addActor(place, looks.get(place.id)!, reach.get(place.id)!);
-    if (this.hasPosterChoice) addProloguePosters(this, (gender) => this.pickPoster(gender));
+    if (this.hasPosterChoice) this.posters = addProloguePosters(this, (gender) => this.pickPoster(gender));
 
     this.nameText = this.add.text(BOX_X + PAD, 0, '', { fontFamily: FONT_BOLD, fontSize: '26px', color: '#ffffff' }).setDepth(20);
     this.bodyText = this.add
@@ -170,7 +175,7 @@ export class DialogueScene extends Phaser.Scene {
     kb.on('keydown', (e: KeyboardEvent) => {
       const n = Number(e.key);
       if (n >= 1 && n <= this.choiceButtons.length) this.choose(n - 1);
-      else if (this.line?.genderChoice && (n === 1 || n === 2)) this.pickPoster(n === 1 ? 'male' : 'female');
+      else if (n === 1 || n === 2) this.pickPoster(n === 1 ? 'male' : 'female');
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       for (const event of ['keydown-SPACE', 'keydown-ENTER', 'keydown-ESC', 'keydown']) kb.off(event);
@@ -186,20 +191,40 @@ export class DialogueScene extends Phaser.Scene {
     this.actors.set(place.id, { character, x: place.x, reach, on: !place.offstage, brightness: this.addBrightness(character) });
   }
 
-  /** A tap on a poster (the line with genderChoice): saves Pip's gender, then Pip is built as that body and the scene goes on. */
+  /**
+   * A tap on a poster: on the choice line it saves Pip's gender and the scene goes on. Afterwards the other poster
+   * switches the body in place (no restart, no new walk-on); the chosen one does nothing.
+   */
   private pickPoster(gender: BodyId): void {
-    if (!this.line?.genderChoice || !this.ready()) return;
+    const first = this.pickedGender === null;
+    if (!this.ready() || (first && !this.line?.genderChoice) || gender === this.pickedGender) return;
+    this.pickedGender = gender;
     setGender(gender);
     setPrologueSeen();
+    this.posters?.mark(gender);
+    this.swapPip();
+    if (first) this.show(this.index + 1);
+  }
+
+  /** Rebuilds Pip as the saved body where he stands: same place, scale, depth and brightness, and a walk-on in progress goes on. */
+  private swapPip(): void {
     const place = this.dialogue.cast.find((p) => p.id === PLAYER_CAST_ID);
     const old = this.actors.get(PLAYER_CAST_ID);
-    if (place && old) {
-      this.tweens.killTweensOf(old.character);
-      old.character.destroy();
-      const look = equippedLook();
-      this.addActor(place, look, frontReach(this.textures, look));
-    }
-    this.show(this.index + 1);
+    if (!place || !old) return;
+    const prev = old.character;
+    const walk = this.tweens.getTweensOf(prev).find((t) => (t.data as unknown as { key: string }[]).some((d) => d.key === 'x'));
+    const left = walk ? 1 - walk.progress : 0;
+    const state = { x: prev.x, y: prev.y, scale: prev.scaleX, depth: prev.depth, visible: prev.visible };
+    const wasOn = old.on;
+    this.tweens.killTweensOf(prev);
+    prev.destroy();
+    const look = equippedLook();
+    this.addActor({ ...place, offstage: !wasOn }, look, frontReach(this.textures, look));
+    const a = this.actors.get(PLAYER_CAST_ID)!;
+    a.character.setPosition(state.x, state.y).setScale(state.scale).setDepth(state.depth).setVisible(state.visible);
+    if (left > 0) this.tweens.add({ targets: a.character, x: a.x, duration: MOVE_MS * left, ease: 'Sine.easeOut' });
+    else if (wasOn) a.character.setX(a.x);
+    this.spotlight(this.line?.speaker);
   }
 
   /** True while a poster choice is still ahead (or showing): Skip stays off, since skipping it would leave the gender unset. */
