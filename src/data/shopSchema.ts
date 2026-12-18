@@ -93,6 +93,13 @@ export interface ArtEntry {
   /** A hat's companion layer: the hair that stays visible below its brim (hair mode "hidden"). */
   hairUnder?: string;
   /**
+   * A hat with hidden hair only. Narrows the hair-under layer beside the hat: in the rows of the hat's body (rows at least half
+   * as wide as its widest) a kept hair pixel more than `outside` file pixels (source pixels) outside the hat's left or right
+   * edge in that row is dropped, fading out over the last `taper` rows of the body so the hair below starts without a step.
+   * Rows below the body keep all the hair. Left out: only the per-column brim rule applies.
+   */
+  hairKeep?: { outside: number; taper: number };
+  /**
    * A hat only. "hidden": the hair under the hat is hidden, only what lies below the brim stays (the `hairUnder` layer).
    * "under": the whole hair is drawn under the hat and the hat on top (no hair-under layer): the crown and the flower
    * crown. Left out in `art` it is "hidden"; in `next` it is required.
@@ -292,9 +299,15 @@ export function checkShop(input: unknown, files: FileList, options: CheckOptions
           if (typeof art.hairUnder !== 'string' || !LAYER_NAME.test(art.hairUnder)) fail(aw, 'a hat with hidden hair needs "hairUnder": the name of the layer that keeps the hair visible below its brim');
           if (art.hairUnder === art.layer || art.hairUnder === 'base' || art.hairUnder === 'master' ) fail(aw, `hair-under layer "${art.hairUnder}" must be a name of its own`);
         } else if (art.hairUnder !== undefined) fail(aw, 'a hat with hair "under" has no hair-under layer: the whole hair is drawn below it');
+        if (art.hairKeep !== undefined) {
+          const k = art.hairKeep as { outside?: unknown; taper?: unknown };
+          if (mode !== 'hidden') fail(aw, '"hairKeep" only belongs on a hat with hidden hair');
+          if (!k || !Number.isInteger(k.outside) || (k.outside as number) < 0 || !Number.isInteger(k.taper) || (k.taper as number) < 1) fail(aw, '"hairKeep" must be { "outside": whole pixels (0 or more), "taper": whole rows (1 or more) }');
+        }
         if (art.hair === undefined && !isNext) art.hair = 'hidden';
       } else {
         if (art.hairUnder !== undefined) fail(aw, 'only a hat has a hair-under layer');
+        if (art.hairKeep !== undefined) fail(aw, 'only a hat has "hairKeep"');
         if (art.hair !== undefined) fail(aw, 'only a hat has a hair mode');
         if (art.bald !== undefined && item.category !== 'outfit') fail(aw, '"bald" only belongs on an outfit');
       }
@@ -391,7 +404,7 @@ export interface PipPlan {
   cut: BodyCut;
   outfits: { item: string; layer: string; source: string; bald?: boolean; region?: Region }[];
   hair: { item: string; layer: string; source: string; from: string; region?: Region };
-  hats: { item: string; layer: string; source: string; from?: string; hair: 'hidden' | 'under'; hairUnder?: string }[];
+  hats: { item: string; layer: string; source: string; from?: string; hair: 'hidden' | 'under'; hairUnder?: string; hairKeep?: { outside: number; taper: number } }[];
   /** "art" (what the game draws) or "next" (built, not read by the game yet, on the same crop). */
   set: PipSet;
   /** The name of the base layer: "base". The next set has none of its own to write (it is drawn over the main set's base), but cuts one to check against. */
@@ -414,7 +427,7 @@ export function pipPlan(manifest: ShopManifest, bodyId: BodyId, fail: (msg: stri
     (k === 'next' ? [...manifest.items, ...retiredItems(manifest)] : manifest.items).filter((i) => i.category === category && typeof i[k]?.[bodyId]?.layer === 'string').map((i) => ({ item: i.id, ...(i[k] as Record<BodyId, ArtEntry>)[bodyId] }));
   const outfits = withLayer('outfit').map((a) => ({ item: a.item, layer: a.layer as string, source: a.source as string, ...(a.bald ? { bald: true } : {}), ...(a.region ? { region: a.region } : {}) }));
   const hairs = withLayer('haircolor', 'art');
-  const hats = withLayer('hat').map((a) => ({ item: a.item, layer: a.layer as string, source: a.source as string, ...(a.from ? { from: a.from } : {}), hair: a.hair ?? 'hidden', ...(a.hairUnder ? { hairUnder: a.hairUnder } : {}) }));
+  const hats = withLayer('hat').map((a) => ({ item: a.item, layer: a.layer as string, source: a.source as string, ...(a.from ? { from: a.from } : {}), hair: a.hair ?? 'hidden', ...(a.hairUnder ? { hairUnder: a.hairUnder } : {}), ...(a.hairKeep ? { hairKeep: a.hairKeep } : {}) }));
   if (set === 'next' && !outfits.length && !hats.length) {
     return { body: bodyId, tag: body.out.slice(body.out.lastIndexOf('/') + 1), master: body.master.slice(body.master.lastIndexOf('/') + 1).replace(/\.png$/, ''), dir: sourceDir(body).replace(/^art-source\//, ''), out: body.out.replace(/^public\/art\//, ''), cut: body.cut, outfits, hair: null as never, hats, set, baseName, layers: [], itemOf: new Map() };
   }
