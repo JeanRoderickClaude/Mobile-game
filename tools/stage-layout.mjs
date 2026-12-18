@@ -84,7 +84,7 @@ try {
         old[p.id] = drawn(look);
       }
       const walkers = [...new Set(d.lines.flatMap((l) => [...(l.enter ?? []), ...(l.exit ?? [])]))];
-      scenes[id] = { cast: d.cast.map((p) => ({ id: p.id, x: p.x })), pairs: [...pairs], seen: [...seen], walkers, reach, old, pipOf: Object.fromEntries(Object.entries(bodyReach).map(([g, r]) => [g, { ...reach, [story.PLAYER_CAST_ID]: r }])) };
+      scenes[id] = { choice: d.lines.some((l) => l.genderChoice), cast: d.cast.map((p) => ({ id: p.id, x: p.x })), pairs: [...pairs], seen: [...seen], walkers, reach, old, pipOf: Object.fromEntries(Object.entries(bodyReach).map(([g, r]) => [g, { ...reach, [story.PLAYER_CAST_ID]: r }])) };
     }
     return {
       scenes,
@@ -206,7 +206,7 @@ for (const { id, sc, order, bounds, pairs, max } of prepared) {
   }));
   rows.push({ id, size, max, game, old, x, perPip, before: files });
   // The prologue's x is set by its door and posters (a line with genderChoice), not by the spacing rules.
-  if (write && !story.DIALOGUES[id].lines.some((l) => l.genderChoice)) {
+  if (write && !sc.choice) {
     const file = join(root, 'src/story/dialogue', `${id}.json`);
     let text = readFileSync(file, 'utf8');
     for (const c of sc.cast) {

@@ -2,7 +2,7 @@
  "stage": "rooftop-dusk",
  "tone": "color",
  "cast": [
-  { "id": "pip", "x": 130, "offstage": true }
+  { "id": "pip", "x": 215, "offstage": true }
  ],
  "lines": [
   { "text": "Sordin, the evening before. Dusk over the harbor, and a flat roof above the fish market that nobody else knows about." },

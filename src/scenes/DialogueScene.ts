@@ -10,7 +10,7 @@ import { backdropKey, backdropUrl } from '../story/backdrops';
 import { CAST, DIALOGUES, PLAYER_CAST_ID, castLook, lineText, type Dialogue, type DialogueLine, type StagePlace, type StageName, type Tone } from '../story/story';
 import type { PlayerLook } from '../entities/cosmetics';
 import { equippedLook, getFlags, setFlags, setGender, setPrologueSeen } from '../systems/save';
-import { addProloguePosters } from '../ui/posters';
+import { addProloguePosters, loadProloguePosters } from '../ui/posters';
 import type { BodyId } from '../data/items';
 import { FONT, FONT_BOLD, makeButton, type Button } from '../ui/widgets';
 
@@ -112,6 +112,7 @@ export class DialogueScene extends Phaser.Scene {
   /** Loads the stage's painted backdrop if it is not loaded yet; if the file is missing the drawn backdrop is used. */
   preload(): void {
     loadPaintedPip(this, this.hasPosterChoice);
+    if (this.hasPosterChoice) loadProloguePosters(this);
     loadPaintedCast(this, this.castIds);
     if (!this.stage || this.textures.exists(backdropKey(this.stage))) return;
     this.load.image(backdropKey(this.stage), backdropUrl(this.stage));

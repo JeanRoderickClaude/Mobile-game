@@ -1385,4 +1385,27 @@ async function cast() {
 
 await cast();
 
+/**
+ * The prologue's two posters (art-source/prologue/poster-male.webp and poster-female.webp, painted, committed as
+ * delivered) for public/prologue/. Both are scaled to the same height, 142 pixels: twice their display height in the
+ * game (about 71 units, 40 percent of the door's leaf; see src/ui/posters.ts), so a phone at 2 pixels per unit shows
+ * them 1 to 1. Every source has far more pixels (834 and 890 high), so nothing is scaled up. The backdrop
+ * (rooftop-dusk.webp) is copied unchanged by hand into public/backdrops/.
+ */
+async function prologue() {
+  const H = 142;
+  for (const gender of ['male', 'female']) {
+    const file = join(SRC, 'prologue', `poster-${gender}.webp`);
+    const { data, info } = await sharp(file).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const src = { w: info.width, h: info.height, c: 3, px: Float32Array.from(data) };
+    const w = Math.round((src.w * H) / src.h);
+    const rel = `../prologue/poster-${gender}.webp`;
+    noUpscale(rel, src.w, src.h, w, H);
+    const bytes = await save(resize(src, w, H), rel, { quality: 90, effort: 6 });
+    report.push(`prologue/poster-${gender}.webp  ${w}x${H}  ${(bytes / 1024).toFixed(1).padStart(6)} KB  from ${src.w}x${src.h}`);
+  }
+}
+
+await prologue();
+
 console.log(report.join('\n'));
